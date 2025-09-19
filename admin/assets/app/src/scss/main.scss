@@ -1,0 +1,740 @@
+/**
+ * AdPresso - React App Main Stylesheet (SCSS)
+ * ===========================================
+ *
+ * Implements the full UI design based on the provided specifications.
+ * Uses a single base font-size on the root app container and relative `em` units
+ * throughout for a truly scalable and maintainable UI.
+ */
+
+@use 'components/_global-search';
+
+// --- 1. Variables ---
+
+// Color Palette
+$color-primary: #004F66;
+$color-primary-light: #C5DBE0;
+$color-accent: #D88200;
+$color-text: #222;
+$color-text-active: #333;
+$color-text-light: #5B8B99;
+$color-icon: #AAA;
+$color-divider: #EEE;
+$color-white: #fff;
+$color-popover: #eff7f9;
+$space-1: .4em;
+$space-2: .5em;
+$space-3: .75em;
+$space-4: 1em;
+$radius-xs: .25em;
+$radius-sm: .5em;
+$radius-md: .75em;
+$radius-pill: 999px;
+$border-small: .12em;
+$border-md: .2em;
+
+// Flex-Center Mixin
+@mixin flex-center {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+// Button-Reset (für WP Components)
+%btn-reset {
+	height: auto;
+	line-height: 1;
+	box-shadow: none;
+}
+
+// Badge/Pill Grundform
+%pill {
+	@include flex-center;
+	border-radius: $radius-pill;
+	line-height: 1;
+}
+
+// Umrandeter Chip
+%chip-outline {
+	@include flex-center;
+	gap: $space-2;
+	padding: $space-2;
+	border-radius: $radius-sm;
+	border: $border-small solid $color-icon;
+	line-height: 1;
+}
+
+// Popover-Karte
+%card-popover {
+	border-radius: $radius-sm;
+	border: $border-small solid $color-primary;
+	padding: $space-4;
+	background-color: $color-popover;
+}
+
+// --- 2. Main App Layout & Base Font Size ---
+
+body.adpresso_page_adpresso-list-tables {
+	background-color: $color-white;
+}
+
+.adpresso-react-app {
+	// This is our single source of truth for sizing.
+	// All `em` units below will be relative to this value.
+	font-size: 13px;
+	padding: 2em 3em 2em calc(3em - 20px);
+}
+
+// --- 3. Header (`.adpresso-app-header`) ---
+
+.adpresso-app-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	margin-bottom: 3em;
+
+	.adpresso-header-left {
+		padding-left: 2em;
+
+		.adpresso-logo {
+			margin: 0;
+			line-height: 1;
+			display: block;
+			max-height: 3.6em;
+		}
+	}
+
+	.adpresso-header-center {
+		@include flex-center;
+	}
+
+	.adpresso-header-right {
+		@include flex-center;
+		gap: 2em;
+
+		.adpresso-quick-links, .adpresso-screen-options {
+			@extend %pill;
+			border: solid $border-md $color-icon;
+			padding: 0 $space-4;
+		}
+
+		.components-button {
+			@extend %btn-reset;
+			font-size: 1.5em;
+			padding: $space-2;
+			color: $color-icon;
+
+			&:hover {
+				background: none;
+				box-shadow: none;
+				color: $color-icon;
+				border-color: $color-primary;
+			}
+
+			.dashicons {
+				color: $color-icon;
+				margin: 0;
+				font-size: calc(2.5em / 1.5);
+			}
+		}
+
+		.components-button.is-secondary {
+			padding: 0.6em $space-1;
+		}
+	}
+}
+
+// --- 4. Tab Navigation (`.adpresso-tab-navigation`) ---
+
+.adpresso-tab-navigation {
+	@include flex-center;
+	width: 100%;
+	gap: $space-1;
+	margin-bottom: 4em;
+
+	.adpresso-tab-item {
+		flex-grow: 1;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		border-bottom: $space-1 solid $color-divider;
+		background-color: transparent;
+		padding: $space-4 2em 2em;
+		cursor: pointer;
+		transition: background-color 0.2s;
+
+		&:hover {
+			border-bottom-color: $color-primary;
+		}
+
+		&:has(.adpresso-add-new-button:hover) {
+			border-bottom-color: $color-divider;
+		}
+
+		&.is-active {
+			border-bottom-color: $color-accent;
+
+			&:hover {
+				border-bottom-color: $color-primary;
+			}
+
+			.adpresso-tab-count {
+				border-color: $color-text-active;
+				color: $color-text-active;
+			}
+
+			.adpresso-add-new-button {
+				background-color: $color-primary;
+				color: white;
+				border-color: $color-primary;
+			}
+		}
+
+		.adpresso-tab-count {
+			@extend %pill;
+			font-size: 1.5em;
+			padding: 0 $space-3;
+			min-width: 2em;
+			height: 2em;
+			border: $border-small solid $color-icon;
+			color: $color-icon;
+			font-weight: 500;
+		}
+
+		.adpresso-tab-label {
+			color: $color-text-active;
+			font-size: 2em;
+			font-weight: 500;
+			text-align: center;
+		}
+
+		.adpresso-add-new-button {
+			border-radius: $space-3;
+			background-color: transparent;
+			color: $color-icon;
+			padding: 1.3em;
+			border: $border-md solid $color-icon;
+			height: auto;
+			min-height: 2em;
+
+			.dashicons {
+				font-size: 2em;
+				line-height: 1;
+				height: auto;
+				width: auto;
+				padding: 0;
+			}
+
+			&:hover, &:active, &:focus {
+				background-color: $color-primary;
+				color: $color-white;
+				border-color: $color-primary;
+				box-shadow: none;
+			}
+		}
+	}
+}
+
+// NOT USED ANYMORE
+// --- 5. Filter Bar (`.adpresso-filter-bar`) ---
+
+//.adpresso-filter-bar {
+//	display: flex;
+//	gap: 2em;
+//	margin-bottom: 1.5em;
+//
+//	.components-base-control {
+//		display: flex;
+//		align-items: center;
+//		gap: $space-4;
+//	}
+//
+//	.components-select-control__input {
+//		font-size: 1.25em;
+//		border-radius: $space-2;
+//		border-width: 0.2em;
+//	}
+//}
+
+.adpresso-filter-popover, .adpresso-screen-options-content {
+	top: -50px !important;
+	left: -15px !important;
+
+	.components-popover__content {
+		@extend %card-popover;
+		min-width: 300px;
+		width: auto;
+	}
+
+	&-header {
+		@include flex-center;
+		gap: $space-4;
+		border-bottom: $border-md solid $color-primary-light;
+		padding-bottom: $space-4;
+
+		.components-text-control__input {
+			border-radius: $space-3;
+			border-color: $color-primary;
+			border-width: $border-small;
+			height: 36px;
+
+			&:focus {
+				border-color: $color-primary;
+				box-shadow: none;
+				outline: none;
+			}
+		}
+	}
+
+	&-subheader {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: $space-4;
+		border-bottom: $border-md solid $color-primary;
+
+		.left {
+			display: inline-flex;
+			align-items: center;
+			gap: $space-4;
+		}
+
+		.left, .right {
+			color: $color-text-light;
+		}
+
+		.components-checkbox-control__input-container {
+			margin-right: 0;
+		}
+	}
+
+	&-search {
+		flex: 1 1 auto;
+		margin: 0; // WP setzt gerne Margins, neutralisieren
+	}
+
+	&-actions {
+		display: flex;
+		gap: $space-4;
+
+		.components-button {
+			@extend %btn-reset;
+			height: 32px;
+			line-height: 30px;
+			padding: 0 $space-3;
+			border-radius: $radius-md;
+		}
+
+		.components-button.is-primary {
+			background-color: $color-primary;
+			color: $color-white;
+
+			&:hover {
+				background-color: $color-primary;
+				border-color: $color-primary;
+			}
+		}
+
+		.components-button.is-secondary {
+			background-color: transparent;
+			box-shadow: inset 0 0 0 $border-small $color-primary, 0 0 0 currentColor;
+			color: $color-primary;
+
+			&:focus {
+				box-shadow: inset 0 0 0 $border-small $color-primary, 0 0 0 currentColor;
+			}
+
+			&:hover {
+				background-color: transparent;
+			}
+		}
+	}
+
+	&-options {
+		.adpresso-filter-option {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: $space-4;
+			cursor: pointer;
+
+			/* CheckboxControl-Container enger & flexend */
+			.components-base-control {
+				margin: 0;
+				flex: 1 1 auto;
+			}
+
+			&:hover {
+				background: #f4f7fb;
+			}
+
+			&.is-selected {
+				background: #e6eef6;
+			}
+
+			&__count {
+				@extend %pill;
+				flex: 0 0 auto;
+				min-width: 34px;
+				height: 26px;
+				padding: 0 $space-3;
+				border: $border-small solid $color-text-light;
+				font-weight: 600;
+				color: $color-text-light;
+			}
+		}
+	}
+
+
+	.adpresso-filter-popover-options {
+		> div {
+			border-bottom: $border-small solid $color-primary-light;
+			color: $color-text;
+			padding: $space-4;
+			border-radius: 0;
+
+			.components-checkbox-control__input-container {
+				margin-right: $space-4;
+			}
+		}
+
+		> div:last-child {
+			border-bottom: none;
+		}
+
+		.components-base-control__field {
+			margin: 0;
+		}
+	}
+}
+
+.adpresso-screen-options-panel {
+	legend {
+		margin: 0;
+		padding-bottom: 0.8em;
+		font-weight: 600;
+	}
+}
+
+
+.adpresso-screen-options-columns {
+	display: flex;
+	flex-direction: row;
+	gap: $space-4;
+}
+
+
+// --- 6. Data Table (`.adpresso-data-table`) ---
+
+.adpresso-data-table {
+	width: 100%;
+	background: $color-white;
+	border-spacing: 0;
+	color: $color-text;
+
+	th, td {
+		font-size: $space-4; // Base text size
+		line-height: 1.5;
+		color: $color-text;
+		vertical-align: top;
+		padding: 3.7em $space-4 2em;
+	}
+
+	thead {
+		th, td {
+			border-bottom: $space-1 solid $color-accent;
+			text-align: left;
+			font-weight: 400;
+		}
+
+		th {
+			padding-top: $space-4;
+		}
+	}
+
+	tbody {
+		th, td {
+			border-bottom: $border-md solid $color-divider;
+		}
+	}
+
+	.check-column {
+		padding-left: 2em;
+		width: 2.2em;
+		padding-right: $space-4;
+
+		input[type="checkbox"] {
+			width: 1.5em;
+			height: 1.5em;
+			border-radius: $radius-xs;
+		}
+
+
+	}
+
+	th.column-cb {
+		background: transparent !important;
+		vertical-align: middle;
+	}
+
+	.column-type {
+		img {
+			transform: translateY(-1.7em);
+		}
+	}
+
+	.column-preview img {
+		width: 100%;
+		height: 100%;
+		object-fit: contain;
+	}
+
+	.column-used_in .adpresso-badge {
+		@include flex-center;
+		padding: $space-1;
+		margin-right: $space-2;
+	}
+
+	a {
+		text-decoration: none;
+		color: $color-text;
+	}
+
+	.adpresso-table-badge {
+		background-color: $color-icon;
+		color: $color-white;
+		padding: $space-1;
+		border-radius: $radius-xs;
+		@include flex-center;
+		line-height: 1;
+	}
+
+	.used-in-section {
+		ul {
+			margin: 0 0 $space-4;
+
+			li {
+				margin: 0;
+			}
+		}
+	}
+
+	.used-in-section-placements {
+		a {
+			color: $color-primary;
+		}
+
+		> strong {
+			background-color: $color-primary;
+		}
+	}
+
+	.used-in-section-groups {
+		a {
+			color: $color-accent;
+		}
+
+		> strong {
+			background-color: $color-accent;
+		}
+	}
+
+	.components-checkbox-control__input[type=checkbox] {
+		appearance: auto;
+		background-color: $color-primary;
+
+		&:focus {
+			background-color: $color-primary;
+		}
+	}
+
+	/* Chip-Icon: bei aktivem Filter wird "no" gezeigt, Cursor deutlich */
+	.adpresso-th__chip, .adpresso-th__search {
+		@extend %chip-outline;
+
+		.adpresso-th__icon {
+			color: $color-icon;
+			@include flex-center;
+		}
+
+		.adpresso-th__icon.dashicons-no {
+			background-color: $color-white;
+			border-radius: $radius-pill;
+			color: $color-primary;
+			line-height: 1;
+			@include flex-center;
+		}
+
+		&.is-active {
+			border-color: $color-primary;
+			background: $color-primary;
+
+			span {
+				color: white;
+			}
+
+			input {
+				background-color: $color-primary;
+				color: $color-white;
+			}
+
+			.adpresso-th__icon {
+				cursor: pointer;
+			}
+		}
+
+		&:focus {
+			outline: none;
+			box-shadow: none;
+		}
+	}
+
+	.adpresso-th {
+		padding-right: $space-4;
+		vertical-align: middle;
+
+		&__inner {
+			@include flex-center;
+			gap: $space-2;
+		}
+
+		.dashicon {
+			color: $color-icon;
+		}
+
+		.adpresso-th__label {
+			font-size: 1.25em;
+			color: $color-text;
+			white-space: nowrap;
+		}
+
+		// Chip specific CSS
+		&__chip {
+			cursor: pointer;
+
+			.adpresso-th__icon {
+				font-size: 1.25em;
+			}
+		}
+
+		// Search field specific CSS
+		&__search {
+			position: relative;
+			@extend %chip-outline;
+			gap: $space-2;
+			padding: $space-1;
+		}
+
+		// Sortier-Button (Doppelpfeile)
+		&__sort {
+			margin-left: auto;
+			@include flex-center;
+			width: 22px;
+			height: 22px;
+			border: 0;
+			background: transparent;
+			cursor: pointer;
+			position: relative;
+
+			.adpresso-th__chevrons {
+				position: relative;
+				width: 10px;
+				height: 16px;
+
+				.chev {
+					position: absolute;
+					left: 0;
+					right: 0;
+					margin: 0 auto;
+					width: 0;
+					height: 0;
+					border-left: 5px solid transparent;
+					border-right: 5px solid transparent;
+
+					&.up {
+						top: 0;
+						border-bottom: 6px solid #9ca3af;
+					}
+
+					&.down {
+						bottom: 0;
+						border-top: 6px solid #9ca3af;
+					}
+				}
+			}
+
+			&:hover .chev.up {
+				border-bottom-color: $color-icon;
+			}
+
+			&:hover .chev.down {
+				border-top-color: $color-icon;
+			}
+
+			&.is-sorted.asc .chev.up {
+				border-bottom-color: #111827;
+			}
+
+			&.is-sorted.desc .chev.down {
+				border-top-color: #111827;
+			}
+		}
+
+		.adpresso-th__input .components-text-control__input {
+			border: 0;
+			font-size: 1.25em;
+			height: auto;
+			padding: 0em;
+			min-height: auto;
+
+			&::placeholder {
+				color: $color-text;
+				font-weight: 400;
+			}
+
+			&:focus {
+				box-shadow: none;
+			}
+		}
+	}
+
+	.adpresso-cell-conditions {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 5px;
+	}
+}
+
+.adpresso-data-table-container {
+	position: relative;
+}
+
+/* halbtransparentes Overlay mit Spinner zentriert */
+.adpresso-reloading-overlay {
+	position: absolute;
+	inset: 0;
+	background: rgba(255, 255, 255, 0.65);
+	@include flex-center;
+	z-index: 3;
+	pointer-events: all;
+}
+
+/* optional: Body abdunkeln ohne Header */
+.adpresso-data-table-container.is-reloading table.adpresso-data-table tbody {
+	opacity: .45;
+}
+
+.adpresso-empty-row td {
+	text-align: center;
+}
+
+.adpresso-empty-message {
+	font-weight: 600;
+}
+
+/* GANZE SPALTE einfärben (Header + Zellen) */
+.adpresso-data-table th.is-filter-active,
+.adpresso-data-table td.is-filter-active {
+	background: $color-primary-light !important; /* aus deinem Screenshot */
+}

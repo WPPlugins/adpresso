@@ -1,0 +1,707 @@
+/*!************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[4].use[1]!./node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[4].use[2]!./node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[4].use[3]!./admin/assets/app/src/scss/main.scss ***!
+  \************************************************************************************************************************************************************************************************************************************************************/
+@charset "UTF-8";
+/**
+ * AdPresso - React App Main Stylesheet (SCSS)
+ * ===========================================
+ *
+ * Implements the full UI design based on the provided specifications.
+ * Uses a single base font-size on the root app container and relative `em` units
+ * throughout for a truly scalable and maintainable UI.
+ */
+/**
+ * AdPresso - Global Search Component Styles (SCSS)
+ * ================================================
+ *
+ * Provides the styles for the global search bar and its results dropdown,
+ * matching the new UI design.
+ */
+.adpresso-global-search-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.adpresso-global-search-container .dashicons-search {
+  position: absolute;
+  font-size: 2.5em;
+  left: 0.4em;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  height: auto;
+  color: #222;
+  pointer-events: none;
+}
+.adpresso-global-search-container #adpresso-global-search-input {
+  height: 2.5em;
+  width: 350px;
+  font-size: 1.5em;
+  color: #222;
+  background-color: transparent;
+  border: 0.12em solid #222;
+  border-radius: 999px;
+  padding: 0.5em 1em 0.5em 3em;
+  transition: width 0.3s ease-in-out;
+}
+.adpresso-global-search-container #adpresso-global-search-input:focus {
+  width: 500px;
+  border-color: #D88200;
+  box-shadow: 0 0 0 1px #D88200;
+}
+.adpresso-global-search-container #adpresso-global-search-input::-moz-placeholder {
+  color: #222;
+}
+.adpresso-global-search-container #adpresso-global-search-input::placeholder {
+  color: #222;
+}
+
+.adpresso-search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 500px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: #fff;
+  border: 1px solid #ccd0d4;
+  border-radius: 4px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  z-index: 9999;
+  max-height: 400px;
+  overflow-y: auto;
+}
+.adpresso-search-results .adpresso-search-result-item {
+  margin: 0;
+  padding: 0;
+  border-bottom: 1px solid #EEE;
+}
+.adpresso-search-results .adpresso-search-result-item:last-child {
+  border-bottom: none;
+}
+.adpresso-search-results .adpresso-search-result-item a {
+  display: block;
+  padding: 0.75em 1em;
+  text-decoration: none;
+  color: #222;
+  outline: none;
+}
+.adpresso-search-results .adpresso-search-result-item.is-active a,
+.adpresso-search-results .adpresso-search-result-item a:hover {
+  background-color: #f0f0f1;
+}
+.adpresso-search-results .adpresso-search-result-item a:focus {
+  box-shadow: inset 0 0 0 2px #2271b1;
+}
+.adpresso-search-results .adpresso-search-result-item .result-title {
+  display: block;
+  font-weight: 500;
+  font-size: 1.1em;
+  color: #222;
+}
+.adpresso-search-results .adpresso-search-result-item .result-description {
+  display: block;
+  font-size: 0.9em;
+  color: #646970;
+  margin-top: 0.2em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.adpresso-search-results .adpresso-search-result-item .result-context {
+  display: block;
+  font-size: 0.9em;
+  color: #646970;
+  margin-top: 0.2em;
+}
+.adpresso-search-results .adpresso-search-result-item.result-type--ad .result-context {
+  color: #4CAF50;
+}
+.adpresso-search-results .adpresso-search-result-item.result-type--group .result-context {
+  color: #D88200;
+}
+.adpresso-search-results .adpresso-search-result-item.result-type--placement .result-context {
+  color: #2196F3;
+}
+.adpresso-search-results .adpresso-search-result-item.result-type--setting .result-context {
+  color: #9C27B0;
+}
+.adpresso-search-results .adpresso-search-result-item.no-results, .adpresso-search-results .adpresso-search-result-item.is-loading, .adpresso-search-results .adpresso-search-result-item.is-error {
+  padding: 1em;
+  font-style: italic;
+  color: #646970;
+  cursor: default;
+}
+.adpresso-search-results .adpresso-search-result-item.is-error {
+  color: #d63638;
+}
+
+.adpresso-filter-popover-actions .components-button, .adpresso-screen-options-content-actions .components-button, .adpresso-app-header .adpresso-header-right .components-button {
+  height: auto;
+  line-height: 1;
+  box-shadow: none;
+}
+
+.adpresso-filter-popover-options .adpresso-filter-option__count, .adpresso-screen-options-content-options .adpresso-filter-option__count, .adpresso-tab-navigation .adpresso-tab-item .adpresso-tab-count, .adpresso-app-header .adpresso-header-right .adpresso-quick-links, .adpresso-app-header .adpresso-header-right .adpresso-screen-options {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  line-height: 1;
+}
+
+.adpresso-data-table .adpresso-th__chip, .adpresso-data-table .adpresso-th__search {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.5em;
+  border-radius: 0.5em;
+  border: 0.12em solid #AAA;
+  line-height: 1;
+}
+
+.adpresso-filter-popover .components-popover__content, .adpresso-screen-options-content .components-popover__content {
+  border-radius: 0.5em;
+  border: 0.12em solid #004F66;
+  padding: 1em;
+  background-color: #eff7f9;
+}
+
+body.adpresso_page_adpresso-list-tables {
+  background-color: #fff;
+}
+
+.adpresso-react-app {
+  font-size: 13px;
+  padding: 2em 3em 2em calc(3em - 20px);
+}
+
+.adpresso-app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 3em;
+}
+.adpresso-app-header .adpresso-header-left {
+  padding-left: 2em;
+}
+.adpresso-app-header .adpresso-header-left .adpresso-logo {
+  margin: 0;
+  line-height: 1;
+  display: block;
+  max-height: 3.6em;
+}
+.adpresso-app-header .adpresso-header-center {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.adpresso-app-header .adpresso-header-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2em;
+}
+.adpresso-app-header .adpresso-header-right .adpresso-quick-links, .adpresso-app-header .adpresso-header-right .adpresso-screen-options {
+  border: solid 0.2em #AAA;
+  padding: 0 1em;
+}
+.adpresso-app-header .adpresso-header-right .components-button {
+  font-size: 1.5em;
+  padding: 0.5em;
+  color: #AAA;
+}
+.adpresso-app-header .adpresso-header-right .components-button:hover {
+  background: none;
+  box-shadow: none;
+  color: #AAA;
+  border-color: #004F66;
+}
+.adpresso-app-header .adpresso-header-right .components-button .dashicons {
+  color: #AAA;
+  margin: 0;
+  font-size: 1.6666666667em;
+}
+.adpresso-app-header .adpresso-header-right .components-button.is-secondary {
+  padding: 0.6em 0.4em;
+}
+
+.adpresso-tab-navigation {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 0.4em;
+  margin-bottom: 4em;
+}
+.adpresso-tab-navigation .adpresso-tab-item {
+  flex-grow: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 0.4em solid #EEE;
+  background-color: transparent;
+  padding: 1em 2em 2em;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.adpresso-tab-navigation .adpresso-tab-item:hover {
+  border-bottom-color: #004F66;
+}
+.adpresso-tab-navigation .adpresso-tab-item:has(.adpresso-add-new-button:hover) {
+  border-bottom-color: #EEE;
+}
+.adpresso-tab-navigation .adpresso-tab-item.is-active {
+  border-bottom-color: #D88200;
+}
+.adpresso-tab-navigation .adpresso-tab-item.is-active:hover {
+  border-bottom-color: #004F66;
+}
+.adpresso-tab-navigation .adpresso-tab-item.is-active .adpresso-tab-count {
+  border-color: #333;
+  color: #333;
+}
+.adpresso-tab-navigation .adpresso-tab-item.is-active .adpresso-add-new-button {
+  background-color: #004F66;
+  color: white;
+  border-color: #004F66;
+}
+.adpresso-tab-navigation .adpresso-tab-item .adpresso-tab-count {
+  font-size: 1.5em;
+  padding: 0 0.75em;
+  min-width: 2em;
+  height: 2em;
+  border: 0.12em solid #AAA;
+  color: #AAA;
+  font-weight: 500;
+}
+.adpresso-tab-navigation .adpresso-tab-item .adpresso-tab-label {
+  color: #333;
+  font-size: 2em;
+  font-weight: 500;
+  text-align: center;
+}
+.adpresso-tab-navigation .adpresso-tab-item .adpresso-add-new-button {
+  border-radius: 0.75em;
+  background-color: transparent;
+  color: #AAA;
+  padding: 1.3em;
+  border: 0.2em solid #AAA;
+  height: auto;
+  min-height: 2em;
+}
+.adpresso-tab-navigation .adpresso-tab-item .adpresso-add-new-button .dashicons {
+  font-size: 2em;
+  line-height: 1;
+  height: auto;
+  width: auto;
+  padding: 0;
+}
+.adpresso-tab-navigation .adpresso-tab-item .adpresso-add-new-button:hover, .adpresso-tab-navigation .adpresso-tab-item .adpresso-add-new-button:active, .adpresso-tab-navigation .adpresso-tab-item .adpresso-add-new-button:focus {
+  background-color: #004F66;
+  color: #fff;
+  border-color: #004F66;
+  box-shadow: none;
+}
+
+.adpresso-filter-popover, .adpresso-screen-options-content {
+  top: -50px !important;
+  left: -15px !important;
+}
+.adpresso-filter-popover .components-popover__content, .adpresso-screen-options-content .components-popover__content {
+  min-width: 300px;
+  width: auto;
+}
+.adpresso-filter-popover-header, .adpresso-screen-options-content-header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1em;
+  border-bottom: 0.2em solid #C5DBE0;
+  padding-bottom: 1em;
+}
+.adpresso-filter-popover-header .components-text-control__input, .adpresso-screen-options-content-header .components-text-control__input {
+  border-radius: 0.75em;
+  border-color: #004F66;
+  border-width: 0.12em;
+  height: 36px;
+}
+.adpresso-filter-popover-header .components-text-control__input:focus, .adpresso-screen-options-content-header .components-text-control__input:focus {
+  border-color: #004F66;
+  box-shadow: none;
+  outline: none;
+}
+.adpresso-filter-popover-subheader, .adpresso-screen-options-content-subheader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1em;
+  border-bottom: 0.2em solid #004F66;
+}
+.adpresso-filter-popover-subheader .left, .adpresso-screen-options-content-subheader .left {
+  display: inline-flex;
+  align-items: center;
+  gap: 1em;
+}
+.adpresso-filter-popover-subheader .left, .adpresso-filter-popover-subheader .right, .adpresso-screen-options-content-subheader .left, .adpresso-screen-options-content-subheader .right {
+  color: #5B8B99;
+}
+.adpresso-filter-popover-subheader .components-checkbox-control__input-container, .adpresso-screen-options-content-subheader .components-checkbox-control__input-container {
+  margin-right: 0;
+}
+.adpresso-filter-popover-search, .adpresso-screen-options-content-search {
+  flex: 1 1 auto;
+  margin: 0;
+}
+.adpresso-filter-popover-actions, .adpresso-screen-options-content-actions {
+  display: flex;
+  gap: 1em;
+}
+.adpresso-filter-popover-actions .components-button, .adpresso-screen-options-content-actions .components-button {
+  height: 32px;
+  line-height: 30px;
+  padding: 0 0.75em;
+  border-radius: 0.75em;
+}
+.adpresso-filter-popover-actions .components-button.is-primary, .adpresso-screen-options-content-actions .components-button.is-primary {
+  background-color: #004F66;
+  color: #fff;
+}
+.adpresso-filter-popover-actions .components-button.is-primary:hover, .adpresso-screen-options-content-actions .components-button.is-primary:hover {
+  background-color: #004F66;
+  border-color: #004F66;
+}
+.adpresso-filter-popover-actions .components-button.is-secondary, .adpresso-screen-options-content-actions .components-button.is-secondary {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 0.12em #004F66, 0 0 0 currentColor;
+  color: #004F66;
+}
+.adpresso-filter-popover-actions .components-button.is-secondary:focus, .adpresso-screen-options-content-actions .components-button.is-secondary:focus {
+  box-shadow: inset 0 0 0 0.12em #004F66, 0 0 0 currentColor;
+}
+.adpresso-filter-popover-actions .components-button.is-secondary:hover, .adpresso-screen-options-content-actions .components-button.is-secondary:hover {
+  background-color: transparent;
+}
+.adpresso-filter-popover-options .adpresso-filter-option, .adpresso-screen-options-content-options .adpresso-filter-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+  cursor: pointer;
+  /* CheckboxControl-Container enger & flexend */
+}
+.adpresso-filter-popover-options .adpresso-filter-option .components-base-control, .adpresso-screen-options-content-options .adpresso-filter-option .components-base-control {
+  margin: 0;
+  flex: 1 1 auto;
+}
+.adpresso-filter-popover-options .adpresso-filter-option:hover, .adpresso-screen-options-content-options .adpresso-filter-option:hover {
+  background: #f4f7fb;
+}
+.adpresso-filter-popover-options .adpresso-filter-option.is-selected, .adpresso-screen-options-content-options .adpresso-filter-option.is-selected {
+  background: #e6eef6;
+}
+.adpresso-filter-popover-options .adpresso-filter-option__count, .adpresso-screen-options-content-options .adpresso-filter-option__count {
+  flex: 0 0 auto;
+  min-width: 34px;
+  height: 26px;
+  padding: 0 0.75em;
+  border: 0.12em solid #5B8B99;
+  font-weight: 600;
+  color: #5B8B99;
+}
+.adpresso-filter-popover .adpresso-filter-popover-options > div, .adpresso-screen-options-content .adpresso-filter-popover-options > div {
+  border-bottom: 0.12em solid #C5DBE0;
+  color: #222;
+  padding: 1em;
+  border-radius: 0;
+}
+.adpresso-filter-popover .adpresso-filter-popover-options > div .components-checkbox-control__input-container, .adpresso-screen-options-content .adpresso-filter-popover-options > div .components-checkbox-control__input-container {
+  margin-right: 1em;
+}
+.adpresso-filter-popover .adpresso-filter-popover-options > div:last-child, .adpresso-screen-options-content .adpresso-filter-popover-options > div:last-child {
+  border-bottom: none;
+}
+.adpresso-filter-popover .adpresso-filter-popover-options .components-base-control__field, .adpresso-screen-options-content .adpresso-filter-popover-options .components-base-control__field {
+  margin: 0;
+}
+
+.adpresso-screen-options-panel legend {
+  margin: 0;
+  padding-bottom: 0.8em;
+  font-weight: 600;
+}
+
+.adpresso-screen-options-columns {
+  display: flex;
+  flex-direction: row;
+  gap: 1em;
+}
+
+.adpresso-data-table {
+  width: 100%;
+  background: #fff;
+  border-spacing: 0;
+  color: #222;
+  /* Chip-Icon: bei aktivem Filter wird "no" gezeigt, Cursor deutlich */
+}
+.adpresso-data-table th, .adpresso-data-table td {
+  font-size: 1em;
+  line-height: 1.5;
+  color: #222;
+  vertical-align: top;
+  padding: 3.7em 1em 2em;
+}
+.adpresso-data-table thead th, .adpresso-data-table thead td {
+  border-bottom: 0.4em solid #D88200;
+  text-align: left;
+  font-weight: 400;
+}
+.adpresso-data-table thead th {
+  padding-top: 1em;
+}
+.adpresso-data-table tbody th, .adpresso-data-table tbody td {
+  border-bottom: 0.2em solid #EEE;
+}
+.adpresso-data-table .check-column {
+  padding-left: 2em;
+  width: 2.2em;
+  padding-right: 1em;
+}
+.adpresso-data-table .check-column input[type=checkbox] {
+  width: 1.5em;
+  height: 1.5em;
+  border-radius: 0.25em;
+}
+.adpresso-data-table th.column-cb {
+  background: transparent !important;
+  vertical-align: middle;
+}
+.adpresso-data-table .column-type img {
+  transform: translateY(-1.7em);
+}
+.adpresso-data-table .column-preview img {
+  width: 100%;
+  height: 100%;
+  -o-object-fit: contain;
+     object-fit: contain;
+}
+.adpresso-data-table .column-used_in .adpresso-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.4em;
+  margin-right: 0.5em;
+}
+.adpresso-data-table a {
+  text-decoration: none;
+  color: #222;
+}
+.adpresso-data-table .adpresso-table-badge {
+  background-color: #AAA;
+  color: #fff;
+  padding: 0.4em;
+  border-radius: 0.25em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.adpresso-data-table .used-in-section ul {
+  margin: 0 0 1em;
+}
+.adpresso-data-table .used-in-section ul li {
+  margin: 0;
+}
+.adpresso-data-table .used-in-section-placements a {
+  color: #004F66;
+}
+.adpresso-data-table .used-in-section-placements > strong {
+  background-color: #004F66;
+}
+.adpresso-data-table .used-in-section-groups a {
+  color: #D88200;
+}
+.adpresso-data-table .used-in-section-groups > strong {
+  background-color: #D88200;
+}
+.adpresso-data-table .components-checkbox-control__input[type=checkbox] {
+  -webkit-appearance: auto;
+     -moz-appearance: auto;
+          appearance: auto;
+  background-color: #004F66;
+}
+.adpresso-data-table .components-checkbox-control__input[type=checkbox]:focus {
+  background-color: #004F66;
+}
+.adpresso-data-table .adpresso-th__chip .adpresso-th__icon, .adpresso-data-table .adpresso-th__search .adpresso-th__icon {
+  color: #AAA;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.adpresso-data-table .adpresso-th__chip .adpresso-th__icon.dashicons-no, .adpresso-data-table .adpresso-th__search .adpresso-th__icon.dashicons-no {
+  background-color: #fff;
+  border-radius: 999px;
+  color: #004F66;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.adpresso-data-table .adpresso-th__chip.is-active, .adpresso-data-table .adpresso-th__search.is-active {
+  border-color: #004F66;
+  background: #004F66;
+}
+.adpresso-data-table .adpresso-th__chip.is-active span, .adpresso-data-table .adpresso-th__search.is-active span {
+  color: white;
+}
+.adpresso-data-table .adpresso-th__chip.is-active input, .adpresso-data-table .adpresso-th__search.is-active input {
+  background-color: #004F66;
+  color: #fff;
+}
+.adpresso-data-table .adpresso-th__chip.is-active .adpresso-th__icon, .adpresso-data-table .adpresso-th__search.is-active .adpresso-th__icon {
+  cursor: pointer;
+}
+.adpresso-data-table .adpresso-th__chip:focus, .adpresso-data-table .adpresso-th__search:focus {
+  outline: none;
+  box-shadow: none;
+}
+.adpresso-data-table .adpresso-th {
+  padding-right: 1em;
+  vertical-align: middle;
+}
+.adpresso-data-table .adpresso-th__inner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+}
+.adpresso-data-table .adpresso-th .dashicon {
+  color: #AAA;
+}
+.adpresso-data-table .adpresso-th .adpresso-th__label {
+  font-size: 1.25em;
+  color: #222;
+  white-space: nowrap;
+}
+.adpresso-data-table .adpresso-th__chip {
+  cursor: pointer;
+}
+.adpresso-data-table .adpresso-th__chip .adpresso-th__icon {
+  font-size: 1.25em;
+}
+.adpresso-data-table .adpresso-th__search {
+  position: relative;
+  gap: 0.5em;
+  padding: 0.4em;
+}
+.adpresso-data-table .adpresso-th__sort {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+.adpresso-data-table .adpresso-th__sort .adpresso-th__chevrons {
+  position: relative;
+  width: 10px;
+  height: 16px;
+}
+.adpresso-data-table .adpresso-th__sort .adpresso-th__chevrons .chev {
+  position: absolute;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+}
+.adpresso-data-table .adpresso-th__sort .adpresso-th__chevrons .chev.up {
+  top: 0;
+  border-bottom: 6px solid #9ca3af;
+}
+.adpresso-data-table .adpresso-th__sort .adpresso-th__chevrons .chev.down {
+  bottom: 0;
+  border-top: 6px solid #9ca3af;
+}
+.adpresso-data-table .adpresso-th__sort:hover .chev.up {
+  border-bottom-color: #AAA;
+}
+.adpresso-data-table .adpresso-th__sort:hover .chev.down {
+  border-top-color: #AAA;
+}
+.adpresso-data-table .adpresso-th__sort.is-sorted.asc .chev.up {
+  border-bottom-color: #111827;
+}
+.adpresso-data-table .adpresso-th__sort.is-sorted.desc .chev.down {
+  border-top-color: #111827;
+}
+.adpresso-data-table .adpresso-th .adpresso-th__input .components-text-control__input {
+  border: 0;
+  font-size: 1.25em;
+  height: auto;
+  padding: 0em;
+  min-height: auto;
+}
+.adpresso-data-table .adpresso-th .adpresso-th__input .components-text-control__input::-moz-placeholder {
+  color: #222;
+  font-weight: 400;
+}
+.adpresso-data-table .adpresso-th .adpresso-th__input .components-text-control__input::placeholder {
+  color: #222;
+  font-weight: 400;
+}
+.adpresso-data-table .adpresso-th .adpresso-th__input .components-text-control__input:focus {
+  box-shadow: none;
+}
+.adpresso-data-table .adpresso-cell-conditions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.adpresso-data-table-container {
+  position: relative;
+}
+
+/* halbtransparentes Overlay mit Spinner zentriert */
+.adpresso-reloading-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0.65);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 3;
+  pointer-events: all;
+}
+
+/* optional: Body abdunkeln ohne Header */
+.adpresso-data-table-container.is-reloading table.adpresso-data-table tbody {
+  opacity: 0.45;
+}
+
+.adpresso-empty-row td {
+  text-align: center;
+}
+
+.adpresso-empty-message {
+  font-weight: 600;
+}
+
+/* GANZE SPALTE einfärben (Header + Zellen) */
+.adpresso-data-table th.is-filter-active,
+.adpresso-data-table td.is-filter-active {
+  background: #C5DBE0 !important; /* aus deinem Screenshot */
+}
+
+/*# sourceMappingURL=index.css.map*/

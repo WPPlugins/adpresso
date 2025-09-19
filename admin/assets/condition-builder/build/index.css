@@ -1,0 +1,128 @@
+/*!**************************************************************************************************************************************************************************************************************************************************************************!*\
+  !*** css ./node_modules/css-loader/dist/cjs.js??ruleSet[1].rules[4].use[1]!./node_modules/postcss-loader/dist/cjs.js??ruleSet[1].rules[4].use[2]!./node_modules/sass-loader/dist/cjs.js??ruleSet[1].rules[4].use[3]!./admin/assets/condition-builder/src/scss/main.scss ***!
+  \**************************************************************************************************************************************************************************************************************************************************************************/
+/**
+ * AdPresso - Condition Builder Styles (SCSS)
+ * ==========================================
+ *
+ */
+.adpresso-condition-builder {
+  margin-top: 1.5rem;
+  font-size: 13px;
+}
+
+.adpresso-condition-builder-header {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+.adpresso-condition-builder-header .components-select-control__input {
+  font-weight: 600;
+  font-size: 1.1em;
+  border: none;
+  box-shadow: none;
+  padding-left: 0;
+  cursor: pointer;
+}
+
+.adpresso-outer-connector,
+.adpresso-inner-connector {
+  display: flex;
+  align-items: center;
+  position: relative;
+  text-align: center;
+  padding: 0.75rem 0;
+  margin: 0 1rem;
+}
+.adpresso-outer-connector span,
+.adpresso-inner-connector span {
+  font-weight: 600;
+  color: #646970;
+  background-color: #fff;
+  padding: 0 0.75em;
+  position: relative;
+  z-index: 1;
+  text-transform: uppercase;
+  font-size: 0.9em;
+}
+.adpresso-outer-connector::before,
+.adpresso-inner-connector::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 100%;
+  height: 1px;
+  background-color: #ddd;
+  z-index: 0;
+}
+
+.adpresso-inner-connector {
+  padding: 0.5rem 0;
+  margin: 0.5rem 1rem;
+}
+.adpresso-inner-connector span {
+  background-color: #f9f9f9;
+}
+
+.adpresso-condition-group {
+  background-color: #f9f9f9;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  padding: 1.5rem;
+  position: relative;
+}
+.adpresso-condition-group .adpresso-condition-group-footer {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e0e0e0;
+}
+
+.adpresso-condition-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+}
+.adpresso-condition-row .adpresso-condition-part {
+  flex-shrink: 1;
+  min-width: 100px;
+}
+.adpresso-condition-row .adpresso-condition-part.adpresso-condition-type {
+  flex-basis: 30%;
+}
+.adpresso-condition-row .adpresso-condition-part.adpresso-condition-operator {
+  flex-basis: 20%;
+}
+.adpresso-condition-row .adpresso-condition-part.adpresso-condition-value {
+  flex-basis: 40%;
+}
+.adpresso-condition-row .adpresso-condition-actions {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+.adpresso-condition-row .adpresso-condition-actions .components-button.is-destructive {
+  color: #646970;
+}
+.adpresso-condition-row .adpresso-condition-actions .components-button.is-destructive:hover {
+  color: #d63638;
+  background-color: transparent;
+}
+
+.adpresso-condition-builder-actions {
+  margin-top: 1.5rem;
+}
+
+.adpresso-condition-builder .components-select-control__input,
+.adpresso-condition-builder .components-text-control__input,
+.adpresso-condition-builder input[type=text] {
+  font-size: 1em;
+  width: 100%;
+}
+.adpresso-condition-builder .components-button {
+  padding: 4px 8px;
+  height: auto;
+  line-height: 1.5;
+}
+
+/*# sourceMappingURL=index.css.map*/

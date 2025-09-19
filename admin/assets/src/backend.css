@@ -1,0 +1,119 @@
+.adpresso-tooltip-wrapper {
+	position: relative;
+}
+
+.adpresso-tooltip {
+	position: relative;
+	cursor: pointer;
+	display: inline-block;
+	color: #004f66;
+}
+
+.adpresso-tooltip .adpresso-tooltip-text, .adpresso-tooltip + .adpresso-tooltip-text {
+	visibility: hidden;
+	opacity: 0;
+	width: max-content;
+	background-color: #004f66;
+	color: #fff;
+	text-align: left;
+	border-radius: 4px;
+	padding: 5px 8px;
+	position: absolute;
+	z-index: 1;
+	top: 120%;
+	left: 50%;
+	transform: translateX(-50%);
+	transition: opacity 0.3s ease;
+	white-space: nowrap;
+	font-size: 12px;
+}
+
+.adpresso-tooltip:hover .adpresso-tooltip-text, .adpresso-tooltip:hover + .adpresso-tooltip-text {
+	visibility: visible;
+	opacity: 1;
+}
+
+/*.adpresso-tooltip:hover::after {*/
+/*	content: attr(data-tooltip);*/
+/*	position: absolute;*/
+/*	z-index: 1000;*/
+/*	left: 100%;*/
+/*	top: 0;*/
+/*	background: #fff;*/
+/*	border: 1px solid #ccc;*/
+/*	padding: 10px;*/
+/*	white-space: nowrap;*/
+/*	box-shadow: 0 0 8px rgba(0,0,0,0.2);*/
+/*}*/
+
+.adpresso-accordion-content-container.adpresso-accordion-closed {
+	display: none;
+}
+.adpresso-accordion-trigger.is-open { /* Optional: Styling für offenen Trigger */
+	/* z.B. Pfeil-Icon ändern */
+}
+
+/* adpresso-html-editor */
+.adpresso-tabs {
+	margin-bottom: 1em;
+}
+.adpresso-tab {
+	display: inline-block;
+	padding: 8px 14px;
+	margin-right: 4px;
+	border: 1px solid #ccc;
+	background: #f9f9f9;
+	cursor: pointer;
+}
+.adpresso-tab.active {
+	background: #fff;
+	border-bottom: 1px solid #fff;
+}
+.adpresso-editor-container {
+	display: none;
+}
+.adpresso-editor-container.active {
+	display: block;
+}
+
+.adpresso-editor-container {
+	display: none;
+}
+.adpresso-editor-container.active {
+	display: block;
+}
+
+/** TODO: Replace .toplevel_page_adpresso with .adpresso_page_adpresso_settings */
+.toplevel_page_adpresso .adpresso-field-wrapper {
+	grid-template-columns: 1fr;
+}
+
+.toplevel_page_adpresso .adpresso-field-wrapper > label {
+	display: none;
+	grid-column: unset;
+}
+
+.toplevel_page_adpresso .adpresso-field-wrapper > :not(label) {
+	grid-column: 1;
+}
+
+.adpresso-field-wrapper {
+	margin-bottom: 10px;
+	display: grid;
+	grid-template-columns: 200px 1fr;
+	align-items: baseline;
+	gap: 5px 20px;
+}
+
+/* 2. Das Label (Spalte 1) */
+.adpresso-field-wrapper > label, .adpresso-field-wrapper > h2 {
+	grid-column: 1;
+	padding-top: 5px;
+	padding-left: 0 !important;
+}
+
+/* 3. Alle anderen direkten Kinder (Spalte 2) */
+.adpresso-field-wrapper > :not(label, h2) {
+	grid-column: 2;
+}
+

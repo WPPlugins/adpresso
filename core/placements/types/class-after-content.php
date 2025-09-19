@@ -1,0 +1,99 @@
+<?php
+
+namespace AdPresso\Placements\Types;
+
+use AdPresso\Frontend\PlacementRenderer;
+use AdPresso\Interfaces\PlacementTypeInterface;
+
+/**
+ * Injects ads after the main content of a post or page.
+ */
+class AfterContent implements PlacementTypeInterface {
+
+	/**
+	 * @return string
+	 */
+	public function get_id(): string {
+		return 'post_bottom';
+	}
+
+	/**
+	 * @return string
+	 */
+	public function get_title(): string {
+		return __( 'After Content', 'adpresso' );
+	}
+
+	/**
+	 * @return string
+	 */
+	public function get_description(): string {
+		return __( 'Injects the ad after the post content.', 'adpresso' );
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function is_premium(): bool {
+		return false;
+	}
+
+	/**
+	 * @return int
+	 */
+	public function get_order(): int {
+		return 30;
+	}
+
+	/**
+	 * Returning the image icon URL for this placement type.
+	 *
+	 * @return string
+	 */
+	public function get_image(): string {
+		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/placement-types/ap-ui-placement-AfterContent.svg';
+	}
+
+	/**
+	 * @return bool
+	 */
+	public function should_wrap(): bool {
+		return true;
+	}
+
+	/**
+	 * Uses this method to register the WordPress hooks for this placement type.
+	 *
+	 * @return void
+	 */
+	public function hooks(  ): void {
+		add_filter( 'the_content', function($content) {
+			/*
+			 * phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is pre-checked by the placement renderer.
+			 * The output deliberately contains unfiltered HTML/JS for an advertisement.
+			 * Security is ensured by the preceding check `author_can( $post, ‘unfiltered_html’ )`.
+			 * This ensures that the code is only output raw if the author of the ad has the appropriate permission. When saving, entries from users without this permission are already rigorously cleaned up with `wp_kses_post()`.
+			 */
+			return $content . $this->render();
+		}, 20 );
+	}
+
+	/**
+	 * Register the fields for this placement type.
+	 *
+	 * @return void
+	 */
+	public function register_fields(  ): void {
+
+	}
+
+	/**
+	 * Renders the placements with this type.
+	 *
+	 * @return string
+	 */
+	public function render(  ): string {
+		$renderer = PlacementRenderer::get_instance();
+		return $renderer->render_placements_by_type( $this->get_id() );
+	}
+}

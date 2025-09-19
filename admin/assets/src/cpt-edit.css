@@ -1,0 +1,9 @@
+/* Hide the "Visibility" section in the post edit screen */
+.misc-pub-visibility {
+	display: none !important;
+}
+
+/* Hide the "Visibility" select dropdown */
+#post-visibility-select {
+	display: none !important;
+}

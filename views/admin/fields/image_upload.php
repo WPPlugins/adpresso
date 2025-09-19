@@ -1,0 +1,22 @@
+<?php
+/**
+ * Image uploader field template.
+ *
+ * @var string $id
+ * @var string $name
+ * @var string $value
+ * @var string $preview
+ */
+if ( ! defined( 'ABSPATH' ) ) exit;
+$value   = absint( $value );
+$preview = $value ? wp_get_attachment_image( $value, 'medium' ) : '';
+?>
+
+<div class="adpresso-image-upload-wrapper">
+	<button type="button" class="button adpresso-image-upload-button">
+		<?php esc_html_e( 'Select Image', 'adpresso' ); ?>
+	</button>
+	<input type="hidden" name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $value ); ?>">
+	<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped Sanitized and secured output from PHP. ?>
+	<div class="adpresso-image-preview"><?php echo $preview; ?></div>
+</div>

@@ -1,0 +1,16 @@
+/**
+ * Adpresso Default CSS
+ * TODO: Needs to be prefixed.
+ */
+.adpresso-label {
+	font-size: 0.75em;
+	color: #888;
+	margin-bottom: 4px;
+	display: block;
+}
+
+.adpresso-placeholder {
+	min-width: 1px;
+	min-height: 1px;
+	display: block;
+}
