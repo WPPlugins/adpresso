@@ -86,4 +86,63 @@ final class Util {
 			return substr( $fallbackId, 0, $length );
 		}
 	}
+
+	/**
+	 * Generates a secure frontend prefix.
+	 *
+	 * @param int $len
+	 *
+	 * @return string
+	 */
+	public static function build_frontend_prefix( int $len = 5 ): string {
+		$host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+		if ( str_starts_with( $host, 'www.' ) ) {
+			$host = substr( $host, 4 );
+		}
+
+		// Domain-Label bestimmen (mit einfachen Ausnahmen für 2-teilige Suffixe).
+		$labels = $host ? explode( '.', $host ) : [];
+		$two_part_suffixes = ['co.uk','org.uk','ac.uk','gov.uk','com.au','net.au','com.br','com.ar','co.jp','co.kr','co.nz','co.in','com.sg','com.tr','com.mx','com.cn'];
+		$baseLabel = 'site';
+		if ( $labels ) {
+			$last2 = implode( '.', array_slice( $labels, -2 ) );
+			if ( count( $labels ) >= 3 && in_array( $last2, $two_part_suffixes, true ) ) {
+				$baseLabel = $labels[ count( $labels ) - 3 ];
+			} else {
+				$baseLabel = $labels[ max( 0, count( $labels ) - 2 ) ];
+			}
+		}
+
+		// Nur a-z0-9 und '-' zulassen, Mehrfach-'-' kürzen.
+		$baseLabel = preg_replace( '/[^a-z0-9-]+/', '-', $baseLabel );
+		$baseLabel = trim( preg_replace( '/-+/', '-', $baseLabel ), '-' );
+		if ( $baseLabel === '' ) {
+			$baseLabel = 'site';
+		}
+
+		// Kürzel bilden: erst Initialen aus Bindestrich-getrennten Teilen, dann auffüllen.
+		$parts = array_values( array_filter( explode( '-', $baseLabel ) ) );
+		$code  = '';
+		foreach ( $parts as $p ) {
+			if ( strlen( $code ) < $len && $p !== '' ) {
+				$code .= $p[0];
+			}
+		}
+		// Falls zu kurz, mit weiteren Buchstaben aus dem ersten Teil auffüllen.
+		if ( strlen( $code ) < $len ) {
+			$fillFrom = $parts[0] ?? $baseLabel;
+			$code    .= substr( $fillFrom, 1, max( 0, $len - strlen( $code ) ) );
+		}
+
+		// Start mit Buchstabe erzwingen, Länge fixieren, Fallback auffüllen.
+		if ( $code === '' || !ctype_alpha( $code[0] ) ) {
+			$code = 'x' . $code;
+		}
+		$code = substr( $code, 0, $len );
+		if ( strlen( $code ) < $len ) {
+			$code = str_pad( $code, $len, 'x' );
+		}
+
+		return $code . '-';
+	}
 }

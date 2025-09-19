@@ -3,6 +3,7 @@
 namespace AdPresso\Admin\Settings\Tabs;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -76,7 +77,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'section' => 'output',
 				'label'   => __( 'Frontend ID/Class Prefix', 'adpresso' ),
 				'type'    => 'text',
-				'default' => 'advads-',
+				'default' => Util::build_frontend_prefix(),
 				'description' => __( 'This prefix is a unique identifier at the beginning of the class and id attributes for all AdPresso elements on your website´s front end. By default, the prefix is based on the first five characters of your website´s domain.', 'adpresso' ),
 			],
 			// Output section
