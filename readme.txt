@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 0.5.2
+Stable tag: 0.5.3
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -75,10 +75,13 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 == Changelog ==
 
-= 0.5.2=
+= 0.5.3 =
+- Fix: prevent placement item from failing to save
+
+= 0.5.2 =
 - Fix: enable image selection in the image ad type
 
-= 0.5.1=
+= 0.5.1 =
 - Fix: add a more stable version to build the frontend prefix
 
 = 0.5.0 =

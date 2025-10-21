@@ -54,7 +54,7 @@ class Placement_Type_Box extends AbstractMetaboxHandler {
 		parent::save( $post_id );
 		$is_saving = false;
 
-		$selected_item = Params::post()->getString( 'adpresso_placement_item' );
+		$selected_item = Params::post()->getString( 'placement_item_id' );
 		if ( ! empty( $selected_item ) && str_contains( $selected_item, '_' ) ) {
 			list( $item_type_prefix, $item_id ) = explode( '_', $selected_item, 2 );
 			$sanitized_type = sanitize_key( $item_type_prefix );
