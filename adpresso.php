@@ -10,7 +10,7 @@
  * @wordpress-plugin
  * Plugin Name:       AdPresso
  * Description:       Manage and optimize your ads in WordPress
- * Version:           0.5.1
+ * Version:           0.5.2
  * Plugin URI:        https://wpadpresso.com
  * Author:            AdPresso
  * Text Domain:       adpresso
@@ -31,7 +31,7 @@ if ( defined( 'ADPRESSO_FILE' ) ) {
 }
 
 define( 'ADPRESSO_FILE', __FILE__ );
-define( 'ADPRESSO_VERSION', '0.5.1' );
+define( 'ADPRESSO_VERSION', '0.5.2' );
 
 require_once __DIR__ . '/includes/class-autoloader.php';
 Autoloader::get()->initialize();

@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.0
 Tested up to: 6.8
-Stable tag: 0.5.1
+Stable tag: 0.5.2
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -16,7 +16,7 @@ We know monetizing your WordPress site can be challenging. That's why we built A
 
 AdPresso provides a clean, structured interface and intelligent workflows that save you time and effort. The true power lies under the hood: a lightweight, high-performance code ensures fast loading times and an optimal user experience. Our plugin offers unmatched compatibility, working perfectly with all ad networks, ad types, and a wide range of popular third-party plugins. All of this is supported by an expert team with over 16 years of hands-on experience, ensuring you get fast, reliable help with any challenge.
 
-Learn more on [wpadpresso.com](https://wpadpressom.com)!
+Learn more on [wpadpresso.com](https://wpadpresso.com)!
 
 = Features =
 
@@ -74,7 +74,13 @@ If you have questions or need assistance with the free AdPresso plugin, we're he
 If you have an active AdPresso Pro license, you get a full year of premium support in addition to all updates. For dedicated and priority assistance, please reach out directly to our customer support team through your specific contact channel. Feel free to also use this channel for any pre-sale questions you may have.
 
 == Changelog ==
-= 0.5 =
 
+= 0.5.2=
+- Fix: enable image selection in the image ad type
+
+= 0.5.1=
+- Fix: add a more stable version to build the frontend prefix
+
+= 0.5.0 =
 - Initial Release
 

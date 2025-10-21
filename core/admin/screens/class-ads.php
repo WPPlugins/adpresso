@@ -52,6 +52,7 @@ class Ads extends Screen {
 		}
 
 		if ( $current_screen->base === 'post' ) {
+			wp_enqueue_media();
 			$assets_manager->enqueue_script( 'ads-edit' );
 			// $assets_manager->enqueue_style('ads-edit');
 		} elseif ( $current_screen->base === 'edit' ) {
