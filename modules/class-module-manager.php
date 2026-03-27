@@ -3,6 +3,8 @@
 namespace AdPresso\Modules;
 
 use AdPresso\Notifications\Notification_Center;
+use AdPresso\Notifications\NotificationManager;
+use AdPresso\RuntimeDebugger;
 
 /**
  * Manager class to handle AdPresso modules.
@@ -19,10 +21,8 @@ class ModuleManager {
 	public static function register( string $id, array $args ): void {
 
 		if ( isset( self::$modules[ $id ] ) ) {
-			_doing_it_wrong(
-				__METHOD__,
-				sprintf( 'AdPresso Module ID "%s" is already registered and was overwritten.', esc_attr( $id ) ),
-				'0.5.0'
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				sprintf( 'AdPresso Module ID "%s" is already registered and was overwritten.', esc_attr( $id ) )
 			);
 		}
 
@@ -74,22 +74,26 @@ class ModuleManager {
 				$one_active = true;
 				if ( is_callable( $module['loader'] ) ) {
 					call_user_func( $module['loader'] );
-					Notification_Center::get()->register( [
-						'slug'     => 'adpresso-module-' . $id,
-						'message'  => $module['label'] . ' is enabled',
-						'location' => 'admin_bar',
-						'context'  => 'adpresso-modules-root',
-					] );
+					NotificationManager::get()->register(
+						'adpresso-module-' . $id,
+						sprintf( '%s is enabled', $module['label']),
+						[
+							'location' => 'admin_bar',
+							'context'  => 'adpresso-modules-root',
+						]
+					);
 				}
 			}
 		}
 		if ( $one_active ) {
-			Notification_Center::get()->register( [
-				'slug'     => 'adpresso-modules-root',
-				'message'  => 'Modules',
-				'location' => 'admin_bar',
-				'context'  => null,
-			] );
+			NotificationManager::get()->register(
+				'adpresso-modules-root',
+				__('Modules', 'adpresso'),
+				[
+					'location' => 'admin_bar',
+					'context'  => 'null',
+				]
+			);
 		}
 		do_action( 'adpresso_load_active_modules' );
 	}

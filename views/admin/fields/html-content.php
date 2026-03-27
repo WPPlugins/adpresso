@@ -7,5 +7,5 @@
 if ( ! defined( 'ABSPATH' ) ) exit;
 ?>
 <div>
-	<?php echo wp_kses_post( $html ); ?>
+	<?php echo  $html ; ?>
 </div>

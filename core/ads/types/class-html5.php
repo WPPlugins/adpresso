@@ -4,6 +4,9 @@ namespace AdPresso\Ads\Types;
 
 use AdPresso\Entities\Ad;
 use AdPresso\Fields\AdFieldRegistry;
+use AdPresso\Frontend\FrontendAttributes;
+use AdPresso\Infrastructure\Util;
+use AdPresso\RuntimeDebugger;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -67,7 +70,7 @@ class Html5 implements AdTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/ad-types/ap-ui-type-html5-PRE1.svg';
+		return 'admin/assets/img/ad-types/ap-ui-type-html5.svg';
 	}
 
 	/**
@@ -95,7 +98,11 @@ class Html5 implements AdTypeInterface {
 	 *
 	 * @return string HTML output.
 	 */
-	public function output( ?Ad $ad ): string {
+	public function output( ?Ad $ad, array $context ): string {
+		if ( ! $ad ) {
+			return '';
+		}
+
 		$dir_url       = $ad->get_meta( 'html5_directory' );
 		$path          = wp_parse_url( $dir_url, PHP_URL_PATH );
 		$lastDirectory = basename( $path );
@@ -112,6 +119,7 @@ class Html5 implements AdTypeInterface {
 				'location' => 'admin_bar',
 				'context'  => 'adpresso-notifications',
 			] );
+			RuntimeDebugger::add_server_error_log_entry( 'HTML5 ad directory for ad ' . $ad->get_id() . ' not found: ' . $ad_folder );
 			return '<!-- No HTML5 ad directory found -->';
 		}
 
@@ -136,9 +144,8 @@ class Html5 implements AdTypeInterface {
 		$index_url = str_replace( '\\', '/', $index_url );
 		$index_url = $base_url . $index_url;
 
-		// TODO: Make it depending on the debug mode.
-		$args = [
-			'sslverify' => false,
+		$args     = [
+			'sslverify' => ! RuntimeDebugger::is_active( 2 ),
 		];
 		$response = wp_remote_head( $index_url, $args );
 		if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
@@ -152,13 +159,26 @@ class Html5 implements AdTypeInterface {
 			return '<!-- HTML5 ad index.html not found -->';
 		}
 
-		return sprintf(
-			'<iframe src="%s" width="100%%" height="300" style="border:0;" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>',
-			esc_url( $index_url )
+		$is_raw_output   = ! empty( $context['is_raw_output'] );
+		$item_attributes = $is_raw_output ? '' : FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+		$custom_ad_code  = (string) $ad->get_meta( 'custom_ad_code', '' );
+		if ( ! Util::can_author_unfiltered_html( $ad->get_post() ) ) {
+			$custom_ad_code = wp_kses_post( $custom_ad_code );
+		}
+
+		$content = sprintf(
+			'<iframe src="%s" %s style="border:0;" width="100%%" height="300" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>%s',
+			esc_url( $index_url ),
+			$item_attributes,
+			$custom_ad_code
 		);
+
+		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}
 
 	/**
+	 * Register the fields for the ad type.
+	 *
 	 * @return void
 	 */
 	public function register_fields(): void {

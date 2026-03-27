@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpMemberCanBePulledUpInspection */
 
 namespace AdPresso\Admin\Settings\Tabs;
 
@@ -57,23 +57,21 @@ abstract class AbstractSettingsTab implements SettingsTabInterface {
 	/**
 	 * Renders the settings tab.
 	 *
-	 * @param bool $submit_button
+	 * @param bool $needs_submit
 	 *
 	 * @return void
 	 */
-	public function render( bool $submit_button = true ): void {
+	public function render( bool $needs_submit = true ): void {
 		do_action( 'adpresso/settings/page/' . $this->get_id() . '/before', $this );
-		echo '<div class="wrap">';
-		echo '<h1>' . esc_html( $this->get_title() ) . '</h1>';
+		echo '<div class="adpresso-settings">';
 		do_action( 'adpresso/settings/form/before', $this );
 		echo '<form method="post" action="options.php">';
-
 		settings_fields( 'adpresso_settings_' . $this->get_id() );
 		do_action( 'adpresso/settings/section/' . $this->get_id() . '/before', $this );
 		do_settings_sections( 'adpresso_settings_' . $this->get_id() );
 		do_action( 'adpresso/settings/section/' . $this->get_id() . '/after', $this );
-		if ( $submit_button ) {
-			submit_button();
+		if ( $needs_submit ) {
+			submit_button( __( 'Save Changes', 'adpresso' ), 'adpresso-btn adpresso-btn-action adpresso-color-accent' );
 		}
 		do_action( 'adpresso/settings/form/' . $this->get_id() . '/end', $this );
 		echo '</form>';
@@ -90,6 +88,9 @@ abstract class AbstractSettingsTab implements SettingsTabInterface {
 	 * @return array
 	 */
 	public function sanitize_settings( $options ): array {
+		if ( ! is_array( $options ) ) {
+			return [];
+		}
 		$sanitized_options = [];
 		$fields            = $this->get_options();
 		$handler           = new ParamsHandler( $options );

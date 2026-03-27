@@ -1,0 +1,80 @@
+@use '../../../admin/assets/design/scss/_variables' as *;
+
+// Definiere die Farben, falls Tokens nicht verfügbar sind
+$color-success: #00a32a;
+$color-warning: #dba617;
+$color-error: #d63638;
+$color-info: #007cba; // WP Blau
+
+// 1. Der Haupt-Container
+#adpresso-notifications-flyout {
+	position: fixed;
+	top: 50px; // Unterhalb der Admin-Bar
+	right: 20px;
+	width: 350px;
+	z-index: 100001; // Muss über allem liegen
+	display: flex;
+	flex-direction: column;
+}
+
+// 2. Das einzelne Notification-Item
+#adpresso-notifications-flyout .item {
+	background: #fff;
+	border-left-width: 4px;
+	border-left-style: solid;
+	box-shadow: 0 3px 5px rgba(0, 0, 0, 0.1);
+	margin-bottom: 10px;
+	position: relative; // Wichtig für die JS-Animation
+	right: 0; // Standard-Position
+}
+
+// 3. Die innere Struktur
+#adpresso-notifications-flyout .item-inner {
+	display: flex;
+	align-items: stretch;
+	padding: 12px 15px;
+}
+
+#adpresso-notifications-flyout .content {
+	flex-grow: 1;
+	padding-right: 10px;
+
+	p {
+		margin: 0;
+		padding: 0;
+		line-height: 1.4;
+	}
+}
+
+// 4. Der "Dismiss"-Button
+#adpresso-notifications-flyout .dismiss {
+	flex-shrink: 0;
+	cursor: pointer;
+	color: #888;
+
+	.dashicons {
+		font-size: 18px;
+		line-height: 1.4;
+	}
+
+	&:hover {
+		color: #333;
+	}
+}
+
+// 5. Die Farb-Varianten (Typen)
+#adpresso-notifications-flyout .item-info {
+	border-left-color: $color-info;
+}
+
+#adpresso-notifications-flyout .item-success {
+	border-left-color: $color-success;
+}
+
+#adpresso-notifications-flyout .item-warning {
+	border-left-color: $color-warning;
+}
+
+#adpresso-notifications-flyout .item-error {
+	border-left-color: $color-error;
+}

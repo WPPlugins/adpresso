@@ -5,6 +5,8 @@ namespace AdPresso\Placements\Types;
 use AdPresso\Frontend\PlacementRenderer;
 use AdPresso\Interfaces\PlacementTypeInterface;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Injects ads after the main content of a post or page.
  */
@@ -51,7 +53,7 @@ class AfterContent implements PlacementTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/placement-types/ap-ui-placement-AfterContent.svg';
+		return 'admin/assets/img/placement-types/ap-ui-plcmnts-aftercontent.svg';
 	}
 
 	/**

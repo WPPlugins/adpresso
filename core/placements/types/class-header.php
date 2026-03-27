@@ -4,43 +4,87 @@ namespace AdPresso\Placements\Types;
 
 use AdPresso\Interfaces\PlacementTypeInterface;
 use AdPresso\Frontend\PlacementRenderer;
-use AdPresso\Notifications\Notification_Center;
+use AdPresso\Notifications\NotificationManager;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Injects ads into the header of a site.
  */
 class Header implements PlacementTypeInterface {
 
+	/**
+	 * @var string Needs to be a constant for the AdsenseService class.
+	 */
 	public const ID = 'header';
 
+	/**
+	 * Returns the placement type ID. Custom and unique slug.
+	 *
+	 * @return string
+	 */
 	public function get_id(): string {
 		return self::ID;
 	}
 
+	/**
+	 * Returns the placement type title.
+	 *
+	 * @return string
+	 */
 	public function get_title(): string {
 		return __( 'Header', 'adpresso' );
 	}
 
+	/**
+	 * Returns the placement type description.
+	 * @return string
+	 */
 	public function get_description(): string {
 		return __( 'Inject ads or code into the <head> section of your site.', 'adpresso' );
 	}
 
+	/**
+	 * Returning the image icon URL for this placement type.
+	 *
+	 * @return string
+	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/placement-types/ap-ui-placement-Header.svg';
+		return 'admin/assets/img/placement-types/ap-ui-plcmnts-header.svg';
 	}
 
+	/**
+	 * Returns the placement type order.
+	 *
+	 * @return int
+	 */
 	public function get_order(): int {
 		return 50;
 	}
 
+	/**
+	 * True if the placement type is premium.
+	 *
+	 * @return bool
+	 */
 	public function is_premium(): bool {
 		return false;
 	}
 
+	/**
+	 * True if the placement type should be wrapped in a container.
+	 *
+	 * @return bool
+	 */
 	public function should_wrap(): bool {
 		return false;
 	}
 
+	/**
+	 * Register the fields for this placement type.
+	 *
+	 * @return void
+	 */
 	public function register_fields(): void {
 
 	}
@@ -51,12 +95,14 @@ class Header implements PlacementTypeInterface {
 	 * @return void
 	 */
 	public function hooks(): void {
-		Notification_Center::get()->register( [
-			'slug'     => 'adpresso-header-ad',
-			'message'  => 'There is a non-visible header placement',
-			'location' => 'admin_bar',
-			'context'  => 'adpresso-notifications',
-		] );
+		NotificationManager::get()->register(
+			'adpresso-header-ad',
+			__( 'There is a non-visible header placement', 'adpresso' ),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-notifications',
+			]
+		);
 		add_action( 'wp_head', function() {
 			/*
 			 * phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is pre-checked by the placement renderer.

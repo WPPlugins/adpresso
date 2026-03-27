@@ -7,8 +7,6 @@
  * <ConditionBuilder /> component into it.
  */
 
-import './scss/main.scss';
-
 import { render } from '@wordpress/element';
 import ConditionBuilder from './ConditionBuilder';
 

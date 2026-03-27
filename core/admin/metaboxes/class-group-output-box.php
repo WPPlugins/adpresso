@@ -5,11 +5,10 @@ namespace AdPresso\Admin\Metaboxes;
 use WP_Post;
 use AdPresso\Admin\AbstractMetaboxHandler;
 use AdPresso\Constants;
-use AdPresso\Fields\AbstractFieldRegistry;
-use AdPresso\Groups\GroupFieldRegistry;
-use AdPresso\Factories\GroupFactory;
 
 class Group_Output_Box extends AbstractMetaboxHandler {
+
+	public string $summary_callback = 'getGroupOutputSummary';
 
 	/**
 	 * Returns the ID of the metabox.
@@ -26,7 +25,7 @@ class Group_Output_Box extends AbstractMetaboxHandler {
 	 * Gets the title of the metabox.
 	 */
 	public function get_box_title(): string {
-		return __( 'Output options for the group', 'adpresso' );
+		return __( 'Output Options', 'adpresso' );
 	}
 
 	/**

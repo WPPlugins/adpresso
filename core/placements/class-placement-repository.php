@@ -2,7 +2,10 @@
 
 namespace AdPresso\Placements;
 
+use AdPresso\Admin\Metabox_Placement;
 use AdPresso\Constants;
+use AdPresso\Infrastructure\ParamsHandler;
+use AdPresso\RuntimeDebugger;
 use WP_Query;
 use AdPresso\Entities\Placement;
 use AdPresso\Factories\PlacementFactory;
@@ -12,7 +15,7 @@ use AdPresso\Factories\PlacementFactory;
  */
 class PlacementRepository {
 
-	/** @var array<int, Placement|null> Request-Cache for placement instances*/
+	/** @var array<int, Placement|null> Request-Cache for placement instances */
 	private static array $request_cache = [];
 
 	/**
@@ -23,25 +26,29 @@ class PlacementRepository {
 	 *
 	 * @return Placement|null The processed Placement instance, or null if not found.
 	 */
-	public function get( int $id ): ?Placement {
+	public function get( int $id, bool $process_data = true ): ?Placement {
 		if ( array_key_exists( $id, self::$request_cache ) ) {
 			return self::$request_cache[ $id ];
 		}
+
 		$placement = PlacementFactory::make( $id );
 
 		if ( $placement instanceof Placement ) {
-			$placement->processBackendData();
-			self::$request_cache[ $id ] = $placement;
+			if ( $process_data ) {
+				$placement->processBackendData();
+				self::$request_cache[ $id ] = $placement;
+			}
 			return $placement;
 		} else {
-			self::$request_cache[ $id ] = null;
+			if ( $process_data ) {
+				self::$request_cache[ $id ] = null;
+			}
 			return null;
 		}
 	}
 
 	/**
 	 * Empties the request cache.
-	 * TODO: Never used, when is this needed?
 	 */
 	public static function clear_request_cache(): void {
 		self::$request_cache = [];
@@ -50,9 +57,16 @@ class PlacementRepository {
 	/**
 	 * Get all Placements.
 	 *
-	 * @return Placement[] Array of processed Placement objects.
+	 * @param string[] $post_status
+	 * @param bool     $process_data
+	 * @param bool     $only_ids
+	 *
+	 * @return array Array of processed Placement objects.
 	 */
-	public function get_all( $post_status = [ 'publish', 'draft' ] ): array {
+	public function get_all( array $post_status = [ 'any' ], bool $process_data = true, bool $only_ids = false ): array {
+		if ( $process_data && $only_ids ) {
+			$process_data = false;
+		}
 		$posts = get_posts( [
 			'post_type'      => Constants::POST_TYPE_PLACEMENT,
 			'post_status'    => $post_status,
@@ -66,10 +80,78 @@ class PlacementRepository {
 			return [];
 		}
 
-		$placements = array_map( [ $this, 'get' ], $posts );
+		if ( $only_ids ) {
+			return $posts;
+		}
+
+		$placements = [];
+		foreach ( $posts as $post_id ) {
+			$placements[] = $this->get( $post_id, $process_data );
+		}
 
 		// Removes null values from the array.
 		return array_filter( $placements );
+	}
+
+	/**
+	 * Count ads for multiple ad_types in one query.
+	 *
+	 * @param array  $types
+	 * @param string $status
+	 *
+	 * @return array<string,int> Map: ad_type => count
+	 */
+	public function counts_by_type( array $types, string $status = 'publish' ): array {
+		global $wpdb;
+
+		$types = array_values( array_unique( array_map( 'strval', array_filter( $types, 'strlen' ) ) ) );
+		if ( empty( $types ) ) {
+			return [];
+		}
+
+		$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$params       = array_merge( [ Constants::META_PREFIX . 'placement_type', Constants::POST_TYPE_PLACEMENT, $status ], $types );
+
+		$sql = $wpdb->prepare(
+			"
+		SELECT pm.meta_value AS type, COUNT(DISTINCT p.ID) AS cnt
+		FROM {$wpdb->posts} p
+		INNER JOIN {$wpdb->postmeta} pm
+			ON pm.post_id = p.ID
+		   AND pm.meta_key = %s
+		WHERE p.post_type  = %s
+		  AND p.post_status = %s
+		  AND pm.meta_value IN ($placeholders)
+		GROUP BY pm.meta_value
+		",
+			...$params
+		);
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above using dynamic placeholders.
+		$rows = $wpdb->get_results( $sql, ARRAY_A );
+
+		$out = array_fill_keys( $types, 0 );
+		foreach ( $rows as $r ) {
+			$out[ (string) $r['type'] ] = (int) $r['cnt'];
+		}
+		return $out;
+	}
+
+	/**
+	 * Prepares the data for Placements for the select field in the Used In filter.
+	 *
+	 * @return array
+	 */
+	public function get_placements_for_select(): array {
+		$placements = $this->get_all( [ 'any' ], false );
+		$options    = [];
+		foreach ( $placements as $placement ) {
+			if ( $placement instanceof Placement ) {
+				/* translators: %d is the ad id */
+				$options[] = [ 'value' => 'placement_' . $placement->get_id(), 'label' => $placement->get_title() ?: sprintf( __( 'Placement #%d', 'adpresso' ), $placement->get_id() ) ];
+			}
+		}
+		return $options;
 	}
 
 	/**
@@ -139,34 +221,183 @@ class PlacementRepository {
 	/**
 	 * Find all placements that are using a specific ad.
 	 *
-	 * @param int $ad_id
+	 * @param int    $item_id
+	 * @param string $type
+	 * @param array  $post_status
+	 * @param bool   $process_data
+	 * @param bool   $only_ids
 	 *
 	 * @return array
 	 */
-	public function get_by_using_ad( int $ad_id ): array {
+	public function get_by_using_item( int $item_id, string $type = 'ad', array $post_status = [ 'any' ], bool $process_data = true, bool $only_ids = false ): array {
 		$query = new WP_Query( [
 			'post_type'      => 'adpresso_placement',
-			'post_status'    => 'any',
+			'post_status'    => $post_status,
 			'posts_per_page' => -1,
 			'meta_query'     => [
 				[
 					'key'   => 'adpresso_placement_item_id',
-					'value' => (string) $ad_id,
-				],
-				[
-					'key'   => 'adpresso_placement_item_type',
-					'value' => 'ad',
+					'value' => (string) $item_id,
 				],
 			],
 			'fields'         => 'ids',
 		] );
 
-		if ( empty( $query->posts ) ) {
+		$placement_ids = $query->posts;
+
+		if ( empty( $placement_ids ) ) {
 			return [];
 		}
 
-		$placements = array_map( [ $this, 'get' ], $query->posts );
+		if ( $only_ids ) {
+			return $placement_ids;
+		}
 
+		$placements = [];
+		foreach ( $placement_ids as $post_id ) {
+			$placements[] = $this->get( $post_id, $process_data );
+		}
+
+		// Removes null values from the array.
 		return array_filter( $placements );
+	}
+
+	/**
+	 * Saves or updates a Placement entity.
+	 * This method handles core post data and delegates metadata saving
+	 * to the Metabox_Placement orchestrator for consistency and reuse.
+	 *
+	 * @param Placement $placement The Placement entity object.
+	 * @param array     $data      The raw, validated data from the REST request.
+	 *
+	 * @return Placement|null The saved and re-fetched Placement object, or null on failure.
+	 */
+	public function save( Placement $placement, array $data ): ?Placement {
+		$params       = new ParamsHandler( $data );
+		$placement_id = $placement->get_id();
+
+		$post_args = [
+			'post_type'   => Constants::POST_TYPE_PLACEMENT,
+			'post_status' => $params->getKey( 'status', 'draft' ),
+			'post_title'  => $params->getString( 'title' ),
+		];
+
+		if ( is_int( $placement_id ) && $placement_id > 0 ) {
+			$post_args['ID'] = $placement_id;
+		}
+
+		// Insert or Update the Post, but Placements do not have post_content.
+		$post_id = wp_insert_post( wp_slash( $post_args ), true );
+
+		if ( is_wp_error( $post_id ) ) {
+			RuntimeDebugger::add_server_error_log_entry( 'PlacementRepository Save Error: ' . $post_id->get_error_message() );
+			return null;
+		}
+
+		// Delegate metadata Saving to the Orchestrator.
+		$meta_data = $params->getArray( 'meta_data', 'sanitize_text_field', [] );
+
+		if ( ! empty( $meta_data ) ) {
+			$metabox_orchestrator = new Metabox_Placement();
+			$metabox_orchestrator->process_save( $post_id, $meta_data );
+		}
+
+		// Clear Caches and Return the fresh, fully processed object.
+		$this->clear_request_cache_for( $post_id );
+
+		return $this->get( $post_id );
+	}
+
+	/**
+	 * Assign a specific item (ad or group) to a placement.
+	 *
+	 * This method operates atomically. Either the meta field was successful or it tries to revert the old state.
+	 *
+	 * @param int $placement_id The ID of the placement to be updated.
+	 * @param int $item_id      The ID of the item that should be assigned (Ad or Group).
+	 *
+	 * @return bool
+	 */
+	public function assign_item_to_placement( int $placement_id, int $item_id ): bool {
+		if ( $placement_id <= 0 || $item_id <= 0 ) {
+			return false;
+		}
+
+		$meta_key_id = Constants::META_PREFIX . 'placement_item_id';
+		$old_id      = get_post_meta( $placement_id, $meta_key_id, true );
+
+		update_post_meta( $placement_id, $meta_key_id, $item_id );
+
+		// Since update_post_meta delivers false for not changed values, we need to verify that the update has worked.
+		$new_id_in_db = get_post_meta( $placement_id, $meta_key_id, true );
+
+		if ( (int) $new_id_in_db !== $item_id ) {
+			update_post_meta( $placement_id, $meta_key_id, $old_id );
+
+			return false;
+		}
+
+		$this->clear_request_cache_for( $placement_id );
+
+		return true;
+	}
+
+	/**
+	 * Removes the assignment of an item to a placement.
+	 *
+	 * Deletes the meta fields for the placement_item_id.
+	 *
+	 * @param int $placement_id The id of the placement that assigned item should be removed.
+	 *
+	 * @return bool True when success, false when invalid ID.
+	 */
+	public function unassign_item_from_placement( int $placement_id ): bool {
+		if ( $placement_id <= 0 ) {
+			return false;
+		}
+
+		$meta_key_id = Constants::META_PREFIX . 'placement_item_id';
+		$result_id   = delete_post_meta( $placement_id, $meta_key_id );
+
+		if ( $result_id ) {
+			$this->clear_request_cache_for( $placement_id );
+		}
+
+		return $result_id;
+	}
+
+	/**
+	 * Deletes a Placement entity from the database.
+	 *
+	 * @param Placement $placement The Placement entity object to delete.
+	 * @param bool      $force     Whether to bypass the trash and delete permanently.
+	 *
+	 * @return bool True on success, false on failure.
+	 */
+	public function delete( Placement $placement, bool $force = false ): bool {
+		$post_id = $placement->get_id();
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+
+		// wp_delete_post handles both trashing and force deleting.
+		$result = wp_delete_post( $post_id, $force );
+
+		// If the post was successfully deleted, clear it from our request cache.
+		if ( $result !== false && $result !== null ) {
+			$this->clear_request_cache_for( $post_id );
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Helper to clear the internal request cache for a specific ID.
+	 *
+	 * @param int $post_id
+	 */
+	public function clear_request_cache_for( int $post_id ): void {
+		unset( self::$request_cache[ $post_id ] );
 	}
 }

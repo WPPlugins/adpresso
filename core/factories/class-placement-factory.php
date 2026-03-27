@@ -44,12 +44,11 @@ class PlacementFactory {
 	 */
 	public static function make_virtual( string $item_type, int $item_id ): Placement {
 		$virtual_data = [
-			'placement_item_type' => $item_type,
-			'placement_item_id'   => $item_id,
-			'type'      => 'manual',
+			'placement_item_id' => $item_id,
+			'type'              => 'manual',
 			// translators: %1$s is the placement item type; %2$s is the placement item ID.
-			'title'     => sprintf( __( 'Block: %1$1s %2$2d', 'adpresso' ), ucfirst( $item_type ), $item_id ),
-			'id'        => '999999', // Use a high ID to avoid conflicts
+			'title'             => sprintf( __( 'Block: %1$1s %2$2d', 'adpresso' ), ucfirst( $item_type ), $item_id ),
+			'id'                => '999999', // Use a high ID to avoid conflicts
 		];
 		return new Placement( null, $virtual_data );
 	}

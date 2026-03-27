@@ -1,9 +1,9 @@
 === AdPresso ===
 Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
-Requires at least: 6.0
-Tested up to: 6.8
-Stable tag: 0.5.3
+Requires at least: 6.5
+Tested up to: 6.9
+Stable tag: 0.9.5
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -74,6 +74,18 @@ If you have questions or need assistance with the free AdPresso plugin, we're he
 If you have an active AdPresso Pro license, you get a full year of premium support in addition to all updates. For dedicated and priority assistance, please reach out directly to our customer support team through your specific contact channel. Feel free to also use this channel for any pre-sale questions you may have.
 
 == Changelog ==
+
+= 0.9.5 =
+- Feature: Tracking (comprehensive monitoring for ad performance metrics)
+- Feature: HTML5 ad type (native support for HTML5 creatives)
+- Feature: AdSense Auto Ads one-click setup (automated creation of ads and placements)
+- Feature: Ad Scheduling (precise time-, day-, or hour-based control)
+- Feature: General fallback item (ensure ad spots are always filled)
+- Feature: Global omni search (instant access to all resources via the top navigation bar)
+- Improvement: reactive UI with configurable table lists and edit modal
+- Improvement: add new options to the content placement (more HTML elements, counting from the bottom, insert before)
+- Improvement: allow granular overriding of ad labels in ads and placements
+- Improvement: allow ad assignment from ad edit view
 
 = 0.5.3 =
 - Fix: prevent placement item from failing to save

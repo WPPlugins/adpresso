@@ -3,11 +3,35 @@
 namespace AdPresso\Modules\Adsense;
 
 use AdPresso\Admin\Settings\Tabs\AbstractSettingsTab;
+use AdPresso\Entities\Entity;
+use AdPresso\Infrastructure\Params;
+use Exception;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
- *
+ * Creates the settings tab for the AdSense module.
  */
 class SettingsTab extends AbstractSettingsTab {
+
+	public const CREATE_ENTITIES_AJAX_ACTION = 'adpresso_adsense_create_entities';
+
+	private string $inline_js = '';
+
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		add_action( 'wp_ajax_' . self::CREATE_ENTITIES_AJAX_ACTION, [ AdSenseService::get(), 'create_entities' ] );
+		add_action( 'admin_enqueue_scripts', function( $hook_suffix ) {
+			$tab = Params::get()->getKey( 'tab' );
+			if ( $tab !== 'adsense' ) {
+				return;
+			}
+
+			wp_add_inline_script( 'adpresso-admin-main', $this->inline_js );
+		} );
+	}
 
 	/**
 	 * @return string
@@ -31,12 +55,16 @@ class SettingsTab extends AbstractSettingsTab {
 	public function get_sections(): array {
 		return [
 			'adsense_module_activation' => [
-				'title'       => __( 'AdSense settings', 'adpresso' ),
-				'description' => __( 'Adjust your AdSense settings.', 'adpresso' ),
+				'title' => __( 'AdSense Settings', 'adpresso' ),
+			],
+			'adsense_connect'           => [
+				'title'          => __( 'Account Identity', 'adpresso' ),
+				'controlled_by'  => 'enable_module_' . $this->get_id(),
+				'initially_open' => true,
 			],
 			'adsense_auto_ads'          => [
 				'title'          => __( 'AdSense Auto Ads', 'adpresso' ),
-				'description'    => __( 'Connect your website to AdSense to enable Google Auto ads and verify your domain.', 'adpresso' ),
+				'description'    => __( 'Connect your website to AdSense to enable Google Auto Ads and verify your domain.', 'adpresso' ),
 				'controlled_by'  => 'enable_module_' . $this->get_id(),
 				'initially_open' => true,
 			],
@@ -49,104 +77,216 @@ class SettingsTab extends AbstractSettingsTab {
 	 * @return array
 	 */
 	protected function define_options(): array {
-		$options          = [];
-		$adsense_settings = get_option( 'adpresso_settings_adsense', [] );
+		$options = [];
+		// Need to get the AdSense settings here directly since the options aren't registered yet.
+		$adsense_settings = (array) get_option( 'adpresso_settings_adsense', [] );
 
 		$options[ 'enable_module_' . $this->get_id() ] = [
-			'type'        => 'checkbox',
-			'label'       => __( 'Enable AdSense modul', 'adpresso' ),
-			'description' => __( 'Enables Google AdSense functionality', 'adpresso' ),
-			'default'     => 0,
+			'type'          => 'toggle',
+			'label'         => __( 'Enable AdSense Module', 'adpresso' ),
+			'default'       => 0,
+			'description'   => __( 'Access the full AdSense functionality, including Auto Ads management, website verification, and the automatic inclusion of the required ads.txt entry.', 'adpresso' ),
+			'link'          => 'https://wpadpresso.com/docs/adsense-settings/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=adsense&utm_content=settings-page',
 			'sanitize_type' => 'uint',
-			'section'     => 'adsense_module_activation',
+			'highlighted'   => true,
+			'section'       => 'adsense_module_activation',
 		];
-		$options['adsense_publisher_id']    = [
+		$options['adsense_publisher_id']               = [
 			'type'        => 'text',
-			'label'       => __( 'Publisher ID', 'adpresso' ),
+			'label'       => __( 'Fill in your AdSense Publisher ID to enable ad delivery on this website.', 'adpresso' ),
 			'description' => __( 'e.g. pub-123456789', 'adpresso' ),
-			'section'     => 'adsense_auto_ads',
+			'section'     => 'adsense_connect',
 			'default'     => '',
+			'placeholder' => 'pub-123456789',
+			'depends_on'  => [
+				[
+					'field_id' => 'enable_module_' . $this->get_id(),
+					'operator' => 'is',
+					'value'    => 1,
+				],
+			],
 		];
 
-		$is_auto_ads_configured = ! empty( $adsense_settings['adsense_enable_auto_ads'] ) && ! empty( $adsense_settings['auto_ads_placement_id'] );
+		$options['auto_ads_status'] = [
+			'type'       => 'html-content',
+			'section'    => 'adsense_auto_ads',
+			'label'      => __( 'Auto Ads status', 'adpresso' ),
+			'html'       => function() use ( $adsense_settings ) {
+				return $this->get_auto_ads_status_html( $adsense_settings );
+			},
+			'depends_on' => [
+				[
+					'field_id' => 'enable_module_' . $this->get_id(),
+					'operator' => 'is',
+					'value'    => 1,
+				],
+			],
+		];
 
-		if ( $is_auto_ads_configured ) {
-			$options['auto_ads_status'] = [
-				'type'    => 'html-content',
-				'section' => 'adsense_auto_ads',
-				'label'   => __( 'Auto Ads status', 'adpresso' ),
-				'html'    => $this->get_auto_ads_status_html( $adsense_settings ),
-			];
-		}
+		$auto_ads_setup_ready = ! empty( $adsense_settings['auto_ads_placement_id'] ) && ! empty( $adsense_settings['auto_ads_ad_id'] );
+
 		$options['adsense_enable_auto_ads'] = [
-			'type'        => 'checkbox',
-			'label'       => __( 'Enable Auto Ads', 'adpresso' ),
-			'description' => __( 'Automatically creates the required ad and placement for AdSense Auto Ads.', 'adpresso' ),
-			'default'     => 0,
+			'type'          => 'toggle',
+			'label'         => __( 'Embed Auto Ads code', 'adpresso' ),
+			'description'   => $auto_ads_setup_ready ? __( 'Insert the global AdSense code to verify your website and enable Auto Ads functionality.', 'adpresso' ) : __( 'Available after setup.', 'adpresso' ),
+			'default'       => 0,
 			'sanitize_type' => 'uint',
-			'section'     => 'adsense_auto_ads',
+			'section'       => 'adsense_auto_ads',
+			'disabled'      => ! $auto_ads_setup_ready,
+			'depends_on'    => [
+				[
+					'field_id' => 'enable_module_' . $this->get_id(),
+					'operator' => 'is',
+					'value'    => 1,
+				],
+			],
 		];
 
 		return $options;
 	}
 
 	/**
+	 * Renders the button to create the Auto Ads entities automatically.
+	 *
+	 * @param array $old_values
+	 *
+	 * @return string
+	 */
+	public function render_create_entities_button( array $old_values ): string {
+		$update      = false;
+		$label       = __( 'Set up Auto Ads', 'adpresso' );
+		$color_class = 'adpresso-color-primary';
+		if ( $old_values['placement_id'] > 0 && $old_values['ad_id'] > 0 ) {
+			$update      = true;
+			$label       = __( 'Regenerate ad and placement', 'adpresso' );
+			$color_class = 'adpresso-color-accent';
+		}
+		ob_start();
+		?>
+		<button type="button" class="adpresso-btn adpresso-btn-action <?php echo esc_attr( $color_class ); ?>" id="adpresso-create-entities-btn">
+			<?php echo esc_html( $label ); ?>
+		</button>
+		<?php if ( $update ): ?>
+			<p class="description"><?php echo esc_html__( 'You need to regenerate your AdSense ad and placement after updating your publisher ID.', 'adpresso' ); ?></p>
+		<?php endif; ?>
+		<?php if ( ! $update ): ?>
+			<p class="description"><?php echo esc_html__( 'The setup creates one ad and one placement that inject the global Auto Ads code. Nothing will be created without your confirmation.', 'adpresso' ); ?></p>
+		<?php endif; ?>
+		<span class="spinner" style="float: none; display: none; vertical-align: middle;"></span>
+		<p class="description" style="display: none;" id="adpresso-create-entities-feedback"></p>
+		<?php
+		$this->inline_js = "
+			document.addEventListener( 'DOMContentLoaded', function () {
+				const button   = document.getElementById( 'adpresso-create-entities-btn' );
+				const spinner  = button.nextElementSibling;
+				const feedback = document.getElementById( 'adpresso-create-entities-feedback' );
+
+				button.addEventListener( 'click', function () {
+					button.disabled          = true;
+					spinner.style.display = 'block';
+					feedback.style.display = 'block';
+					feedback.textContent     = '" . esc_js( __( 'Creating...', 'adpresso' ) ) . "';
+					feedback.style.color     = '';
+
+					const data = new URLSearchParams();
+					data.append( 'action', '" . esc_js( self::CREATE_ENTITIES_AJAX_ACTION ) . "' );
+					data.append( '_ajax_nonce', '" . esc_js( wp_create_nonce( self::CREATE_ENTITIES_AJAX_ACTION ) ) . "' );
+					data.append( 'ad_id', '" . esc_js( (int) $old_values['ad_id'] ) . "' );
+					data.append( 'placement_id', '" . esc_js( (int) $old_values['placement_id'] ) . "' );
+
+					fetch( ajaxurl, {
+						method: 'POST',
+						body:   data
+					} )
+						.then( response => response.json() )
+						.then( result => {
+							if ( result.success ) {
+								feedback.textContent = result.data.message;
+								feedback.style.color = '#46b450';
+								// Reload the page to show the new status.
+								setTimeout( () => window.location.reload(), 1500 );
+							} else {
+								feedback.textContent = '" . esc_js( __( 'Error:', 'adpresso' ) ) . " ' + result.data.message;
+								feedback.style.color = '#d63638';
+							}
+						} )
+						.catch( error => {
+							feedback.textContent = '" . esc_js( __( 'An unexpected error occurred.', 'adpresso' ) ) . "';
+							feedback.style.color = '#d63638';
+							console.error( 'Entities creation error:', error );
+						} )
+						.finally( () => {
+							button.disabled          = false;
+							spinner.style.display = 'none';
+						} );
+				} );
+			} );
+		";
+
+		return ob_get_clean();
+	}
+
+	/**
 	 * Generates the HTML for the Auto Ads status section.
+	 *
+	 * @param array $settings
+	 *
+	 * @return string
+	 * @throws Exception
 	 */
 	private function get_auto_ads_status_html( array $settings ): string {
 		$placement_id = $settings['auto_ads_placement_id'] ?? 0;
 		$ad_id        = $settings['auto_ads_ad_id'] ?? 0;
-		$output       = '';
+		$setup_ready  = $placement_id > 0 && $ad_id > 0;
+		$output       = '<div class="adpresso-auto-ads-status">';
+		$placement    = adpresso_get_placement( $placement_id, false );
+		$ad           = adpresso_get_ad( $ad_id, false );
 
-		if ( ! $placement_id || ! $ad_id ) {
-			return '<p class="error-message">' . __( 'Configuration is incomplete. Please disable and re-enable Auto Ads.', 'adpresso' ) . '</p>';
+		$output .= '<p>';
+		if ( ! $setup_ready ) {
+			$output .= '<span class="adpresso-hint">' . __( 'AdSense Auto Ads are not set up.', 'adpresso' ) . ' </span>';
+		} elseif ( $placement && $placement->get_post()->post_status === 'publish' && $ad && $ad->get_post()->post_status === 'publish' ) {
+			$output .= '<span class="adpresso-success-hint">' . __( 'AdSense Auto Ads are ready.', 'adpresso' ) . ' </span>' . __( 'The required ad and placement full functional and running. ', 'adpresso' );
 		}
+		$output .= '<a href="https://wpadpresso.com/docs/adsense-settings/" target="_blank">Learn more</a>';
+		$output .= '</p>';
 
-		$placement = adpresso_get_placement( $placement_id );
-		$ad        = adpresso_get_ad( $ad_id );
+		$output .= '<div class="adpresso-auto-ads-entities">';
+		$output .= $this->render_entity_card( $ad, $ad_id, __( 'No AdSense ad found', 'adpresso' ) );
+		$output .= $this->render_entity_card( $placement, $placement_id, __( 'No AdSense placement found', 'adpresso' ) );
+		$output .= '</div>';
 
-		if ( $placement && $placement->get_post()->post_status === 'publish' && $ad && $ad->get_post()->post_status === 'publish' ) {
-			$output .= '<h4 style="margin-top: 5px; color: green;">' . __( 'Running', 'adpresso' ) . '</h4>';
-		} else {
-			$output .= '<h4 style="margin-top: 5px;" class="error-message">' . __( 'Not running', 'adpresso' ) . '</h4>';
-		}
+		$output .= $this->render_create_entities_button( [ 'placement_id' => $placement_id, 'ad_id' => $ad_id ] );
 
-		$output .= '<p>' . __( 'The following items were created automatically. You can edit them to add conditions or other settings.', 'adpresso' ) . '</p>';
-		$output .= '<ul>';
-		if ( $placement ) {
-			$edit_link    = get_edit_post_link( $placement_id );
-			$status_label = get_post_status_object( $placement->get_post()->post_status )->label;
-			$output       .= sprintf(
-				'<li><strong>%s:</strong> <a href="%s" target="_blank">%s (#%d)</a> - <em>%s: %s</em></li>',
-				__( 'Placement', 'adpresso' ),
-				esc_url( $edit_link ),
-				esc_html( $placement->get_title() ),
-				$placement_id,
-				__( 'Status', 'adpresso' ),
-				esc_html( $status_label )
-			);
-		} else {
-			$output .= '<li class="error-message">' . __( 'Placement not found. Please disable and re-enable Auto Ads.', 'adpresso' ) . '</li>';
-		}
-
-		if ( $ad ) {
-			$edit_link    = get_edit_post_link( $ad_id );
-			$status_label = get_post_status_object( $ad->get_post()->post_status )->label;
-			$output       .= sprintf(
-				'<li><strong>%s:</strong> <a href="%s" target="_blank">%s (#%d)</a> - <em>%s: %s</em></li>',
-				__( 'Ad', 'adpresso' ),
-				esc_url( $edit_link ),
-				esc_html( $ad->get_post()->post_title ),
-				$ad_id,
-				__( 'Status', 'adpresso' ),
-				esc_html( $status_label )
-			);
-		} else {
-			$output .= '<li class="error-message">' . __( 'Ad not found. Please disable and re-enable Auto Ads.', 'adpresso' ) . '</li>';
-		}
-		$output .= '</ul>';
-		$output .= '<p><em>' . __( 'To change your Publisher ID or disable Auto Ads, uncheck the "Enable Auto Ads" option above and save settings. The fields will reappear.', 'adpresso' ) . '</em></p>';
+		$output .= '</div>';
 
 		return $output;
+	}
+
+	/**
+	 * Renders an entity card.
+	 *
+	 * @param $entity
+	 * @param $entity_id
+	 * @param $empty_text
+	 *
+	 * @return bool|string
+	 */
+	private function render_entity_card( $entity, $entity_id, $empty_text ): bool|string {
+		if ( ! $entity ) {
+			return '<div class="adpresso-card is-disabled">' . esc_html( $empty_text ) . '</div>';
+		}
+
+		$title     = $entity->get_title();
+		$type      = $entity->get_type_object()->get_title();
+		$edit_link = get_edit_post_link( $entity_id );
+		$image     = $entity->get_image();
+
+		$status_obj  = get_post_status_object( $entity->get_post()->post_status );
+		$card_notice = $status_obj ? $status_obj->label : '';
+
+		ob_start();
+		require ADPRESSO_ABSPATH . 'views/admin/entity-card.php';
+		return ob_get_clean();
 	}
 }

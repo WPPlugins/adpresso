@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 class NativeJSONImporter extends AbstractImporter {
 
 	/**
-	 * A map of old post IDs from the import file to the new post IDs created on this site.
+	 * A map of old post-IDs from the import file to the new post-IDs created on this site.
 	 * Format: [ 'ads' => [old_id => new_id], 'groups' => [...], 'placements' => [...] ]
 	 * @var array
 	 */
@@ -73,7 +73,7 @@ class NativeJSONImporter extends AbstractImporter {
 		<p>
 			<label for="adpresso-import-update-existing">
 				<input type="checkbox" id="adpresso-import-update-existing" name="adpresso_import_update_existing" value="1">
-				<?php esc_html_e( 'Update existing items if an item with the same ID is found in the database.', 'adpresso' ); ?>
+				<?php esc_html_e( 'Update existing items if an item with the same slug/name is found in the database.', 'adpresso' ); ?>
 				<span class="description"><?php esc_html_e( 'If unchecked, new items will always be created with new IDs.', 'adpresso' ); ?></span>
 			</label>
 		</p>
@@ -82,27 +82,34 @@ class NativeJSONImporter extends AbstractImporter {
 
 	/**
 	 * Executes the main import logic.
+	 *
+	 * @return array
 	 */
 	public function import(): array {
-		// TODO: Add a nonce.
-		// TODO: Add $_FILES support to Params class.
+		$params_post  = Params::post();
+		$params_files = Params::files();
 
-		// Handle file upload and parse JSON
-		if ( empty( $_FILES['adpresso_import_file'] ) || $_FILES['adpresso_import_file']['error'] !== UPLOAD_ERR_OK ) {
-			return [ [ 'type' => 'error', 'message' => __( 'File upload failed or no file selected.', 'adpresso' ) ] ];
+		if ( ! wp_verify_nonce( $params_post->getString( 'adpresso_import_nonce_field' ), 'adpresso_import_nonce' ) ) {
+			return [ [ 'type' => 'error', 'message' => __( 'Security check failed. Please try again.', 'adpresso' ) ] ];
 		}
-		$file = $_FILES['adpresso_import_file'];
-		if ( pathinfo( $file['name'], PATHINFO_EXTENSION ) !== 'json' ) {
+
+		$file = $params_files->getFile( 'adpresso_import_file' );
+
+		if ( ! $file ) {
+			return [ [ 'type' => 'error', 'message' => __( 'File upload failed, no file selected, or the file was not a valid upload.', 'adpresso' ) ] ];
+		}
+
+		if ( strtolower( pathinfo( $file['name'], PATHINFO_EXTENSION ) ) !== 'json' ) {
 			return [ [ 'type' => 'error', 'message' => __( 'Invalid file type. Please upload a .json file.', 'adpresso' ) ] ];
 		}
+
 		$content = file_get_contents( $file['tmp_name'] );
 		$data    = json_decode( $content, true );
 		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $data ) ) {
 			return [ [ 'type' => 'error', 'message' => __( 'Invalid JSON file or file could not be read.', 'adpresso' ) ] ];
 		}
 
-		// Set up import session
-		$this->update_existing = isset( $_POST['adpresso_import_update_existing'] );
+		$this->update_existing = $params_post->getBool( 'adpresso_import_update_existing' );
 		$this->session_key     = $this->generate_session_key();
 		$this->id_map          = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
 		$counts                = [ 'ads' => 0, 'groups' => 0, 'placements' => 0, 'settings' => 0 ];
@@ -125,14 +132,18 @@ class NativeJSONImporter extends AbstractImporter {
 			$counts['settings'] = count( $data['settings'] );
 		}
 
-		// Finalize and return messages
 		if ( array_sum( $counts ) > 0 ) {
 			$summary = sprintf(
-			/* translators: %1$1d is the number of processed ads, %2$2d the number of processed groups, %3$3d the number of processed placements and %4$4d the number of processed settings. */
-				__( 'Import successful. Processed: %1d$1 Ads, %2d$2 Groups, %3d$3 Placements, %4d$4 Setting groups.', 'adpresso' ),
-				$counts['ads'], $counts['groups'], $counts['placements'], $counts['settings']
+			/* translators: %1$d is the number of processed ads, %2$d the number of processed groups, %3$d the number of processed placements and %4$d the number of processed settings. */
+				__( 'Import successful. Processed: %1$d Ads, %2$d Groups, %3$d Placements, %4$d Setting groups. Please check your conditions (authors, posts, categories), as WordPress IDs may vary between different websites. ', 'adpresso' ),
+				$counts['ads'],
+				$counts['groups'],
+				$counts['placements'],
+				$counts['settings']
 			);
-			// TODO: Store the session key and summary in an import history option.
+
+			$this->log_import_session( $summary );
+
 			return [ [ 'type' => 'success', 'message' => $summary ] ];
 		}
 
@@ -140,17 +151,56 @@ class NativeJSONImporter extends AbstractImporter {
 	}
 
 	/**
-	 * Generic entity importer.
+	 * Writes the import in the protocol table.
+	 *
+	 * @param string $summary_message The summary message.
+	 *
+	 * @return void
 	 */
-	private function import_entity(array $entity_data, string $post_type): int {
-		$old_id = $entity_data['id'] ?? 0;
-		$post_id = 0;
+	private function log_import_session( string $summary_message ): void {
+		global $wpdb;
+		$log_table = $wpdb->prefix . 'adpresso_import_log';
+
+		$wpdb->insert(
+			$log_table,
+			[
+				'session_key'     => $this->session_key,
+				'importer_id'     => $this->get_id(),
+				'user_id'         => get_current_user_id(),
+				'summary_message' => $summary_message,
+				'status'          => 'active',
+				'imported_at'     => current_time( 'mysql' ),
+			],
+			[ '%s', '%s', '%d', '%s', '%s', '%s' ]
+		);
+	}
+
+	/**
+	 * Generic entity importer.
+	 *
+	 * @param array  $entity_data
+	 * @param string $post_type
+	 *
+	 * @return int
+	 */
+	private function import_entity( array $entity_data, string $post_type ): int {
+		$old_id    = $entity_data['id'] ?? 0;
+		$post_id   = 0;
 		$is_update = false;
 
-		if ($this->update_existing && $old_id > 0) {
-			$existing_post = get_post($old_id);
-			if ($existing_post && $existing_post->post_type === $post_type) {
-				$post_id = $old_id;
+		// We check the post slug to map existing entities.
+		$post_slug = $entity_data['post_name'] ?? '';
+		if ( $this->update_existing && ! empty( $post_slug ) ) {
+			$existing_posts = get_posts( [
+				'name'           => $post_slug,
+				'post_type'      => $post_type,
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+			] );
+
+			if ( ! empty( $existing_posts ) ) {
+				$post_id   = $existing_posts[0];
 				$is_update = true;
 			}
 		}
@@ -163,20 +213,20 @@ class NativeJSONImporter extends AbstractImporter {
 			'post_type'    => $post_type,
 		];
 
-		if ($is_update) {
+		if ( $is_update ) {
 			$post_args['ID'] = $post_id;
-			wp_update_post($post_args);
+			wp_update_post( $post_args );
 		} else {
-			$post_id = wp_insert_post($post_args);
-			if ($post_id > 0) {
-				$this->add_session_key($post_id, $this->session_key);
+			$post_id = wp_insert_post( $post_args );
+			if ( $post_id > 0 ) {
+				$this->add_session_key( $post_id, $this->session_key );
 			}
 		}
 
-		if ($post_id > 0 && $old_id > 0) {
+		if ( $post_id > 0 && $old_id > 0 ) {
 			// Map old ID to new/existing ID
 			$map_key = null;
-			switch ($post_type) {
+			switch ( $post_type ) {
 				case Constants::POST_TYPE_AD:
 					$map_key = 'ads';
 					break;
@@ -188,8 +238,8 @@ class NativeJSONImporter extends AbstractImporter {
 					break;
 			}
 
-			if ($map_key) {
-				$this->id_map[$map_key][$old_id] = $post_id;
+			if ( $map_key ) {
+				$this->id_map[ $map_key ][ $old_id ] = $post_id;
 			}
 		}
 
@@ -260,9 +310,13 @@ class NativeJSONImporter extends AbstractImporter {
 			if ( $post_id > 0 && ! empty( $placement_data['meta_data'] ) ) {
 				foreach ( $placement_data['meta_data'] as $meta_key => $meta_value ) {
 					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
-						// Remap the assigned item ID
+						// Don't save the placement item type in the DB.
+						if ( $meta_key === Constants::META_PREFIX . 'placement_item_type' ) {
+							continue;
+						}
+						// Remap the assigned item ID.
 						if ( $meta_key === Constants::META_PREFIX . 'placement_item_id' ) {
-							$item_type   = $placement_data['meta_data'][Constants::META_PREFIX . 'placement_item_type'] ?? '';
+							$item_type   = $placement_data['meta_data'][ Constants::META_PREFIX . 'placement_item_type' ] ?? '';
 							$old_item_id = (int) $meta_value;
 							if ( $item_type === 'ad' ) {
 								$meta_value = $this->id_map['ads'][ $old_item_id ] ?? 0;

@@ -1,0 +1,117 @@
+// Lade deine Design Tokens, um konsistente Stile zu gewährleisten
+@use '../scss/_variables.scss' as *;
+
+// Der Haupt-Container
+.adpresso-multiselect, .adpresso-token-input {
+	position: relative; // Wichtig für die Positionierung des Dropdowns
+	width: 100%;
+}
+
+// Der klickbare Bereich, der wie ein Input-Feld aussieht
+.adpresso-multiselect__control, .adpresso-token-input__control {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap; // Tokens können in die nächste Zeile umbrechen
+	gap: $space-2;
+	padding: $space-2;
+	background-color: $color-white;
+	border: $border-small solid $color-icon;
+	border-radius: $radius-sm;
+	min-height: 38px; // Gibt dem Feld eine Mindesthöhe
+	cursor: text; // Lässt es sich wie ein Textfeld anfühlen
+	box-sizing: border-box;
+	transition: border-color 0.2s ease;
+
+	&:focus-within { // Style, wenn das Feld oder der Input darin den Fokus hat
+		border-color: $color-primary;
+		box-shadow: 0 0 0 1px $color-primary;
+	}
+}
+
+// Die einzelnen "Pillen" für ausgewählte Items
+.adpresso-multiselect__token, .adpresso-token-input__token {
+	display: inline-flex;
+	align-items: center;
+	gap: $space-2;
+	padding: $space-1 $space-3;
+	background-color: $color-primary;
+	color: $color-white;
+	border-radius: $radius-md;
+	font-size: 0.9em;
+	font-weight: 500;
+}
+
+// Der "x"-Button zum Entfernen eines Tokens
+.adpresso-multiselect__token-remove, .adpresso-token-input__token-remove {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 16px;
+	height: 16px;
+	border: none;
+	background-color: rgba($color-white, 0.2);
+	color: $color-white;
+	border-radius: 50%;
+	cursor: pointer;
+	font-size: 12px;
+	line-height: 1;
+	padding: 0;
+	margin-left: $space-1;
+
+	&:hover {
+		background-color: rgba($color-white, 0.4);
+	}
+}
+
+// Das eigentliche Text-Eingabefeld
+.adpresso-multiselect__input, .adpresso-token-input__input {
+	flex-grow: 1; // Nimmt den restlichen Platz in der Zeile ein
+	border: none;
+	background: transparent;
+	padding: $space-1;
+	min-width: 100px; // Verhindert, dass das Feld zu klein wird
+	font-size: 1em;
+
+	&:focus {
+		outline: none;
+	}
+}
+
+// Das Dropdown-Menü
+.adpresso-multiselect__dropdown, .adpresso-token-input__dropdown {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	width: 100%;
+	margin-top: 4px;
+	padding: 0;
+	list-style: none;
+	background-color: $color-white;
+	border: 0.12em solid $color-divider;
+	border-radius: $radius-sm;
+	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+	max-height: 250px;
+	overflow-y: auto;
+	z-index: 1000; // Stellt sicher, dass es über anderen Elementen liegt
+}
+
+// Eine einzelne Option im Dropdown
+.adpresso-multiselect__option, .adpresso-token-input__option {
+	padding: $space-3 $space-4;
+	cursor: pointer;
+	transition: background-color 0.1s ease;
+
+	&:hover {
+		background-color: $color-primary-light;
+	}
+}
+
+// Spezielle Zustände für das Dropdown
+.adpresso-multiselect__dropdown .adpresso-token-input__dropdown {
+	.is-loading,
+	.is-empty {
+		padding: $space-3 $space-4;
+		color: $color-icon;
+		font-style: italic;
+	}
+}

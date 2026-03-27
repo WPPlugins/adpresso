@@ -4,13 +4,14 @@ namespace AdPresso\Ads\Types;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
-use AdPresso\Entities\Entity;
 use AdPresso\Fields\AdFieldRegistry;
-use AdPresso\Infrastructure\Params;
+use AdPresso\Frontend\FrontendAttributes;
+use AdPresso\Frontend\FrontendHooks;
+use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
-use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\AdTypeInterface;
+use Exception;
 
 /**
  * HTML ad type. Contains textarea, tinymce and Gutenberg block editor.
@@ -32,7 +33,7 @@ class Html implements AdTypeInterface {
 	 * @return string
 	 */
 	public function get_title(): string {
-		return __( 'HTML / Code / Rich Content', 'adpresso' );
+		return __( 'HTML / Code', 'adpresso' );
 	}
 
 	/**
@@ -59,7 +60,7 @@ class Html implements AdTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/ad-types/ap-ui-type-text-PRE1.svg';
+		return 'admin/assets/img/ad-types/ap-ui-type-html.svg';
 	}
 
 	/**
@@ -74,33 +75,87 @@ class Html implements AdTypeInterface {
 	/**
 	 * Render the ad output.
 	 *
-	 * @param Entity|null $ad Optional ad object to render.
+	 * @param Ad|null $ad Optional ad object to render.
 	 *
 	 * @return string HTML output.
 	 */
-	public function output( ?Entity $ad ): string {
+	public function output( ?Ad $ad, array $context ): string {
 		if ( ! $ad ) {
 			return '';
 		}
-		$frontend_prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
-		$type_class      = sprintf( '%s-ad-type-' . sanitize_html_class( $this->get_id() ), $frontend_prefix );
-		$custom_classes  = sanitize_html_class( $ad->get_meta( 'custom_classes', '' ) );
-		$ad_id           = $ad->get_id();
-		$html_id         = $ad->get_meta( 'custom_id', '' ) ?? sprintf( '%s-ad-' . $ad_id, $frontend_prefix );
-		$css_classes     = sprintf( '%s-ad %s %s-ad-%d %s', $frontend_prefix, $type_class, $frontend_prefix, $ad_id, $custom_classes );
-		$inline_css      = safecss_filter_attr( $ad->get_meta( 'inline_css', '' ) );
-		$alignment       = safecss_filter_attr( $ad->get_layout_styles_string() );
+		$processed_content     = $ad->get_content();
+		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
+		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
+		if ( ! $author_can_unfiltered ) {
+			$processed_content = wp_kses_post( $processed_content );
+			$custom_ad_code    = wp_kses_post( $custom_ad_code );
+		}
+
+		if ( ! empty( $context['is_raw_output'] ) ) {
+			return apply_filters( 'adpresso.output.ad.wrapper', $processed_content . $custom_ad_code, $this );
+		}
+
+		// Fetch the item attributes.
+		$item_attributes = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+		$enable_php      = (bool) $ad->get_meta( 'enable_php', false );
+
+		// PHP is enabled for this ad specifically and in general from the constant.
+		if ( $enable_php &&
+			 ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true )
+		) {
+			// Only allow PHP for authors that can use unfiltered HTML.
+			if ( $author_can_unfiltered ) {
+				ob_start();
+				// phpcs:ignore Squiz.PHP.Eval.Discouraged - Explicitly allowed from an admin for this ad.
+				eval( '?>' . $processed_content );
+				$processed_content = ob_get_clean();
+			}
+		}
+
+		if ( ! is_string( $processed_content ) ) {
+			return '';
+		}
+
+		// Process gutenberg blocks.
+		if ( function_exists( 'has_blocks' ) && has_blocks( $processed_content ) ) {
+			$processed_content = do_blocks( $processed_content );
+		}
+
+		// Process shortcodes.
+		$allow_shortcodes = apply_filters( 'adpresso_html_ad_allow_shortcodes', true, $ad );
+		if ( $allow_shortcodes ) {
+			$processed_content = $this->do_shortcode_safe( $processed_content );
+		}
 
 		$content = sprintf(
-			'<div id="%s" class="%s" style="%s">%s</div>%s',
-			esc_attr( $html_id ),
-			esc_attr( $css_classes ),
-			esc_attr( $inline_css . $alignment ),
-			$ad->get_content(), // returns pre-escaped, safe HTML. phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-			wp_kses_post( $ad->get_meta( 'custom_ad_code', '' ) )
+			'<div %s>%s</div>%s',
+			$item_attributes, // Contains ID, classes, style and data attributes.
+			$processed_content,
+			$custom_ad_code
 		);
+
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
-		// ToDo: Handle shortcodes and PHP here - extend later
+	}
+
+	/**
+	 * Processes do_shortcode safe by removing the ad shortcodes temporarily to prevent unfinite loops.
+	 *
+	 * @param string $content
+	 *
+	 * @return string
+	 */
+	protected function do_shortcode_safe( string $content ): string {
+		remove_shortcode( 'adpresso-ad' );
+		remove_shortcode( 'adpresso-group' );
+		remove_shortcode( 'adpresso-placement' );
+
+		$content = do_shortcode( $content );
+
+		if ( class_exists( 'FrontendHooks' ) ) {
+			( new FrontendHooks() )->hooks();
+		}
+
+		return $content;
 	}
 
 	/**
@@ -115,7 +170,7 @@ class Html implements AdTypeInterface {
 		$content = trim( $ad->get_content() );
 
 		// If the site or the author is not allowed to have unfiltered HTML, we need to sanitize the inner content, regardless of how it was saved.
-		if ( Util::can_author_unfiltered_html( $ad->get_post() ) ) {
+		if ( ! Util::can_author_unfiltered_html( $ad->get_post() ) ) {
 			$content = wp_kses_post( $content );
 		}
 
@@ -135,15 +190,12 @@ class Html implements AdTypeInterface {
 	}
 
 	/**
+	 * Register HTML ad type specific fields.
+	 *
 	 * @return void
 	 */
 	public function register_fields(): void {
 		AdFieldRegistry::get()->register_type_fields( $this->get_id(), [
-			[
-				'id'      => 'editor_type',
-				'type'    => 'hidden',
-				'default' => 'text',
-			],
 			[
 				'id'      => 'content',
 				'type'    => 'html-editor',
@@ -156,38 +208,45 @@ class Html implements AdTypeInterface {
 	/**
 	 * Save the fields of this ad type.
 	 *
-	 * @param int $post_id
+	 * @param int           $post_id
+	 * @param ParamsHandler $params_handler
 	 *
 	 * @return void
+	 * @throws Exception
 	 * @internal   This method should not be called directly. Security checks (nonce verification,
 	 *             capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
-	 *
 	 */
-	public function save( int $post_id ): void {
+	public function save( int $post_id, ParamsHandler $params_handler ): void {
+		$ad = adpresso_get_ad( $post_id );
 
-		$type    = Params::post()->getKey( 'editor_type', 'text' );
-		$ad_data = Params::post()->getArray( 'adpresso_ad' );
-		$content = match ( $type ) {
-			'classic' => $ad_data['content_classic'] ?? '',
-			'gutenberg' => $ad_data['content_gutenberg'] ?? '',
-			default => $ad_data['content_text'] ?? '',
-		};
-
-		// Sanitize content if the user is not allowed to use unfiltered HTML.
-		if ( ! Util::can_user_unfiltered_html() ) {
-			$content = wp_kses_post( $content );
-		}
-
-		if ( get_post_field( 'post_content', $post_id ) !== $content ) {
-			wp_update_post( [
-				'ID'           => $post_id,
-				'post_content' => $content,
-			] );
-		}
+		// TODO: Remove this block once we decided to only go with the modal solution. There is an incompatibility with the React/REST saving.
+//		$type    = $params_handler->getKey( 'editor_type', 'text' );
+//		$ad_data = $params_handler->getUnsanitized( 'adpresso_ad' );
+//		$content = match ( $type ) {
+//			'classic' => $ad_data['content_classic'] ?? '',
+//			'gutenberg' => $ad_data['content_gutenberg'] ?? '',
+//			default => $ad_data['content_text'] ?? '',
+//		};
+//
+//		$enable_php = (bool) $ad->get_meta( 'enable_php', false );
+//		// Sanitize content if the user is not allowed to use unfiltered HTML.
+//		// Remove PHP, <script>, <iframe> tags, etc.
+//		if ( ! Util::can_user_unfiltered_html() ) {
+//			$content = wp_kses_post( $content );
+//		} elseif ( ! $enable_php || ! ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true ) ) {
+//			// Just remove the PHP tags, if the user is allowed to use unfiltered HTML and keep <script> etc. intact.
+//			$content = $this->strip_php_tags( $content );
+//		}
+//
+//		if ( trim( (string) get_post_field( 'post_content', $post_id ) ) !== $content ) {
+//			wp_update_post( [
+//				'ID'           => $post_id,
+//				'post_content' => $content,
+//			] );
+//		}
 
 		$field_registry = AdFieldRegistry::get();
 		$type_fields    = $field_registry->get_fields_for_type( $this->get_id() );
-		$post_handler   = Params::post();
 
 		foreach ( $type_fields as $field ) {
 			$id = $field['id'] ?? '';
@@ -195,11 +254,23 @@ class Html implements AdTypeInterface {
 				continue;
 			}
 
-			$sanitized_value = ParamsHelper::sanitize_type_field( $field, $post_handler );
+			$sanitized_value = ParamsHelper::sanitize_type_field( $field, $params_handler );
 
 			if ( $sanitized_value !== null ) {
 				update_post_meta( $post_id, Constants::META_PREFIX . $id, $sanitized_value );
 			}
 		}
 	}
+
+	/**
+	 * Removes PHP tags securely from a string.
+	 *
+	 * @param string $content The content to be stripped.
+	 *
+	 * @return string The content without PHP tags.
+	 */
+	private function strip_php_tags( string $content ): string {
+		return preg_replace( '/(<\?php|<\?=|<\?)(.*?)(\?>)/is', '', $content );
+	}
+
 }

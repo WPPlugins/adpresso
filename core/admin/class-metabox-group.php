@@ -2,7 +2,9 @@
 
 namespace AdPresso\Admin;
 
+use AdPresso\Admin\Metaboxes\Group_Banner_Blindness_Box;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\ParamsHandler;
 use WP_Post;
 use AdPresso\Admin\Metaboxes\Conditions_Box;
 use AdPresso\Admin\Metaboxes\Group_Ads_Box;
@@ -10,24 +12,22 @@ use AdPresso\Admin\Metaboxes\Group_Grid_Box;
 use AdPresso\Admin\Metaboxes\Group_Output_Box;
 use AdPresso\Constants;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers and manages metaboxes for the Group post type.
  */
 class Metabox_Group {
-
-	protected array $metabox_classes = [];
 
 	/**
 	 * Ensures the global nonce is printed only once per edit screen render.
 	 */
 	protected static bool $nonce_printed = false;
 
-
 	/**
 	 * @return void
 	 */
 	public function hooks(): void {
-		$this->metabox_classes = $this->get_metabox_classes();
 
 		add_action( 'add_meta_boxes_' . Constants::POST_TYPE_GROUP, [ $this, 'add_meta_boxes' ], 10, 1 );
 		add_action( 'save_post_' . Constants::POST_TYPE_GROUP, [ $this, 'save_meta_boxes' ], 10, 2 );
@@ -47,7 +47,7 @@ class Metabox_Group {
 			self::$nonce_printed = true;
 		}
 
-		foreach ( $this->metabox_classes as $class ) {
+		foreach ( $this->get_metabox_classes() as $class ) {
 			if ( $class::get_box_id_static() === $box['id'] ) {
 				$instance = new $class();
 				$instance->display( $post, $box );
@@ -100,12 +100,7 @@ class Metabox_Group {
 		 */
 		do_action( 'adpresso_group_before_save_metaboxes', $post_id, $post );
 
-		foreach ( $this->metabox_classes as $class ) {
-			$instance = new $class();
-			if ( method_exists( $instance, 'save' ) ) {
-				$instance->save( $post_id );
-			}
-		}
+		$this->process_save( $post_id, $_POST );
 
 		/**
 		 * Fires after AdPresso metaboxes are saved for a Placement.
@@ -114,6 +109,27 @@ class Metabox_Group {
 		 * @param WP_Post $post    The post object.
 		 */
 		do_action( 'adpresso_group_after_save_metaboxes', $post_id, $post );
+	}
+
+	/**
+	 * Processes the saving of all metabox data from a given data source.
+	 * This method contains the core save logic without the security checks,
+	 * so it can be called safely from different contexts (e.g., REST API).
+	 *
+	 * @param int   $post_id The post ID to save data for.
+	 * @param array $data    The data source (e.g., $_POST or data from a REST request).
+	 */
+	public function process_save( int $post_id, array $data ): void {
+		// Create a ParamsHandler instance from the provided data array.
+		$params_handler = new ParamsHandler( $data );
+		foreach ( $this->get_metabox_classes() as $class ) {
+			$instance = new $class();
+			if ( method_exists( $instance, 'save' ) ) {
+				$instance->save( $post_id, $params_handler );
+			}
+		}
+
+		// TODO: save fields from the dynamically selected group fields, like Metabox_ad
 	}
 
 	/**
@@ -138,12 +154,12 @@ class Metabox_Group {
 	/**
 	 * @return string[]
 	 */
-	protected function get_metabox_classes(): array {
+	public function get_metabox_classes(): array {
 		$default_boxes = [
 			Group_Ads_Box::class,
 			Group_Output_Box::class,
-			Group_Grid_Box::class,
-			Conditions_Box::class
+			Group_Banner_Blindness_Box::class,
+			Conditions_Box::class,
 		];
 
 		/**

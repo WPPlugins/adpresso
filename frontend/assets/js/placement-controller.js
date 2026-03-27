@@ -13,18 +13,22 @@
  * Provide an API for modules (Lazy Loading, Capping, A/B Tests, etc.).
  */
 
-
 (function ( AdPresso, globalPlacementConfig ) {
 	'use strict';
 
-	const IS_DEBUG_MODE = window.adpressoData?.adpressoDebugActive || true;
+	const adpressoDebugActive = Number( window.adpressoData?.adpressoDebugActive );
+	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 
 	if ( !AdPresso.events ) {
-		console.error( 'AdPresso Controller: AdPresso.events (Event Bus) is not available.' );
+		if ( IS_DEBUG_MODE ) {
+			console.error( 'AdPresso Controller: AdPresso.events (Event Bus) is not available.' );
+		}
 		return;
 	}
 	if ( typeof AdPresso.evaluateConditionsJS !== 'function' ) {
-		console.error( 'AdPresso Controller: AdPresso.evaluateConditionsJS (Condition Evaluator) is not available.' );
+		if ( IS_DEBUG_MODE ) {
+			console.error( 'AdPresso Controller: AdPresso.evaluateConditionsJS (Condition Evaluator) is not available.' );
+		}
 		return;
 	}
 
@@ -83,31 +87,52 @@
 		 * @param {object} specificPlacementConfig - The specific configuration for this placement.
 		 */
 		constructor( placeholderElement, specificPlacementConfig ) {
-			if ( !placeholderElement || !placeholderElement.dataset || !placeholderElement.dataset.placementId ) {
-				console.error( 'AdPresso Controller: Invalid placeholderElement provided.' );
+			if ( !placeholderElement ) {
+				if ( IS_DEBUG_MODE ) {
+					console.error( 'AdPresso Controller: Invalid placeholderElement provided.' );
+				}
 				this.status = 'error';
 				return;
 			}
+
 			this.placeholderElement = placeholderElement;
-			this.placementId = placeholderElement.dataset.placementId;
 			this.config = specificPlacementConfig;
 
-			if ( !this.config ) {
-				console.warn( `AdPresso Controller [P#${this.placementId}]: Configuration not found. Placeholder will be removed.` );
+			// Check if the config has an valid ID
+			if ( !this.config || !this.config.id ) {
+				if ( IS_DEBUG_MODE ) {
+					console.warn( `AdPresso Controller: Configuration or Placement ID not found. Placeholder will be removed.` );
+				}
 				this.status = 'error';
 				this.removePlaceholder();
 				this.dispatchError( 'Configuration not found' );
 				return;
 			}
 
+			this.placementId = this.config.id;
+
 			this.itemConfig = this.config.item || null;
 			if ( !this.itemConfig ) {
-				console.warn( `AdPresso Controller [P#${this.placementId}]: No item (Ad/Group) configured. Placeholder will be removed.` );
+				if ( IS_DEBUG_MODE ) {
+					console.warn( `AdPresso Controller [P#${this.placementId}]: No item (Ad/Group) configured. Placeholder will be removed.` );
+				}
 				this.status = 'error';
 				this.removePlaceholder();
 				this.dispatchError( 'No item configured' );
 				return;
 			}
+
+			if ( window.adpressoData && window.adpressoData.debugLog && window.adpressoData.debugLog[this.placementId] ) {
+				window.adpressoData.debugLog[this.placementId].execution.hook_fired = true;
+			}
+
+			// Tell the adminbar that the hook was fired.
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+				placementId: this.placementId,
+				hookFired:   true,
+				status:      'initialized_js',
+				reason:      'Placeholder found in DOM.'
+			} );
 
 			this.status = 'initialized';
 			AdPresso.events.dispatch( 'adpresso:placementInitialized', {
@@ -131,9 +156,7 @@
 			}
 
 			this.status = 'processing';
-			if ( IS_DEBUG_MODE ) {
-				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'processing_frontend', reason: 'Starting frontend checks...'} );
-			}
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'processing_frontend', reason: 'Starting frontend checks...'} );
 
 			try {
 				if ( AdPresso.privacy && typeof AdPresso.privacy.getEffectiveConsentDetails === 'function' ) {
@@ -141,12 +164,12 @@
 						console.log( `AdPresso Controller [P#${this.placementId}]: Awaiting privacy consent details...` );
 					}
 					this.consentInfo = await AdPresso.privacy.getEffectiveConsentDetails( this.config, this.itemConfig );
+					AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+						placementId: this.placementId,
+						status:      `consent-${this.consentInfo.status}`,
+						reason:      `Privacy: ${this.consentInfo.reason}`
+					} );
 					if ( IS_DEBUG_MODE ) {
-						AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
-							placementId: this.placementId,
-							status:      `consent-${this.consentInfo.status}`,
-							reason:      `Privacy: ${this.consentInfo.reason}`
-						} );
 						console.log( `AdPresso Controller [P#${this.placementId}]: Consent details received:`, this.consentInfo );
 					}
 
@@ -182,41 +205,34 @@
 				}
 				AdPresso.events.dispatch( 'adpresso:placementConditionsMet', {placementId: this.placementId, controller: this} );
 
-				// 3. Check the item (Ad/Group) frontend conditions
-				if ( !await AdPresso.evaluateConditionsJS( this.config.item_conditions_json, this.placementId, this.itemConfig.id || this.itemConfig.adId ) ) {
-					this.skipProcessing( `Item (${this.itemConfig.type || 'N/A'}) frontend conditions not met` );
+				let selectedAds = await this.evaluateItem( this.itemConfig );
+				let usingFallback = false;
+
+				// If the main item failes (is empty), try the fallback.
+				if ( (!selectedAds || selectedAds.length === 0) && this.config.fallback_item ) {
+					if ( IS_DEBUG_MODE ) {
+						console.log( `AdPresso Controller [P#${this.placementId}]: Primary item failed. Trying fallback...` );
+					}
+
+					// Use the fallback item like a normal item.
+					const fallbackConfig = this.config.fallback_item;
+					selectedAds = await this.evaluateItem( fallbackConfig );
+
+					if ( selectedAds && selectedAds.length > 0 ) {
+						usingFallback = true;
+						if ( IS_DEBUG_MODE ) {
+							console.log( `AdPresso Controller [P#${this.placementId}]: Fallback item selected.` );
+						}
+					}
+				}
+
+				// If there is still nothing useful => skip.
+				if ( !selectedAds || selectedAds.length === 0 ) {
+					this.skipProcessing( 'No suitable ad found (Primary and Fallback failed)' );
 					return;
 				}
-				AdPresso.events.dispatch( 'adpresso:itemConditionsMet', {placementId: this.placementId, controller: this, itemConfig: this.itemConfig} );
 
-				// 4. Event for modules like Lazy Loading, Capping, A/B Tests, etc. before the ad selection
-				let adSelectionEventData = {
-					placementId: this.placementId,
-					controller:  this,
-					itemConfig:  this.itemConfig,
-					proceed:     true, // Modules can set this to false to skip ad selection
-					skipReason:  ''
-					// Modules can modify a list of candidate ads here
-					// candidateAdConfigs: (this.itemConfig.type === 'group') ? [...Object.values(this.itemConfig.ads)] : [this.itemConfig]
-				};
-				AdPresso.events.dispatch( 'adpresso:beforeAdSelection', adSelectionEventData );
-
-				if ( !adSelectionEventData.proceed ) {
-					this.skipProcessing( adSelectionEventData.skipReason || 'Skipped by module before ad selection' );
-					return;
-				}
-
-				// 5. Chose ads to render
-				if ( this.itemConfig.type === 'group' ) {
-					this.adsToRenderConfigs = await AdPresso.utils.selectAdsFromGroup( this.itemConfig, this.placementId, adSelectionEventData );
-				} else {
-					this.adsToRenderConfigs = [this.itemConfig];
-				}
-
-				if ( !this.adsToRenderConfigs || this.adsToRenderConfigs.length === 0 ) {
-					this.skipProcessing( 'No suitable ad found after selection process' );
-					return;
-				}
+				this.adsToRenderConfigs = selectedAds;
 
 				// Ads are selected, and ready to render
 				this.status = 'ready_to_render';
@@ -224,30 +240,70 @@
 					placementId:        this.placementId,
 					controller:         this,
 					adsToRenderConfigs: this.adsToRenderConfigs,
-					placeholderElement: this.placeholderElement
+					placeholderElement: this.placeholderElement,
+					isFallback:         usingFallback // Info for Debugging/Events
 				} );
 
 			} catch ( error ) {
-				console.error( `AdPresso Controller [P#${this.placementId}]: Error during processing:`, error );
+				if ( IS_DEBUG_MODE ) {
+					console.error( `AdPresso Controller [P#${this.placementId}]: Error during processing:`, error );
+				}
 				this.dispatchError( `JS Error: ${error.message}` );
 				this.removePlaceholder();
 			}
 		}
 
+		/**
+		 * Helper: Evaluates a single item (Ad or Group) and selects ads to render.
+		 * Returns an array of ad configs or null if conditions failed.
+		 */
+		async evaluateItem( itemConfig ) {
+			// 1. Check Item Conditions
+			if ( !await AdPresso.evaluateConditionsJS( itemConfig.item_conditions_json, this.placementId, itemConfig.id || itemConfig.adId ) ) {
+				if ( IS_DEBUG_MODE ) {
+					console.log( `AdPresso Controller [P#${this.placementId}]: Item conditions not met for ${itemConfig.type || 'Ad'}.` );
+				}
+				return null;
+			}
+
+			// 2. Event for modules (Capping, etc.)
+			let adSelectionEventData = {
+				placementId: this.placementId,
+				controller:  this,
+				itemConfig:  itemConfig,
+				proceed:     true,
+				skipReason:  ''
+			};
+			AdPresso.events.dispatch( 'adpresso:beforeAdSelection', adSelectionEventData );
+
+			if ( !adSelectionEventData.proceed ) {
+				if ( IS_DEBUG_MODE ) {
+					console.log( `AdPresso: Item skipped by module: ${adSelectionEventData.skipReason}` );
+				}
+				return null;
+			}
+
+			// 3. Select ads
+			// Check for type_slug (for the Fallback) or type (for main item)
+			const isGroup = (itemConfig.type === 'group' || itemConfig.type_slug === 'group');
+
+			if ( isGroup ) {
+				return await AdPresso.utils.selectAdsFromGroup( itemConfig, this.placementId, adSelectionEventData );
+			} else {
+				return [itemConfig];
+			}
+		}
+
 		skipProcessing( reason = 'Skipped by controller' ) {
 			this.status = 'skipped';
-			if ( IS_DEBUG_MODE ) {
-				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'skipped', reason: reason} );
-			}
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'skipped', reason: reason} );
 			AdPresso.events.dispatch( 'adpresso:placementSkipped', {placementId: this.placementId, reason: reason, controller: this} );
 			this.removePlaceholder();
 		}
 
 		markAsRendered( renderedCount = 0 ) {
 			this.status = 'rendered';
-			if ( IS_DEBUG_MODE ) {
-				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'displayed_js', reason: `${renderedCount} Ad(s) rendered.`} );
-			}
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'displayed_js', reason: `${renderedCount} Ad(s) rendered.`} );
 			AdPresso.events.dispatch( 'adpresso:placementRendered', {placementId: this.placementId, renderedCount: renderedCount, controller: this} );
 		}
 
@@ -259,9 +315,7 @@
 
 		dispatchError( errorMessage ) {
 			this.status = 'error';
-			if ( IS_DEBUG_MODE ) {
-				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'error', reason: errorMessage} );
-			}
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'error', reason: errorMessage} );
 			AdPresso.events.dispatch( 'adpresso:placementError', {placementId: this.placementId, message: errorMessage, controller: this} );
 		}
 
@@ -285,9 +339,7 @@
 
 		renderFallback( fallbackType, data = {} ) {
 			this.status = 'rendered_fallback';
-			if ( IS_DEBUG_MODE ) {
-				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', { /* data */} );
-			}
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', { /* data */} );
 			AdPresso.events.dispatch( 'adpresso:renderFallback', { /* data */} );
 		}
 

@@ -15,7 +15,6 @@ defined( 'ABSPATH' ) || exit;
  * Adds an indicator to attachments used in AdPresso.
  * Adds a filter dropdown to the Media Library list table.
  * Filters the Media Library query based on the dropdown.
- * TODO: needs some general rework.
  */
 class MediaIntegration {
 	/**

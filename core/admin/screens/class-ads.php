@@ -31,13 +31,34 @@ class Ads extends Screen {
 	}
 
 	public function register_screen(): void {
-		add_submenu_page(
-			Constants::ADPRESSO_SLUG,
-			__( 'Ads', 'adpresso' ),
-			__( 'Ads', 'adpresso' ),
-			'edit_posts',
-			'edit.php?post_type=adpresso_ad'
-		);
+		global $submenu;
+
+		// Der Slug deines Hauptmenüs (AdPresso)
+		$parent_slug = 'adpresso';
+
+		// Der Slug deiner existierenden "List View" Seite (die die Logik enthält)
+		$base_slug = 'adpresso-list-tables';
+
+		// Stelle sicher, dass der Parent existiert, bevor wir was hinzufügen
+		if ( isset( $submenu[ $parent_slug ] ) ) {
+
+			// --- ADS ---
+			// Hinzufügen zum globalen Array.
+			// Format: [Titel, Capability, URL]
+			$submenu[ $parent_slug ][] = [
+				__( 'Ads', 'adpresso' ),
+				'manage_options',
+				'admin.php?page=' . $base_slug . '&tab=ads',
+			];
+		}
+//		add_submenu_page(
+//			Constants::ADPRESSO_SLUG,
+//			__( 'Ads', 'adpresso' ),
+//			__( 'Ads', 'adpresso' ),
+//			'manage_options',
+//			'adpresso-list-tables-ads',
+//			'__return_null'
+//		);
 	}
 
 	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {
@@ -46,7 +67,7 @@ class Ads extends Screen {
 		}
 
 		/* @var Assets $assets_manager */
-		$assets_manager = Plugin::get()->globals[Assets::class] ?? null;
+		$assets_manager = Plugin::get()->globals[ Assets::class ] ?? null;
 		if ( ! $assets_manager ) {
 			return;
 		}

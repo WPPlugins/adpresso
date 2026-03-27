@@ -2,8 +2,11 @@
 
 namespace AdPresso\Ads\Types;
 
+use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
+use AdPresso\Frontend\FrontendAttributes;
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Interfaces\AdTypeInterface;
 
 /**
@@ -44,8 +47,16 @@ class Dummy implements AdTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/ad-types/ap-ui-type-dummy-PRE1.svg';
-		return 'https://dummyimage.com/300x250/cccccc/000000.png&text=Dummy+Ad';
+		return 'admin/assets/img/ad-types/ap-ui-type-dummy.svg';
+	}
+
+	/**
+	 * Get the frontend image
+	 *
+	 * @return string
+	 */
+	public function get_frontend_image_url(): string {
+		return 'https://placehold.co/300x250?text=Dummy+Ad';
 	}
 
 	/**
@@ -75,12 +86,12 @@ class Dummy implements AdTypeInterface {
 	 */
 	public function get_frontend_config( Ad $ad ): array {
 		$config = [
-			'type'         => $this->get_id(),
-			'adId'         => $ad->get_id(),
-			'imageUrl'     => $this->get_image(),
-			'targetUrl'    => $ad->get_meta( 'target_url', '' ),
-			'altText'      => 'Dummy Ad',
-			];
+			'type'      => $this->get_id(),
+			'adId'      => $ad->get_id(),
+			'imageUrl'  => $this->get_frontend_image_url(),
+			'targetUrl' => $ad->get_meta( 'target_url', '' ),
+			'altText'   => 'Dummy Ad',
+		];
 
 		return apply_filters( 'adpresso_ad_type_dummy_frontend_config', $config, $ad );
 	}
@@ -88,16 +99,42 @@ class Dummy implements AdTypeInterface {
 	/**
 	 * Render the ad output.
 	 *
-	 * @param Entity|null $ad Optional ad object to render.
+	 * @param Ad|null $ad Optional ad object to render.
 	 *
 	 * @return string HTML output.
 	 */
-	public function output( ?Entity $ad ): string {
-		return sprintf(
-			'<div class="adpresso-dummy-ad"><img src="%s" alt="%s" /></div>',
-			esc_url( $this->get_image() ),
+	public function output( ?Entity $ad, array $context ): string {
+		$is_raw_output   = ! empty( $context['is_raw_output'] );
+		$frontend_prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
+
+		$img_html = sprintf(
+			'<img src="%s" alt="%s" />',
+			esc_url( $this->get_frontend_image_url() ),
 			esc_attr__( 'Dummy Ad', 'adpresso' )
 		);
+
+		if ( $is_raw_output ) {
+			return apply_filters( 'adpresso.output.ad.wrapper', $img_html, $this );
+		}
+
+		if ( ! $ad ) {
+			$content = sprintf(
+				'<div class="%s-dummy">%s</div>',
+				$frontend_prefix,
+				$img_html
+			);
+			return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
+		}
+
+		$item_attributes = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+
+		$content = sprintf(
+			'<div %s>%s</div>',
+			$item_attributes,
+			$img_html
+		);
+
+		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}
 
 	/**

@@ -23,7 +23,7 @@ class Constants {
 	 *
 	 * @var string
 	 */
-	public const DEFAULT_FRONTEND_PREFIX = 'wpap-';
+	public const DEFAULT_FRONTEND_PREFIX = 'wpap';
 
 
 	/**

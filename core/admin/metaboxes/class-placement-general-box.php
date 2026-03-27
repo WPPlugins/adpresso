@@ -10,6 +10,8 @@ use AdPresso\Constants;
  */
 class Placement_General_Box extends AbstractMetaboxHandler {
 
+	public string $summary_callback = 'getPlacementGeneralSummary';
+
 	public function get_box_id(): string {
 		return 'adpresso_placement_general';
 	}
@@ -19,7 +21,7 @@ class Placement_General_Box extends AbstractMetaboxHandler {
 	}
 
 	public function get_box_title(): string {
-		return __( 'Placement General Settings', 'adpresso' );
+		return __( 'General Settings', 'adpresso' );
 	}
 
 	public function get_screen(): string {
@@ -28,5 +30,14 @@ class Placement_General_Box extends AbstractMetaboxHandler {
 
 	protected function get_entity_type( object $entity ): ?string {
 		return method_exists( $entity, 'get_type' ) ? $entity->get_type() : null;
+	}
+
+	/**
+	 * If the section receives dependencies.
+	 *
+	 * @return bool
+	 */
+	public function receives_dependencies(): bool {
+		return false;
 	}
 }

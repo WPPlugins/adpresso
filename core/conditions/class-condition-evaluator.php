@@ -3,6 +3,7 @@
 namespace AdPresso\Conditions;
 
 use AdPresso\Entities\Entity;
+use AdPresso\RuntimeDebugger;
 
 /**
  * Condition evaluator class fo the new "Mailchimp-style" two-level condition logic.
@@ -50,13 +51,9 @@ class ConditionEvaluator {
 
 		// Validate the structure.
 		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $tree ) || ! isset( $tree['outer_connector'] ) || ! isset( $tree['groups'] ) ) {
-			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-				_doing_it_wrong(
-					__METHOD__,
-					esc_html( 'AdPresso Evaluator: Invalid JSON or main condition tree structure. Expected "outer_connector" and "groups".' ),
-					'0.5.0'
-				);
-			}
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				esc_html( 'AdPresso Evaluator: Invalid JSON or main condition tree structure. Expected "outer_connector" and "groups".' )
+			);
 			return true; // Failsafe: if structure is invalid, don't block the ad.
 		}
 

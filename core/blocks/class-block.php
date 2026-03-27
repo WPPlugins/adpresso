@@ -4,13 +4,12 @@ namespace AdPresso\Core\Blocks;
 
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
+use AdPresso\Frontend\FrontendHooks;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Placements\PlacementRepository;
-use AdPresso\Ads\AdRepository;
-use AdPresso\Groups\GroupRepository;
 use AdPresso\Entities\Placement;
-use AdPresso\Factories\PlacementFactory;
-use AdPresso\Frontend\PlacementRenderer;
-use AdPresso\Runtime;
+use AdPresso\RuntimeDebugger;
+use Exception;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,8 +20,6 @@ defined( 'ABSPATH' ) || exit;
 class AdInserterBlock {
 
 	private ?PlacementRepository $placement_repo = null;
-	private ?AdRepository        $ad_repo        = null;
-	private ?GroupRepository     $group_repo     = null;
 
 	private static array $virtual_js_configs = [];
 
@@ -39,7 +36,7 @@ class AdInserterBlock {
 	 * Registers the Gutenberg block using block.json.
 	 */
 	public function register_block(): void {
-		$block_json_path = ADPRESSO_ABSPATH . 'admin/assets/block/build/';
+		$block_json_path = ADPRESSO_ABSPATH . 'admin/assets/block/src/';
 
 		if ( file_exists( $block_json_path . 'block.json' ) ) {
 			register_block_type_from_metadata(
@@ -48,11 +45,9 @@ class AdInserterBlock {
 					'render_callback' => [ $this, 'render_block_callback' ],
 				]
 			);
-		} elseif ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-			_doing_it_wrong(
-				__METHOD__,
-				esc_html( 'AdPresso Block: block.json not found at ' . $block_json_path ),
-				'0.5.0'
+		} elseif ( RuntimeDebugger::is_active( 2 ) ) {
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				esc_html( 'AdPresso Block: block.json not found at ' . $block_json_path )
 			);
 		}
 	}
@@ -71,13 +66,9 @@ class AdInserterBlock {
 		$style_url         = ADPRESSO_BASE_URL . 'admin/assets/block/build/index.css';
 
 		if ( ! file_exists( $script_asset_path ) ) {
-			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-				_doing_it_wrong(
-					__METHOD__,
-					esc_html( 'AdPresso Block: Asset manifest (index.asset.php) not found at ' . $script_asset_path ),
-					'0.5.0'
-				);
-			}
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				esc_html( 'AdPresso Block: Asset manifest (index.asset.php) not found at ' . $script_asset_path )
+			);
 			return;
 		}
 
@@ -101,8 +92,8 @@ class AdInserterBlock {
 
 		// Prepare data for the block editor select field.
 		$data_for_js = [
-			'ads'              => $this->get_ads_for_select(),
-			'groups'           => $this->get_groups_for_select(),
+			'ads'              => adpresso_get_ad_repository()->get_ads_for_select(),
+			'groups'           => adpresso_get_group_repository()->get_groups_for_select(),
 			'manualPlacements' => $this->get_manual_placements_for_select(),
 			'editLinks'        => [
 				'ad'        => admin_url( 'post.php?post=%ID%&action=edit' ),
@@ -134,46 +125,10 @@ class AdInserterBlock {
 				$data['placementConfig'] = [];
 			}
 			// Add the gathered virtual placement configurations to the global data.
-			$data['placementConfig']  = array_merge( $data['placementConfig'], self::$virtual_js_configs );
+			$data['placementConfig']  = array_replace( $data['placementConfig'], self::$virtual_js_configs );
 			self::$virtual_js_configs = [];
 		}
 		return $data;
-	}
-
-	/**
-	 * Prepares the data for Ads, Groups, and Manual Placements for the select field in the block editor.
-	 */
-	private function get_ads_for_select(): array {
-		if ( $this->ad_repo === null ) {
-			$this->ad_repo = adpresso_get_ad_repository();
-		}
-		$ads     = $this->ad_repo->get_all();
-		$options = [];
-		foreach ( $ads as $ad ) {
-			if ( $ad instanceof Ad && $ad->is_backend_valid ) {
-				/* translators: %d is the ad id */
-				$options[] = [ 'value' => 'ad_' . $ad->get_id(), 'label' => $ad->get_title() ?: sprintf( __( 'Ad #%d', 'adpresso' ), $ad->get_id() ) ];
-			}
-		}
-		return $options;
-	}
-
-	/**
-	 * Prepares the data for Groups for the select field in the block editor.
-	 */
-	private function get_groups_for_select(): array {
-		if ( $this->group_repo === null ) {
-			$this->group_repo = adpresso_get_group_repository();
-		}
-		$groups  = $this->group_repo->get_all();
-		$options = [];
-		foreach ( $groups as $group ) {
-			if ( $group instanceof Group && $group->is_backend_valid ) {
-				/* translators: %d is the group id. */
-				$options[] = [ 'value' => 'group_' . $group->get_id(), 'label' => $group->get_title() ?: sprintf( __( 'Group #%d', 'adpresso' ), $group->get_id() ) ];
-			}
-		}
-		return $options;
 	}
 
 	/**
@@ -189,76 +144,34 @@ class AdInserterBlock {
 		foreach ( $all_placements as $placement ) {
 			if ( $placement instanceof Placement && $placement->is_type( 'manual' ) && $placement->is_backend_valid ) {
 				/* translators: %d is the placement id. */
-				$options[] = [ 'value' => 'placement_' . $placement->get_id(), 'label' => $placement->get_title() ?: sprintf( __( 'Manual Placement #%d', 'adpresso' ), $placement->get_id() ) ];
+				$options[] = [ 'value' => $placement->get_id(), 'label' => $placement->get_title() ?: sprintf( __( 'Manual Placement #%d', 'adpresso' ), $placement->get_id() ) ];
 			}
 		}
 		return $options;
 	}
 
 	/**
-	 * Server-side rendering callback für den Block.
+	 * Server-side rendering callback for the Block.
 	 *
-	 * @param array  $attributes Die vom Block gespeicherten Attribute.
-	 * @param string $content    Der innere Inhalt des Blocks (nicht verwendet für dynamische Blöcke).
+	 * @param array  $attributes The saved attributes from the block.
+	 * @param string $content    The inner content of the block. Not used for dynamic blocks.
 	 *
-	 * @return string Das HTML, das im Frontend ausgegeben werden soll.
+	 * @return string The HTML to output in the frontend.
+	 * @throws Exception
 	 */
 	public function render_block_callback( array $attributes, string $content ): string {
-		$selected_item = $attributes['selectedItem'] ?? null;
-		$output        = '';
-
-		if ( empty( $selected_item ) ) {
-			return $output;
-		}
-
-		// Extract type and ID from the selected item
-		list( $item_type_prefix, $item_id ) = explode( '_', $selected_item, 2 );
-		$item_id = absint( $item_id );
-
+		$item_id = absint( $attributes['selectedItem'] ?? 0 );
 		if ( ! $item_id ) {
-			return $output;
+			return '';
 		}
 
-		if ( $this->placement_repo === null ) {
-			$this->placement_repo = adpresso_get_placement_repository();
+		$entity = Util::get_entity_from_post( $item_id );
+
+		if ( $entity instanceof Ad || $entity instanceof Group ) {
+			return FrontendHooks::render_virtual_entity( $entity, 'manual_block' );
 		}
 
-		$renderer = PlacementRenderer::get_instance();
-
-		switch ( $item_type_prefix ) {
-			case 'ad':
-			case 'group':
-				$placement = PlacementFactory::make_virtual( $item_type_prefix, $item_id );
-				$item      = $placement->get_item();
-				$placement->processBackendData();
-				$item_type_object = $item->get_type_object();
-
-				if ( $item->is_backend_valid ) {
-					if ( $item->requires_frontend_logic ) {
-						$output                                           = $placement->get_placeholder_html();
-						self::$virtual_js_configs[ $placement->get_id() ] = $placement->frontend_config_data;
-					} else {
-						$output = $renderer->render( $placement, $item_type_object->output( $item ) );
-					}
-				}
-
-				break;
-
-			case
-			'placement':
-				$placement = $this->placement_repo->get( $item_id );
-				if ( $placement && $placement->is_type( 'manual' ) && $placement->is_backend_valid ) {
-					$placements = Runtime::get_processed_data();
-					if ( isset( $placements[ $item_id ] ) ) {
-						$output = $renderer->render_placements_by_type( $placement->get_type() );
-					} else {
-						// Fallback: Emergency rendering if the placement is not in processed data.
-						$output = $renderer->render( $placement, $placement_data['content'] ?? '' );
-					}
-				}
-				break;
-		}
-
-		return $output ?: '';
+		// If it's not an ad or group, we assume that it's a manual placement.
+		return FrontendHooks::render_manual_placement( $item_id, 'manual_block' );
 	}
 }

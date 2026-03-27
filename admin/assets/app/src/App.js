@@ -5,34 +5,41 @@
  * This is the root component of the React application. It manages the main state
  * and renders the primary layout.
  *
- * UPDATED: Implements a "stale-while-revalidate" UI for reloads.
- * Fixes the "load on scroll" logic to append items correctly.
  */
 
-// Import React hooks for state and side effects.
 import {useState, useEffect, useRef, useCallback} from '@wordpress/element';
+import {addQueryArgs, getQueryArgs} from '@wordpress/url';
 import {__} from '@wordpress/i18n';
 import {Spinner} from '@wordpress/components';
-// Import our child components.
-import AppHeader from './AppHeader';
+import AppHeader from '../../header/src/AppHeader';
 import TabNavigation from './TabNavigation';
-import FilterBar from './FilterBar';
 import DataTable from './DataTable';
+import BulkActionBar from './BulkActionBar';
+import TrashBanner from './TrashBanner';
 
-// Get initial data localized from PHP
+// Generates the cache key.
+const generateCacheKey = ( state ) => {
+	const stateForCache = {...state, page: 1};
+	return CACHE_PREFIX + JSON.stringify( stateForCache );
+};
+
+// Get initial data localized from PHP.
 const localizedData = window.adpressoAdminData || {};
 const {restUrl, apiNonce, initialCounts, uiConfig, logoUrl} = {
-	restUrl:       '/wp-json/adpresso/v1/entities',
+	restUrl:       '/wp-json/adpresso/v1/',
 	apiNonce:      '',
-	initialCounts: {ads: 0, groups: 0, placements: 0},
+	initialCounts: {
+		ads:        {total: 0, trash: 0},
+		groups:     {total: 0, trash: 0},
+		placements: {total: 0, trash: 0}
+	},
 	uiConfig:      {columns: {}, filters: {}},
 	logoUrl:       '',
 	...localizedData
 };
 
 const allColumnsConfig = uiConfig.columns || {};
-
-console.log( allColumnsConfig );
+const bulkActionsConfig = uiConfig.bulk_actions || {};
 
 const getInitialVisibleColumns = ( tab ) => {
 	const columns = allColumnsConfig[tab] || [];
@@ -43,13 +50,21 @@ const getInitialVisibleColumns = ( tab ) => {
 	return visibility;
 };
 
+const clearApiCache = () => {
+	Object.keys( sessionStorage ).forEach( key => {
+		if ( key.startsWith( CACHE_PREFIX ) ) {
+			sessionStorage.removeItem( key );
+		}
+	} );
+};
+
 const CACHE_PREFIX = 'adpresso_api_cache_';
 const CACHE_EXPIRATION_MS = 5 * 60 * 1000;
 
-// The main App component.
 function App() {
-	// --- STATE MANAGEMENT ---
-	const [currentTab, setCurrentTab] = useState( 'ads' );
+	const queryParams = getQueryArgs( window.location.search );
+
+	const [currentTab, setCurrentTab] = useState( queryParams.tab || 'ads' );
 	const [items, setItems] = useState( [] );
 	const [isLoading, setIsLoading] = useState( true ); // For the very first page load
 	const [isReloading, setIsReloading] = useState( false ); // For reloads on filter/sort/tab change
@@ -59,10 +74,69 @@ function App() {
 	const [filters, setFilters] = useState( {} );
 	const [sorting, setSorting] = useState( {orderBy: 'date', order: 'desc'} );
 	const [searchTerm, setSearchTerm] = useState( '' );
-	const [visibleColumns, setVisibleColumns] = useState( getInitialVisibleColumns( currentTab ) );
-	const [loadTime, setLoadTime] = useState( 0 );
+	const [visibleColumns, setVisibleColumns] = useState( () => {
+		try {
+			const tabToLoad = queryParams.tab || 'ads';
+			const savedStateRaw = sessionStorage.getItem( `adpresso_table_state_${tabToLoad}` );
 
-	// --- REFS FOR INTERSECTION OBSERVER ---
+			if ( savedStateRaw ) {
+				const parsed = JSON.parse( savedStateRaw );
+				if ( parsed && parsed.visibleColumns ) {
+					return parsed.visibleColumns; // load visible columns from session storage
+				}
+			}
+		} catch ( e ) {}
+
+		// Fallback if the user loads the screen for the first time.
+		return getInitialVisibleColumns( queryParams.tab || 'ads' );
+	} );
+	const [loadTime, setLoadTime] = useState( 0 );
+	const [selectedItems, setSelectedItems] = useState( [] );
+	const isTrashView = filters.status === 'trash';
+	const itemsCountRef = useRef( 0 );
+	const manualUrls = {
+		ads:        'https://wpadpresso.com/docs/ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=adsense&utm_content=modal',
+		placements: 'https://wpadpresso.com/docs/placements/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=placements&utm_content=settings-page',
+		groups:     'https://wpadpresso.com/docs/ad-groups/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=groups&utm_content=modal',
+		default:    'https://wpadpresso.com/docs/'
+	};
+	const currentManualUrl = manualUrls[currentTab] || manualUrls.default;
+	const dashboardUrl = 'admin.php?page=adpresso';
+	const settingsUrl = 'admin.php?page=adpresso';
+
+	// Looks for screen option changes
+	useEffect( () => {
+		try {
+			const storageKey = `adpresso_table_state_${currentTab}`;
+			const savedStateRaw = sessionStorage.getItem( storageKey );
+			const currentState = savedStateRaw ? JSON.parse( savedStateRaw ) : {};
+
+			currentState.visibleColumns = visibleColumns;
+
+			sessionStorage.setItem( storageKey, JSON.stringify( currentState ) );
+		} catch ( e ) {
+			console.warn( 'AdPresso: Could not save visibleColumns to sessionStorage.', e );
+		}
+	}, [visibleColumns, currentTab] );
+
+	// Uses a ref for the item count to prevent reloading the page on sort/filter change
+	useEffect( () => {
+		itemsCountRef.current = items.length;
+	}, [items] );
+
+	useEffect( () => {
+		setSelectedItems( [] );
+	}, [currentTab] );
+
+	const refreshCounts = useCallback( () => {
+		wp.apiFetch( {path: '/adpresso/v1/counts'} )
+		  .then( ( newCounts ) => {
+			  setCounts( newCounts );
+		  } )
+		  .catch( ( err ) => console.error( 'Failed to fetch counts:', err ) );
+	}, [] );
+
+	// Interaction observer to detect when the user scrolls to the bottom of the page
 	const observer = useRef();
 	const loadMoreRef = useCallback( node => {
 		if ( isLoading || isReloading ) {
@@ -83,7 +157,6 @@ function App() {
 		}
 	}, [isLoading, isReloading, isFetchingMore, pagination] );
 
-	// --- HANDLERS ---
 	const handleSort = ( newOrderBy, newOrder ) => {
 		setPagination( prev => ({...prev, currentPage: 1}) );
 		setSorting( {orderBy: newOrderBy, order: newOrder} );
@@ -91,7 +164,8 @@ function App() {
 	};
 
 	/**
-	 * NEW: Handles filter changes from the FilterPopover.
+	 * Handles filter changes from the FilterPopover.
+	 *
 	 * @param {string} filterKey - The key of the filter being changed (e.g., 'type').
 	 * @param {Array<string>} newValues - The new array of selected values for the filter.
 	 */
@@ -113,13 +187,13 @@ function App() {
 			return;
 		}
 
-		// 1. Speichere den aktuellen Zustand des TABS, DEN WIR VERLASSEN
+		// Save the current state of the tab we leave.
 		const currentStateToSave = {
 			filters,
 			sorting,
 			pagination,
 			searchTerm,
-			visibleColumns // Speichere auch die Spaltensichtbarkeit
+			visibleColumns
 		};
 		try {
 			sessionStorage.setItem( `adpresso_table_state_${currentTab}`, JSON.stringify( currentStateToSave ) );
@@ -127,7 +201,7 @@ function App() {
 			console.warn( 'AdPresso: Could not save tab state to sessionStorage.', e );
 		}
 
-		// 2. Lade den Zustand für den NEUEN TAB (oder setze auf Default)
+		// Load the state of the new tab (or set default)
 		let restoredState = null;
 		try {
 			const savedStateRaw = sessionStorage.getItem( `adpresso_table_state_${newTab}` );
@@ -138,45 +212,113 @@ function App() {
 			console.warn( `AdPresso: Could not read or parse tab state for "${newTab}" from sessionStorage.`, e );
 		}
 
-		// Setze die States basierend auf dem wiederhergestellten oder dem Default-Zustand
+		// set the states based on the restored state or the default state
 		setFilters( restoredState?.filters || {} );
 		setSorting( restoredState?.sorting || {orderBy: 'date', order: 'desc'} );
-		// Wichtig: Setze die Paginierung auf Seite 1 zurück, wenn wir zu einem Tab zurückkehren,
-		// um sicherzustellen, dass wir nicht auf einer leeren Seite landen.
-		// Die volle Paginierung wiederherzustellen kann zu UX-Problemen führen.
-		setPagination( prev => ({...prev, currentPage: 1}) );
 		setSearchTerm( restoredState?.searchTerm || '' );
 		setVisibleColumns( restoredState?.visibleColumns || getInitialVisibleColumns( newTab ) );
+		setPagination( {
+			...restoredState?.pagination,
+			currentPage: 1
+		} );
 
-		// Leere immer die Items, um einen neuen Datenabruf für den neuen Tab zu erzwingen
 		setItems( [] );
-
-		// 3. Wechsle den Tab, was den useEffect für den Datenabruf auslöst
+		setIsLoading( true );
 		setCurrentTab( newTab );
+		sessionStorage.setItem( `adpresso_last_tab`, newTab );
+		const newUrl = addQueryArgs( window.location.href, {tab: newTab} );
+		window.history.pushState( {path: newUrl}, '', newUrl );
 	};
 
-	// --- DATA FETCHING EFFECT ---
+	const handleSwitchToTrash = ( targetTab ) => {
+		setCurrentTab( targetTab );
+		setFilters( prev => ({
+			...prev,
+			status: 'trash',
+			// Reset other filters to see every item in the trash
+			search: '',
+			author: ''
+		}) );
+		// Reset pagination to page 1.
+		setPagination( prev => ({...prev, currentPage: 1}) );
+	};
+
+	// Handler to exit the trash
+	const handleExitTrash = () => {
+		setFilters( prev => ({
+			...prev,
+			status: '' // reset status filter
+		}) );
+	};
+
+	// Empty trash via API call
+	const handleEmptyTrash = () => {
+		if ( !window.confirm( __( 'Are you sure you want to delete all items from the trash permanently? This cannot be undone.', 'adpresso' ) ) ) {
+			return;
+		}
+
+		setIsReloading( true );
+
+		wp.apiFetch( {
+			path:    `/adpresso/v1/${currentTab}/empty-trash`,
+			method:  'DELETE', // Oder POST
+			headers: {'X-WP-Nonce': apiNonce}
+		} )
+		  .then( () => {
+			  setItems( [] );
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addSuccess( __( 'Trash emptied successfully.', 'adpresso' ) );
+			  }
+			  refreshCounts();
+			  handleExitTrash();
+			  clearApiCache();
+		  } )
+		  .catch( err => {
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addError( err.message );
+			  }
+		  } )
+		  .finally( () => setIsReloading( false ) );
+	};
+
+	useEffect( () => {
+		const handlePopState = () => {
+			const params = getQueryArgs( window.location.search );
+			if ( params.tab ) {
+				setCurrentTab( prevCurrentTab => {
+					if ( params.tab !== prevCurrentTab ) {
+						return params.tab;
+					}
+					return prevCurrentTab;
+				} );
+			}
+		};
+
+		window.addEventListener( 'popstate', handlePopState );
+		return () => window.removeEventListener( 'popstate', handlePopState );
+	}, [] );
+
+	// The main data fetching effect
 	useEffect( () => {
 		const abortController = new AbortController();
 		const {signal} = abortController;
 
 		const fetchData = async () => {
-			// Set the correct loading state
+			// Handle the correct loading state.
 			if ( pagination.currentPage > 1 ) {
 				setIsFetchingMore( true );
-			} else if ( items.length > 0 ) {
+			} else if ( itemsCountRef.current > 0 ) {
 				setIsReloading( true );
 			} else {
 				setIsLoading( true );
 			}
 			setLoadTime( 0 );
 
-			const requestState = {currentTab, page: pagination.currentPage, filters, sorting, searchTerm};
-			const cacheKey = CACHE_PREFIX + JSON.stringify( requestState );
+			const cacheKey = generateCacheKey( {currentTab, filters, sorting, searchTerm} );
 
 			// Check cache first
 			try {
-				const cachedItemRaw = sessionStorage.getItem( cacheKey );
+				const cachedItemRaw = (pagination.currentPage === 1) ? sessionStorage.getItem( cacheKey ) : null;
 				if ( cachedItemRaw ) {
 					const cachedItem = JSON.parse( cachedItemRaw );
 					if ( cachedItem.expires > Date.now() ) {
@@ -198,11 +340,8 @@ function App() {
 				console.warn( 'AdPresso: Could not read from sessionStorage cache.', e );
 			}
 
-			// 3. Cache Miss: Proceed with fetching from the API
+			// Cache Miss: Proceed with fetching from the API
 			const startTime = performance.now();
-
-			console.log( filters );
-
 			const params = new URLSearchParams( {
 				entity_type: currentTab,
 				page:        pagination.currentPage,
@@ -214,7 +353,10 @@ function App() {
 
 			// Add filters to the params.
 			for ( const [key, values] of Object.entries( filters ) ) {
-				if ( Array.isArray( values ) ) {
+				if ( values[0] && values[0].start && values[0].end ) {
+					params.append( `filters[${key}][start]`, values[0].start );
+					params.append( `filters[${key}][end]`, values[0].end );
+				} else if ( Array.isArray( values ) ) {
 					values.forEach( value => {
 						params.append( `filters[${key}][]`, value );
 					} );
@@ -224,30 +366,44 @@ function App() {
 			}
 
 			try {
-				const response = await fetch( `${restUrl}?${params.toString()}`, {
+				const result = await wp.apiFetch( {
+					path:  `adpresso/v1/${currentTab}?${params.toString()}`,
 					signal,
-					headers: {'X-WP-Nonce': apiNonce}
+					parse: false
 				} );
-				if ( !response.ok ) {
-					throw new Error( 'Network response was not ok' );
-				}
 
-				const totalItems = parseInt( response.headers.get( 'X-WP-Total' ) || '0', 10 );
-				const totalPages = parseInt( response.headers.get( 'X-WP-TotalPages' ) || '0', 10 );
+				const totalItems = parseInt( result.headers.get( 'X-WP-Total' ) || '0', 10 );
+				const totalPages = parseInt( result.headers.get( 'X-WP-TotalPages' ) || '0', 10 );
+
 				setPagination( prev => ({...prev, totalItems, totalPages}) );
 
-				const resultData = await response.json();
+				const resultData = await result.json();
 
 				if ( Array.isArray( resultData ) ) {
-					// **FIX:** Correctly append or replace items
 					if ( pagination.currentPage === 1 ) {
 						setItems( resultData ); // First page or reload: replace
 					} else {
 						setItems( prevItems => [...prevItems, ...resultData] ); // Subsequent pages: append
 					}
+
 					// Cache the new data
-					const dataToCache = {expires: Date.now() + CACHE_EXPIRATION_MS, data: {items: resultData, totalItems, totalPages}};
-					sessionStorage.setItem( cacheKey, JSON.stringify( dataToCache ) );
+					if ( pagination.currentPage === 1 ) {
+						const dataToCache = {expires: Date.now() + CACHE_EXPIRATION_MS, data: {items: resultData, totalItems, totalPages}};
+
+						try {
+							sessionStorage.setItem( cacheKey, JSON.stringify( dataToCache ) );
+						} catch ( cacheError ) {
+							console.warn( 'AdPresso: SessionStorage quota exceeded. Clearing old cache and retrying.' );
+
+							clearApiCache();
+
+							try {
+								sessionStorage.setItem( cacheKey, JSON.stringify( dataToCache ) );
+							} catch ( retryError ) {
+								console.warn( 'AdPresso: Caching failed completely. Proceeding without cache.' );
+							}
+						}
+					}
 				} else {
 					if ( pagination.currentPage === 1 ) {
 						setItems( [] );
@@ -277,20 +433,246 @@ function App() {
 		};
 	}, [currentTab, pagination.currentPage, filters, sorting, searchTerm] );
 
+	const isFirstRender = useRef( true );
+	// This hook is used to reset the pagination state when the filters or sorting change.
+	useEffect( () => {
+		// For the first load, we don't want to reset the pagination.
+		// We use a Ref to skip the first render.
+		if ( isFirstRender.current ) {
+			isFirstRender.current = false;
+			return;
+		}
+
+		setPagination( prev => ({...prev, currentPage: 1}) );
+
+	}, [currentTab, filters, sorting, searchTerm] );
+
+	// Create an entity
+	const handleEntityCreated = useCallback( ( event ) => {
+		// We expect an array 'newItems' (even if it's a single item for single-duplicate)')
+		const {entityType, newItems} = event.detail;
+
+		// Only perform the action if the entityType matches the current tab
+		if ( entityType === currentTab ) {
+			setItems( prevItems => [...newItems, ...prevItems] );
+		}
+
+		clearApiCache();
+
+	}, [currentTab, filters, sorting, searchTerm] );
+
+	// Update an entity
+	const handleEntityUpdated = useCallback( ( event ) => {
+		const {entityType, entityId, updatedData} = event.detail;
+
+		// Only perform the action if the entityType matches the current tab
+		if ( entityType === currentTab ) {
+			setItems( prevItems =>
+				prevItems.map( item =>
+					item.id === entityId ? updatedData : item
+				)
+			);
+		}
+		clearApiCache();
+
+	}, [currentTab, filters, sorting, searchTerm] );
+
+	// Delete an entity
+	const handleEntityDeleted = useCallback( ( event ) => {
+		const {entityType, entityId} = event.detail;
+		if ( entityType === currentTab ) {
+			setItems( prevItems =>
+				prevItems.filter( item => item.id !== entityId )
+			);
+		}
+		clearApiCache();
+
+	}, [currentTab, filters, sorting, searchTerm] );
+
+	useEffect( () => {
+		// Listen for the custom events
+		AdPresso.events.on( 'adpresso:entityUpdated', handleEntityUpdated );
+		AdPresso.events.on( 'adpresso:entityDeleted', handleEntityDeleted );
+		AdPresso.events.on( 'adpresso:entityCreated', handleEntityCreated );
+
+		// Cleanup: remove the event listeners when the component unmounts
+		return () => {
+			AdPresso.events.off( 'adpresso:entityUpdated', handleEntityUpdated );
+			AdPresso.events.off( 'adpresso:entityDeleted', handleEntityDeleted );
+			AdPresso.events.off( 'adpresso:entityCreated', handleEntityCreated );
+		};
+	}, [handleEntityUpdated, handleEntityDeleted, handleEntityCreated] );
+
+	useEffect( () => {
+		window.adpressoAdmin = window.adpressoAdmin || {};
+		window.adpressoAdmin.navigableIds = items.map( item => item.id );
+	}, [items] );
+
 	const activeTableColumns = (allColumnsConfig[currentTab] || []).filter(
 		col => visibleColumns[col.key]
 	);
 
-	// --- RENDER ---
+	const handleTrashItems = ( idsToTrash ) => {
+		if ( !idsToTrash || idsToTrash.length === 0 ) {
+			return;
+		}
+
+		const confirmMsg = idsToTrash.length === 1
+			? __( 'Are you sure you want to move this item to the trash?', 'adpresso' )
+			: __( 'Are you sure you want to move these items to the trash?', 'adpresso' );
+
+		if ( !window.confirm( confirmMsg ) ) {
+			return;
+		}
+
+		setIsReloading( true );
+
+		wp.apiFetch( {
+			path:    `/adpresso/v1/${currentTab}/bulk-trash`,
+			method:  'POST',
+			headers: {'X-WP-Nonce': apiNonce},
+			data:    {ids: idsToTrash}
+		} )
+		  .then( () => {
+			  const trashedIdsNumeric = idsToTrash.map( id => Number( id ) );
+
+			  setSelectedItems( prev => prev.filter( id => !trashedIdsNumeric.includes( Number( id ) ) ) );
+			  refreshCounts();
+
+			  if ( window.AdPresso?.events ) {
+				  trashedIdsNumeric.forEach( id => {
+					  window.AdPresso.events.dispatch( 'adpresso:entityDeleted', {
+						  entityType: currentTab,
+						  entityId:   id
+					  } );
+				  } );
+			  }
+
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addSuccess( __( 'Items moved to trash.', 'adpresso' ) );
+			  }
+		  } )
+		  .catch( error => {
+			  console.error( 'Trash failed:', error );
+		  } )
+		  .finally( () => setIsReloading( false ) );
+	};
+
+	/**
+	 * Unified handler for duplicating single or multiple items.
+	 *
+	 * @param {Array} idsToDuplicate Array of IDs to duplicate.
+	 */
+	const handleDuplicateItems = ( idsToDuplicate ) => {
+		if ( !idsToDuplicate || idsToDuplicate.length === 0 ) {
+			return;
+		}
+
+		// Security check for bulk duplication
+		if ( idsToDuplicate.length > 5 ) {
+			if ( !window.confirm( __( 'Are you sure you want to duplicate these items?', 'adpresso' ) ) ) {
+				return;
+			}
+		}
+
+		setIsReloading( true );
+
+		wp.apiFetch( {
+			path:    `/adpresso/v1/duplicate/${currentTab}/bulk`,
+			method:  'POST',
+			headers: {'X-WP-Nonce': apiNonce},
+			data:    {ids: idsToDuplicate}
+		} )
+		  .then( ( newItems ) => {
+
+			  if ( Array.isArray( newItems ) ) {
+				  refreshCounts();
+
+				  if ( window.AdPresso?.events ) {
+					  window.AdPresso.events.dispatch( 'adpresso:entityCreated', {
+						  entityType: currentTab,
+						  newItems:   newItems
+					  } );
+				  }
+
+				  // Reset selected items
+				  setSelectedItems( [] );
+
+				  if ( window.AdPresso?.notifications ) {
+					  const msg = idsToDuplicate.length === 1
+						  ? __( 'Item duplicated successfully.', 'adpresso' )
+						  : __( 'Items duplicated successfully.', 'adpresso' );
+					  window.AdPresso.notifications.addSuccess( msg );
+				  }
+			  }
+		  } )
+		  .catch( error => {
+			  console.error( 'Duplicate failed:', error );
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addError( error.message || __( 'Duplicating items failed.', 'adpresso' ) );
+			  }
+		  } )
+		  .finally( () => setIsReloading( false ) );
+	};
+
+	const handleQuickAction = ( action, item ) => {
+		switch ( action ) {
+			case 'trash':
+				handleTrashItems( [item.id] );
+				break;
+
+			case 'duplicate':
+				handleDuplicateItems( [item.id] );
+				break;
+
+			default:
+				break;
+		}
+	};
+
+	const handleBulkAction = useCallback( ( action ) => {
+		if ( selectedItems.length === 0 ) {
+			return;
+		}
+
+		switch ( action ) {
+			case 'trash':
+				handleTrashItems( selectedItems );
+				break;
+			case 'duplicate':
+				handleDuplicateItems( selectedItems );
+				break;
+
+			default:
+				AdPresso.events.dispatch( 'adpresso:listBulkAction', {
+					action: action,
+					items:  selectedItems
+				} );
+				break;
+		}
+	}, [selectedItems, currentTab, apiNonce] );
+
+	// Render the app
 	return (
-		<div className="adpresso-react-app">
+		<div className="adpresso-app-container">
 			<AppHeader
 				allColumns={allColumnsConfig[currentTab]}
 				visibleColumns={visibleColumns}
 				setVisibleColumns={setVisibleColumns}
 				logoUrl={logoUrl}
+				manualUrl={currentManualUrl}
+				dashboardUrl={dashboardUrl}
+				settingsUrl={settingsUrl}
 			/>
-			<TabNavigation currentTab={currentTab} setCurrentTab={handleTabChange} counts={counts}/>
+			<h2 className="hidden">AdPresso</h2>
+			<TabNavigation currentTab={currentTab} setCurrentTab={handleTabChange} handleSwitchToTrash={handleSwitchToTrash} counts={counts}/>
+			{isTrashView && (
+				<TrashBanner
+					onEmptyTrash={handleEmptyTrash}
+					onExitTrash={handleExitTrash}
+					isEmptying={isReloading}
+				/>
+			)}
 			<div className="adpresso-main-content">
 				<div className={`adpresso-data-table-container ${isReloading ? 'is-reloading' : ''}`}>
 					{isReloading && (
@@ -300,21 +682,55 @@ function App() {
 					)}
 					<DataTable
 						items={items}
-						isLoading={isLoading && items.length === 0} // Only show main loader on very first load
+						isLoading={isLoading && items.length === 0} // Only show main loader on very first load of the page.
 						isReloading={isReloading}
 						columns={activeTableColumns}
 						sorting={sorting}
 						onSort={handleSort}
 						filters={filters}
 						onFilterChange={handleFilterChange}
+						onAction={handleQuickAction}
 						loadMoreRef={loadMoreRef}
 						isFetchingMore={isFetchingMore}
 						loadTime={loadTime}
+						currentTab={currentTab}
+						selectedItems={selectedItems}
+						setSelectedItems={setSelectedItems}
 					/>
 				</div>
 			</div>
+			<BulkActionBar
+				selectedCount={selectedItems.length}
+				onBulkAction={handleBulkAction}
+				actions={bulkActionsConfig}
+			/>
 		</div>
 	);
 }
+
+(function () {
+	const {addQueryArgs, removeQueryArgs} = wp.url;
+
+	// Update the URL when a modal is opened
+	AdPresso.events.on( 'adpresso:openEditModal', ( event ) => {
+		const {entityType, entityId} = event.detail;
+
+		// Add params to the URL
+		const newUrl = addQueryArgs( window.location.href, {
+			action:      'edit',
+			entity_type: entityType,
+			entity_id:   entityId
+		} );
+
+		window.history.pushState( {path: newUrl}, '', newUrl );
+	} );
+
+	// Cleanup URL after modal is closed
+	AdPresso.events.on( 'adpresso:modalClosed', () => {
+		const newUrl = removeQueryArgs( window.location.href, 'action', 'entity_type', 'entity_id' );
+		window.history.pushState( {path: newUrl}, '', newUrl );
+	} );
+
+})();
 
 export default App;

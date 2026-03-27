@@ -3,11 +3,16 @@
 namespace AdPresso\Pipeline;
 
 use AdPresso\Entities\Ad;
+use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
+use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
+use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\RuntimeDebugger;
+use Exception;
 
 /**
  * Orchestrates the retrieval of processed placement data for output.
@@ -29,6 +34,7 @@ class AdPipelineProcessor {
 	 * Structure (SSR or JS-Config) for all valid placements.
 	 *
 	 * @return array Array [placement_id => ['output_mode'=>..., 'content'=>..., 'config'=>...]]
+	 * @throws Exception
 	 */
 	public function process_context(): array {
 		$output     = [];
@@ -39,6 +45,7 @@ class AdPipelineProcessor {
 			RuntimeDebugger::add_log_entry( $placement_id, [
 				'id'             => $placement_id,
 				'data'           => $placement,
+				'edit_url'       => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=placements&action=edit&entity_type=placements&entity_id=%s', $placement_id ) ),
 				'name'           => $placement->get_title(),
 				'type'           => $placement->get_type() ?? 'unknown',
 				'hook_fired'     => false,
@@ -66,6 +73,7 @@ class AdPipelineProcessor {
 	 * @param Placement $placement The already processed placement object.
 	 *
 	 * @return array|null Output data or null if there is nothing to output.
+	 * @throws Exception
 	 */
 	private function _prepare_placement_output( Placement $placement ): ?array {
 
@@ -73,7 +81,10 @@ class AdPipelineProcessor {
 
 		// Check, if the placement passed the backend checks.
 		if ( ! $placement->is_backend_valid ) {
-			RuntimeDebugger::update_log_entry( $placement_id, [ 'output_mode' => 'skipped', 'skip_reason' => $placement->skip_reason ] );
+			$snapshot                            = RuntimeDebugger::build_snapshot( $placement );
+			$snapshot['execution']['status']     = 'skipped';
+			$snapshot['execution']['hook_fired'] = false;
+			RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
 			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Skipping - Placement itself is not backend valid. Reason: " . $placement->skip_reason );
 
 			return null;
@@ -81,19 +92,13 @@ class AdPipelineProcessor {
 
 		// Fetch the assigned item (Ad or Group).
 		$item = $placement->get_item();
-
-		// Check, if the item passed the backend checks.
-		if ( ! $item || ! $item->is_backend_valid ) {
-			$reason = $item ? ( $item->skip_reason ?: __( 'Associated item invalid', 'adpresso' ) ) : __( 'No valid item associated', 'adpresso' );
-			RuntimeDebugger::update_log_entry( $placement_id, [ 'output_mode' => 'skipped', 'skip_reason' => $reason ] );
-			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Skipping - Item invalid. Reason: " . $reason );
-
+		if ( ! $item instanceof Ad && ! $item instanceof Group ) {
 			return null;
 		}
 
-		$item_type              = ( $item instanceof Ad ) ? 'ad' : 'group';
+		$is_item_valid          = ( $item->is_backend_valid );
 		$placement_needs_js     = $placement->requires_frontend_logic;
-		$item_needs_js          = $item->requires_frontend_logic;
+		$item_needs_js          = $is_item_valid && $item->requires_frontend_logic;
 		$needs_js               = $placement_needs_js || $item_needs_js;
 		$needs_js_before_filter = $needs_js;
 		$needs_js               = apply_filters( 'adpresso_requires_frontend_logic', $needs_js, $placement, $item );
@@ -106,29 +111,42 @@ class AdPipelineProcessor {
 		}
 
 		// Prepares the final output structure.
+		$dom_injected_types = [ 'content', 'above_title' ];
+		$dom_injected_types = apply_filters( 'adpresso_dom_injectable_types', $dom_injected_types );
+
 		$output_data = [
 			'output_mode'     => null,
 			'content'         => null,
 			'config'          => null,
-			'injection_rules' => ( $placement->get_type() === 'content' ) ? $this->_get_injection_rules( $placement ) : null,
+			'injection_rules' => in_array( $placement->get_type(), $dom_injected_types, true ) ? $this->_get_injection_rules( $placement ) : null,
 		];
-		if ( RuntimeDebugger::is_active() ) {
-			$debug_item_info = [
-				'type'              => $item_type,
-				'id'                => $item->get_id(),
-				'name'              => $item->get_title(),
-				'requires_frontend' => $item->requires_frontend_logic,
-				'candidate_ads'     => ( $item instanceof Group ) ? $this->get_ad_debug_info_from_group( $item ) : null,
-			];
-		}
 
 		if ( $needs_js ) {
 			$output_data['output_mode'] = 'js';
 			$config                     = $placement->frontend_config_data;
-			$config['item']             = $item->frontend_config_data;
+			$config['item']             = $is_item_valid ? $item->frontend_config_data : null;
 
 			/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
 			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
+
+			$fallback_entity = $this->get_global_fallback_entity( $is_item_valid ? $item->get_id() : 0 );
+
+			if ( $fallback_entity ) {
+				$config['fallback_item']              = $fallback_entity->frontend_config_data;
+				$config['fallback_item']['type_slug'] = ( $fallback_entity instanceof Group ) ? 'group' : 'ad';
+
+				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Fallback Entity #{$fallback_entity->get_id()}" );
+			}
+
+			if ( ! $is_item_valid && empty( $config['fallback_item'] ) ) {
+				$placement->skip_reason              = 'Item invalid and no fallback.';
+				$snapshot                            = RuntimeDebugger::build_snapshot( $placement, $item );
+				$snapshot['execution']['status']     = 'skipped';
+				$snapshot['execution']['hook_fired'] = false;
+				RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
+
+				return null;
+			}
 
 			// Add Condition-JSON, if placement or item contain Frontend-Conditions
 			if ( ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json ) ) {
@@ -148,25 +166,60 @@ class AdPipelineProcessor {
 				RuntimeDebugger::add_server_error_log_entry( "AdPresso WARNING [P#{$placement_id}]: JS Config is empty after processing!" );
 			}
 
-			RuntimeDebugger::update_log_entry( $placement_id, [
-				'output_mode' => 'js',
-				'item'        => $debug_item_info ?? [],
-				'skip_reason' => null,
-			] );
+			if ( RuntimeDebugger::is_active( 1 ) ) {
+				$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
+				$snapshot['execution']['status']      = 'success';
+				$snapshot['execution']['output_mode'] = 'js';
+				$snapshot['execution']['hook_fired']  = false;
+
+				RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
+			}
 		} else {
 			// SSR path
-			$inner_ssr_content = $item->render_ssr();
+			$inner_ssr_content = '';
+			$render_context = [
+				'placement_id' => $placement_id,
+				'is_raw_output' => ! $placement->should_wrap()
+			];
+			if ( $is_item_valid ) {
+				$inner_ssr_content = $item->render_ssr( $render_context );
+			}
+
+			if ( empty( $inner_ssr_content ) ) {
+				$fallback_entity = $this->get_global_fallback_entity( $is_item_valid ? $item->get_id() : 0 );
+
+				if ( $fallback_entity ) {
+					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Global Fallback Ad #{$fallback_entity->get_id()}." );
+					$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
+
+					if ( ! empty( $inner_ssr_content ) ) {
+						RuntimeDebugger::update_log_entry( $placement_id, [ 'fallback_used' => true, 'fallback_id' => $fallback_entity->get_id() ] );
+					}
+				}
+			}
 
 			if ( ! empty( $inner_ssr_content ) ) {
 				$output_data['output_mode'] = 'ssr';
 				$output_data['content']     = $inner_ssr_content;
-				RuntimeDebugger::update_log_entry( $placement_id, [
-					'output_mode' => 'ssr',
-					'item'        => $debug_item_info ?? [],
-					'skip_reason' => null,
-				] );
+				if ( RuntimeDebugger::is_active( 1 ) ) {
+					$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
+					$snapshot['execution']['status']      = 'success';
+					$snapshot['execution']['output_mode'] = 'ssr'; // Explizit SSR
+					$snapshot['execution']['hook_fired']  = false;
+
+					RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
+				}
 			} else {
-				RuntimeDebugger::update_log_entry( $placement_id, [ 'output_mode' => 'skipped', 'skip_reason' => __( 'SSR rendering failed. Empty content.', 'adpresso' ), 'item' => $debug_item_info ?? [] ] );
+				if ( RuntimeDebugger::is_active( 1 ) ) {
+					$placement->skip_reason               = __( 'SSR rendering failed. Empty content.', 'adpresso' );
+					$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
+					$snapshot['execution']['status']      = 'skipped';
+					$snapshot['execution']['output_mode'] = 'ssr';
+					$snapshot['execution']['hook_fired']  = false;
+
+					RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
+				}
+
 				return null;
 			}
 		}
@@ -176,45 +229,100 @@ class AdPipelineProcessor {
 
 	/**
 	 * Fetches injection rules for a content placement.
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return array|null
 	 */
 	private function _get_injection_rules( Placement $placement ): ?array {
-		$rules = [
-			'target_element'   => $placement->get_meta( 'position_element', 'p' ),
-			'position_after'   => max( 1, (int) $placement->get_meta( 'position_after', 1 ) ),
-			'placement_method' => $placement->get_meta( 'position_method', 'after' ),
-		];
+		$target_element = $placement->get_meta( 'position_element', 'p' );
 
-		return ! empty( $rules['target_element'] ) ? $rules : null;
-	}
-
-	/**
-	 * Fetches Ad Debug information for a group.
-	 *
-	 * @param Group $group The already processed group object.
-	 *
-	 * @return array|null Array with ad information.
-	 */
-	private function get_ad_debug_info_from_group( Group $group ): ?array {
-
-		// Get ads that have passed the backend checks.
-		$valid_ads = $group->get_valid_ads();
-		if ( empty( $valid_ads ) ) {
+		if ( empty( $target_element ) ) {
 			return null;
 		}
 
-		$ad_info = [];
-		foreach ( $valid_ads as $ad ) {
-			if ( $ad instanceof Ad ) {
-				$ad_info[] = [
-					'id'                => $ad->get_id(),
-					'name'              => $ad->get_title(),
-					'type'              => $ad->get_type(),
-					'requires_frontend' => $ad->requires_frontend_logic,
-				];
+		$rules = [
+			'target_element'   => $target_element,
+			'position_after'   => max( 1, (int) $placement->get_meta( 'position_after', 1 ) ),
+			'placement_method' => $placement->get_meta( 'injection_method', 'after' ),
+			'from_bottom'      => (bool) $placement->get_meta( 'from_bottom', 0 ),
+		];
+
+		$repeat_mode = $placement->get_meta( 'repeat_mode', 'off' );
+
+		$repeat_config = [
+			'repeat_mode' => $repeat_mode,
+			'offset'      => $rules['position_after'] - 1, // -1, since arrays are 0-based.
+		];
+
+		if ( ! adpresso_fs()->is_premium() ) {
+			$repeat_config['enabled'] = false;
+			$repeat_config['limit']   = 1;
+		} else {
+			$repeat_config['enabled'] = $repeat_mode !== 'off';
+
+			if ( $repeat_config['enabled'] ) {
+				$repeat_config['every'] = $placement->get_meta( 'repeat_every', 1 );
+
+				// If the limit is 0, we expect unlimited repetitions.
+				$saved_limit = (int) $placement->get_meta( 'repeat_limit', 0 );
+				if ( $repeat_mode === 'auto' ) {
+					// For auto density the limit will be ignored.
+					$repeat_config['limit'] = 0;
+				} else {
+					$repeat_config['limit'] = $saved_limit > 0 ? $saved_limit + 1 : 0;
+				}
+
+				$repeat_config['min_words'] = $placement->get_meta( 'repeat_min_words', 0 );
+				$repeat_config['density']   = $placement->get_meta( 'repeat_density', 'mid' );
 			}
 		}
 
-		return $ad_info;
+		$rules['repeat_config'] = $repeat_config;
+
+		return $rules;
+	}
+
+	/**
+	 * Tries to load the global fallback entity.
+	 *
+	 * @param int $current_item_id The ID of the item that couldn't be loaded.
+	 *
+	 * @return Entity|null
+	 *
+	 * @throws Exception
+	 */
+	private function get_global_fallback_entity( int $current_item_id ): ?Entity {
+		$fallback_id = absint( Settings::get_setting( 'general_fallback', 0 ) );
+
+		if ( $fallback_id === 0 ) {
+			return null;
+		}
+
+		if ( $fallback_id === $current_item_id ) {
+			NotificationManager::get()->register(
+				'adpresso-fallback-misconfiguration',
+				sprintf(
+				/* translators: %s is the title of the ad or group */
+					__( 'The fallback item you registered for %s is the same as the item that could not be loaded.', 'adpresso' ),
+					esc_html( get_the_title( $current_item_id ) )
+				),
+				[
+					'location' => 'dashboard',
+					'context'  => 'adpresso-conditional-root',
+				]
+			);
+
+			return null;
+		}
+
+		$entity = Util::get_entity_from_post( $fallback_id );
+
+		if ( ! $entity || ! $entity->is_backend_valid ) {
+			return null;
+		}
+
+		return $entity;
 	}
 
 }

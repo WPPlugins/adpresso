@@ -97,44 +97,55 @@ class FilterOptionsController {
 	 * @return array
 	 */
 	private function search_users( ?string $search, ?array $include_ids ): array {
-		$query_args = [
-			'number' => 20, // Limit the number of results per search
-			'fields' => [ 'ID', 'display_name' ],
+		$results_map = [];
+		$include_ids = array_map( 'intval', $include_ids ?? [] );
+
+		if ( ! empty( $include_ids ) ) {
+			$include_query = new \WP_User_Query( [
+				'fields'  => [ 'ID', 'display_name' ],
+				'include' => $include_ids,
+				'number'  => count( $include_ids ),
+			] );
+			$include_users = $include_query->get_results();
+			foreach ( $include_users as $user ) {
+				$results_map[ $user->ID ] = $user;
+			}
+		}
+
+		$search_args = [
+			'number'  => 20,
+			'fields'  => [ 'ID', 'display_name' ],
+			'exclude' => $include_ids,
 		];
 
 		if ( ! empty( $search ) ) {
-			// Search in multiple fields for better results
-			$query_args['search']         = '*' . esc_sql( $search ) . '*';
-			$query_args['search_columns'] = [
-				'ID',
+			$search_args['search']         = '*' . esc_sql( $search ) . '*';
+			$search_args['search_columns'] = [
 				'user_login',
 				'user_nicename',
 				'user_email',
 				'display_name',
 			];
+		} else {
+			$search_args['orderby'] = 'display_name';
+			$search_args['order']   = 'ASC';
 		}
 
-		// If specific IDs should be included (e.g., to show already selected authors)
-		if ( ! empty( $include_ids ) ) {
-			$query_args['include'] = array_map( 'intval', $include_ids );
-			// If we are including specific IDs, we probably don't want to limit by search term
-			// unless the user is actively typing. This logic can be refined.
-			if ( empty( $search ) ) {
-				unset( $query_args['search'] );
+		$search_query = new \WP_User_Query( $search_args );
+		$search_users = $search_query->get_results();
+
+		foreach ( $search_users as $user ) {
+			if ( ! isset( $results_map[ $user->ID ] ) ) {
+				$results_map[ $user->ID ] = $user;
 			}
 		}
-
-		$user_query = new WP_User_Query( $query_args );
-		$users      = $user_query->get_results();
 
 		$formatted_options = [];
-		if ( ! empty( $users ) ) {
-			foreach ( $users as $user ) {
-				$formatted_options[] = [
-					'value' => (string) $user->ID,
-					'label' => $user->display_name,
-				];
-			}
+		foreach ( $results_map as $user ) {
+			$formatted_options[] = [
+				'value' => (string) $user->ID,
+				'label' => $user->display_name,
+			];
 		}
 
 		return $formatted_options;

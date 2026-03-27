@@ -1,0 +1,159 @@
+// /design/design-system/_button-group.scss
+
+// Lade deine Design Tokens für Farben, Abstände etc.
+@use '_variables.scss' as *;
+@use '_placeholders.scss' as *;
+
+// Der Haupt-Container für die Button-Gruppe
+.adpresso-button-group {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3em;
+	font-size: $font-size;
+
+	// Jeder Button innerhalb der Gruppe
+	&__button {
+		position: relative; // Wichtig für das Haken-Icon
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: $space-4; // Abstand zwischen Icon und Text
+		padding: $space-2 2.5em;
+		border: 0.12em solid $color-primary;
+		cursor: pointer;
+		transition: background-color 0.2s ease, color 0.2s ease;
+		white-space: nowrap;
+		border-radius: $space-2;
+		line-height: 1.4em;
+		background-color: transparent;
+		color: $color-text;
+		&.adpresso-color-dark {
+			@include color-dark-invert;
+		}
+
+
+		// Entfernt den rechten Rand bei allen Buttons, außer dem letzten
+		&:not(:last-child) {
+			//border-right: none;
+		}
+
+		// Runde Ecken nur für den ersten und letzten Button
+		&:first-child {
+			border-radius: 1.32em .5em .5em 1.32em / 50% .5em .5em 50%
+		}
+
+		&:last-child {
+			border-radius: .5em 1.32em 1.32em .5em / .5em 50% 50% .5em;
+		}
+
+		// Hover-Effekt für alle nicht-aktiven Buttons
+		&:hover {
+			background-color: $color-primary-superlight;
+			&.adpresso-color-dark {
+				background-color: $color-divider;
+			}
+		}
+
+		svg {
+			display: none;
+		}
+
+		// --- Modifier für den aktiven Zustand ---
+		&.is-active {
+			@include color-active;
+			&.adpresso-color-dark {
+				@include color-dark;
+			}
+			border-radius: 999em;
+			padding-left: $space-4;
+			padding-right: 2em;
+
+			svg {
+				display: block;
+			}
+
+			// Der Haken (als Pseudo-Element)
+			//&::before {
+			//	font-family: 'dashicons'; // Oder eine andere Icon-Quelle
+			//	content: '\f147'; // Dashicon-Code für "check"
+			//	font-size: 1.2em;
+			//	line-height: 1;
+			//	max-width: 13px;
+			//}
+
+			&.is-destructive {
+				background-color: $color-accent2;
+				color: $color-white;
+			}
+		}
+
+		// --- Modifier für den "gefährlichen" Zustand (z.B. "Trash") ---
+		&.is-destructive {
+			color: $color-accent2;
+			border-color: $color-accent2;
+			background-color: $color-white;
+
+			&:focus, &:focus-visible {
+				box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-accent2;
+			}
+		}
+
+		&:focus, &:focus-visible {
+			box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-primary;
+			outline: none;
+			&.adpresso-color-dark {
+				box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-text;
+			}
+		}
+	}
+}
+
+.adpresso-field-control.is-premium {
+
+	.adpresso-button-group {
+
+		&__button {
+
+			cursor: not-allowed;
+			pointer-events: none;
+			// Inaktive Buttons
+			background-color: $color-premium-disabled;
+			color: $color-premium;
+			border-color: $color-premium;
+
+			// Hover deaktivieren
+			&:hover {
+				background-color: $color-premium-disabled;
+			}
+
+			// Focus deaktivieren
+			&:focus,
+			&:focus-visible {
+				box-shadow: none;
+			}
+
+			// Aktiver Button
+			&.is-active {
+				background-color: $color-premium;
+				border-color: $color-premium;
+				color: $color-white;
+
+				svg {
+					display: block;
+				}
+			}
+
+			// Destructive Zustand im Premium-Modus
+			&.is-destructive {
+				background-color: $color-premium-disabled;
+				border-color: $color-premium-disabled;
+				color: $color-white;
+
+				&.is-active {
+					background-color: $color-premium;
+					border-color: $color-premium;
+				}
+			}
+		}
+	}
+}

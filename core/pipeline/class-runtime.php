@@ -7,6 +7,8 @@ use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Pipeline\AdPipelineProcessor;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Manages the status and centralised execution of the ad pipeline per request.
  */
@@ -17,6 +19,9 @@ class Runtime {
 
 	/** @var bool True if the processor has already been executed. */
 	public static bool $processor_executed = false;
+
+	/** @var bool True if the label CSS has already been added. */
+	public static bool $label_css_added = false;
 
 	/**
 	 * @var bool True if there are placements that require JS output.
@@ -38,10 +43,7 @@ class Runtime {
 	public static function hooks(): void {
 		add_action( 'wp', [ self::class, 'maybe_execute_processor' ], 5 );
 		add_action( 'wp_footer', [ self::class, 'localize_frontend_data' ], 18 );
-
-		// TODO: Need to find a frontend way for the settings.
-		self::$disable_admin_notifications = ! empty( get_option( 'adpresso_settings_general')['disable_admin_notifications'] );
-//		self::$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications' ) );
+		self::$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications' ) );
 
 		if ( ! self::$disable_admin_notifications ) {
 			RuntimeDebugger::hooks();
@@ -64,30 +66,44 @@ class Runtime {
 	 * @return array
 	 */
 	private static function check_global_settings(): array {
-		$disabled       = false;
-		$disable_reason = '';
+		$disabled          = false;
+		$disable_reason    = '';
+		$activate_ads      = Settings::get_setting( 'activate_ads', [] );
+		$current_post_type = Plugin::get()->context['post_type'] ?? '';
+		$pt_object         = ! empty( $current_post_type ) ? get_post_type_object( $current_post_type ) : null;
+		$is_cpt            = $pt_object && empty( $pt_object->_builtin );
 
-		if ( ! empty( Settings::get_setting( 'disable_all' ) ) ) {
-			$disabled       = true;
-			$disable_reason = __( 'All frontend ads globally disabled via settings.', 'adpresso' );
-		} elseif ( ( ! empty( Settings::get_setting( 'disable_404' ) ) && Plugin::get()->context['is_404'] ) ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled on 404 pages via settings.', 'adpresso' );
-		} elseif ( ( ! empty( Settings::get_setting( 'disable_on_non_singular' ) ) && ! Plugin::get()->context['is_singular'] ) ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled on non-singular pages via settings.', 'adpresso' );
-		} elseif ( ( ! empty( Settings::get_setting( 'disable_in_secondary_queries' ) ) && ! is_main_query() ) ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled in secondary queries via settings.', 'adpresso' );
-		} elseif ( ( ! empty( Settings::get_setting( 'disable_rss' ) ) && is_feed() ) ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled in RSS feeds via settings.', 'adpresso' );
-		} elseif ( ! empty( Settings::get_setting( 'disable_rest' ) ) && Util::is_rest_request() ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled for REST API requests via settings.', 'adpresso' );
-		} elseif ( self::is_current_post_type_disabled( Settings::get_setting( 'disable_post_type' ) ?? [] ) ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled for the current post type via settings.', 'adpresso' );
+		if ( ! empty( $activate_ads ) ) {
+			if ( isset( $activate_ads['all_ads'] ) && $activate_ads['all_ads'] !== '1' ) {
+				$disabled       = true;
+				$disable_reason = __( 'All frontend ads globally disabled via settings.', 'adpresso' );
+			} elseif ( ( $activate_ads['404'] ?? '0' ) !== '1' && Plugin::get()->context['is_404'] ?? false ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled on 404 pages via settings.', 'adpresso' );
+			} elseif ( ( $activate_ads['rss'] ?? '0' ) !== '1' && is_feed() ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled in RSS feeds via settings.', 'adpresso' );
+			} elseif ( ( $activate_ads['rest'] ?? '1' ) !== '1' && Util::is_rest_request() ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled for REST API requests via settings.', 'adpresso' );
+			} elseif ( $is_cpt && ( ( $activate_ads['custom_post_types'] ?? '1' ) !== '1' || self::is_current_post_type_disabled( $activate_ads ) ) ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled for the current post type via settings.', 'adpresso' );
+			} elseif ( ( $activate_ads['home'] ?? '1' ) !== '1' && Plugin::get()->context['is_front_page'] ?? false ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled on the front page', 'adpresso' );
+			} elseif ( ( $activate_ads['search'] ?? '1' ) !== '1' && Plugin::get()->context['is_search'] ?? false ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled on search pages', 'adpresso' );
+			} elseif ( ( $activate_ads['archive'] ?? '1' ) !== '1' && Plugin::get()->context['is_archive'] ?? false ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled on archive pages', 'adpresso' );
+			} elseif ( ( $activate_ads['posts'] ?? '1' ) !== '1' && Plugin::get()->context['is_post'] ?? false ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled on posts', 'adpresso' );
+			} elseif ( ( $activate_ads['pages'] ?? '1' ) !== '1' && Plugin::get()->context['is_page'] ?? false ) {
+				$disabled       = true;
+				$disable_reason = __( 'Ads disabled on pages', 'adpresso' );
 ////		} elseif ( self::is_user_role_disabled( $settings['disable_for_roles_min'] ?? null ) ) {
 ////			$disabled  = true;
 ////			$disable_reason = __( 'Ads disabled for the current user role via settings.', 'adpresso' );
@@ -97,6 +113,7 @@ class Runtime {
 //		} elseif ( ( ! empty( $settings['disable_for_bots'] ) && self::is_bot_request() ) ) {
 //			$disabled  = true;
 //			$disable_reason = __( 'Ads disabled for bots via settings.', 'adpresso' );
+			}
 		}
 
 		/**
@@ -116,20 +133,21 @@ class Runtime {
 	}
 
 	/**
-	 * Checks if the current post type is disabled based on the provided context and allowed types.
-	 * If the current type is NOT in the whitelist, deactivate ads.
+	 * Checks if the current post-type is disabled based on the provided context and type settings.
+	 * If the current type is set (means setting was already saved) but disabled, deactivate ads for this post-type.
 	 *
-	 * @param array|string $allowed_types
+	 * @param array $types
 	 *
 	 * @return bool
 	 */
-	private static function is_current_post_type_disabled( array|string $allowed_types ): bool {
-		if ( empty( $allowed_types ) ) {
-			return true;
-		}
-		$post_type = Plugin::get()->context['post_type'];
+	private static function is_current_post_type_disabled( array $types ): bool {
+		$post_type = Plugin::get()->context['post_type'] ?? '';
 
-		return ! in_array( $post_type, $allowed_types, true );
+		if ( empty( $post_type ) ) {
+			return false;
+		}
+
+		return array_key_exists( $post_type, $types ) && $types[ $post_type ] !== '1';
 	}
 
 	/**
@@ -147,18 +165,16 @@ class Runtime {
 		$global_checks           = self::check_global_settings();
 
 		if ( $global_checks['is_globally_disabled'] ) {
-			if ( RuntimeDebugger::is_active() ) {
-				$placements = adpresso_get_placement_repository()->get_all_basic();
+			if ( RuntimeDebugger::is_active( 1 ) ) {
+				$placements = adpresso_get_placement_repository()->get_all( [ 'publish' ] );
 				foreach ( $placements as $placement ) {
-					RuntimeDebugger::add_log_entry( $placement['id'], [
-						'name'        => $placement['name'],
-						'type'        => $placement['type'],
-						'output_mode' => 'skipped',
-						'skip_reason' => $global_checks['global_disable_reason'],
-						'item'        => null,
-						'hook_fired'  => false,
-						'public_id'   => null,
-					] );
+					$snapshot = RuntimeDebugger::build_snapshot( $placement );
+
+					$snapshot['execution']['status']      = 'skipped';
+					$snapshot['execution']['skip_reason'] = $global_checks['global_disable_reason'];
+					$snapshot['execution']['hook_fired']  = false;
+
+					RuntimeDebugger::add_log_entry( $placement->get_id(), $snapshot );
 				}
 			}
 		} else {
@@ -169,6 +185,8 @@ class Runtime {
 			foreach ( self::$processed_data ?? [] as $data ) {
 				if ( isset( $data['output_mode'] ) && $data['output_mode'] === 'js' ) {
 					self::$has_js_placements = true;
+					$frontend_prefix         = Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX );
+					wp_add_inline_style( 'wp-admin', sprintf( '.%s-placeholder {min-width: 1px;min-height: 1px;display: block;}', $frontend_prefix ) );
 					break;
 				}
 			}
@@ -204,8 +222,8 @@ class Runtime {
 
 		$localize_data = [
 			'frontendPrefix' => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
-			'ajaxUrl'        => admin_url( 'admin-ajax.php' ),
-			//			'conditionNonce' => wp_create_nonce( UserRoleConditionAjaxHandler::NONCE_ACTION ),
+			'ajaxURL'        => admin_url( 'admin-ajax.php' ),
+			'conditionNonce' => wp_create_nonce( UserRoleConditionAjaxHandler::NONCE_ACTION ),
 		];
 
 		// Collect config data for all JS placements
@@ -227,14 +245,31 @@ class Runtime {
 		 *
 		 * @param array $localize_data The data to be localized for JavaScript.
 		 */
-		$localize_data = apply_filters( 'adpresso_data_for_js', array_merge( $localize_data, RuntimeDebugger::get_js_data() ) );
+		$localize_data = apply_filters( 'adpresso_data_for_js', array_replace( $localize_data, RuntimeDebugger::get_js_data() ) );
 
-		if ( empty( $localize_data ) ) {
-			return;
+		if ( ! empty( $localize_data ) && ! empty( $localize_data['placementConfig'] ) ) {
+			$localize_data['placementConfig'] = array_reduce(
+				$localize_data['placementConfig'],
+				static function( array $carry, $item ) {
+					if ( ! is_array( $item ) ) {
+						return $carry;
+					}
+					if ( isset( $item['id'] ) && $item['id'] !== 0 ) {
+						$carry[ $item['id'] ] = $item;
+					} elseif ( isset( $item['uid'] ) ) {
+						$carry[ $item['uid'] ] = $item;
+					} else {
+						$carry[] = $item;
+					}
+
+					return $carry;
+				},
+				[]
+			);
 		}
 
 		$target_handle = 'adpresso-main-frontend';
-		if ( wp_script_is( $target_handle ) ) {
+		if ( wp_script_is( $target_handle, 'registered' ) || wp_script_is( $target_handle, 'enqueued' ) ) {
 			wp_localize_script( $target_handle, 'adpressoData', $localize_data );
 		} else {
 			RuntimeDebugger::add_server_error_log_entry( "AdPresso Runtime: Could not localize data - target script ('{$target_handle}' not enqueued." );

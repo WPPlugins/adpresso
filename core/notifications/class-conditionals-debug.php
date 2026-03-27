@@ -2,6 +2,8 @@
 
 namespace AdPresso\Notifications;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Debugging class for adding conditionals & context of the current environment.
  */
@@ -18,15 +20,16 @@ class Conditionals_Debug {
 		}
 
 		// Hauptmenü-Eintrag
-		Notification_Center::get()->register( [
-			'slug'     => 'adpresso-conditional-root',
-			'message'  => 'Conditionals',
-			'location' => 'admin_bar',
-			'context'  => null,
-		] );
+		NotificationManager::get()->register(
+			'adpresso-conditional-root',
+			'Conditionals',
+			[
+				'location' => 'admin_bar',
+				'context'  => null,
+			]
+		);
 
 		add_action( 'wp', [ $this, 'register_conditionals' ] );
-
 	}
 
 	/**
@@ -34,16 +37,18 @@ class Conditionals_Debug {
 	 *
 	 * @return void
 	 */
-	public function register_conditionals(  ): void {
+	public function register_conditionals(): void {
 		$true_conditionals = $this->get_true_conditionals();
 
 		foreach ( $true_conditionals as $name ) {
-			Notification_Center::get()->register( [
-				'slug'     => 'adpresso-cond-' . $name,
-				'message'  => $name . '()',
-				'location' => 'admin_bar',
-				'context'  => 'adpresso-conditional-root', // Parent-Eintrag
-			] );
+			NotificationManager::get()->register(
+				'adpresso-cond-' . $name,
+				$name . '()',
+				[
+					'location' => 'admin_bar',
+					'context'  => 'adpresso-conditional-root',
+				]
+			);
 		}
 	}
 

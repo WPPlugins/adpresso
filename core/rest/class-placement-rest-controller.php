@@ -1,135 +1,189 @@
 <?php
+// File: /core/rest/class-placementcontroller.php
+namespace AdPresso\Core\Rest;
 
-namespace AdPresso\Rest;
-
+use AdPresso\Constants;
+use AdPresso\Entities\Placement;
+use WP_Error;
+use WP_Query;
+use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
-use AdPresso\Admin\Modals\Rest_Form_Renderer;
-use AdPresso\Constants;
-use AdPresso\Fields\PlacementFieldRegistry;
-use AdPresso\Placements\PlacementTypeRegistry;
+use WP_REST_Server;
 
 /**
- * REST Controller for Placements.
+ * REST API Controller for the Placement entity.
  */
-class Placement_Rest_Controller {
+final class PlacementController extends AbstractEntityController {
 
 	/**
-	 * @return void
+	 * The base of this controller's route.
+	 * @var string
 	 */
-	public function hooks(): void {
-		add_action( 'rest_api_init', [ self::class, 'register' ] );
+	protected string $rest_base = 'placements';
+
+	/**
+	 * The WordPress post type this controller manages.
+	 * @var string
+	 */
+	protected string $post_type = Constants::POST_TYPE_PLACEMENT;
+
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		parent::__construct();
 	}
 
-	/**
-	 * @return void
-	 */
-	public static function register(): void {
-		self::register_default_fields();
-		self::register_type_fields();
-		self::register_routes();
+	public function get_items_permissions_check( WP_REST_Request $request ): bool {
+		return current_user_can( 'edit_posts' );
 	}
 
+	public function get_item_permissions_check( WP_REST_Request $request ): bool {
+		return current_user_can( 'edit_post', (int) $request['id'] );
+	}
+
+	public function create_item_permissions_check( WP_REST_Request $request ): bool {
+		$post_type_object = get_post_type_object( $this->post_type );
+		return $post_type_object ? current_user_can( $post_type_object->cap->create_posts ) : false;
+	}
+
+	public function update_item_permissions_check( WP_REST_Request $request ): bool {
+		return current_user_can( 'edit_post', (int) $request['id'] );
+	}
+
+	public function delete_item_permissions_check( WP_REST_Request $request ): bool {
+		return current_user_can( 'delete_post', (int) $request['id'] );
+	}
+
+	// --- Main Callback Methods ---
+
 	/**
-	 * @return void
+	 * Retrieves a collection of placements.
 	 */
-	protected static function register_routes(): void {
-		register_rest_route( 'adpresso/v1', '/placements/(?P<id>\d+)/form', [
-			'methods'             => 'GET',
-			'callback'            => function( WP_REST_Request $request ) {
-				$post_id = (int) $request['id'];
-				$post    = get_post( $post_id );
-				if ( ! $post || $post->post_type !== 'adpresso_placement' ) {
-					return new WP_REST_Response( [ 'error' => 'Not found' ], 404 );
-				}
+	public function get_items( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$query_args = $this->build_query_args( $request );
+		$query      = new WP_Query( $query_args );
 
-				$form_html = Rest_Form_Renderer::render_form( $post );
+		if ( ! $query->have_posts() ) {
+			return new WP_REST_Response( [], 200, [
+				'X-WP-Total'      => 0,
+				'X-WP-TotalPages' => 0,
+			] );
+		}
 
-				return new WP_REST_Response( [ 'form' => $form_html ] );
-			},
-			'permission_callback' => function( WP_REST_Request $request ) {
-				$post_id = (int) $request['id'];
-				return current_user_can( 'edit_posts', $post_id );
-			},
+		$placement_repository = adpresso_get_placement_repository();
+		$items                = [];
+		foreach ( $query->posts as $post ) {
+			// TODO: if we set process_data flag to false, conditions won't be summarized.
+			$placement = $placement_repository->get( $post->ID, true );
+			if ( $placement ) {
+				$items[] = $placement->prepare_for_rest_response();
+			}
+		}
+
+		return new WP_REST_Response( $items, 200, [
+			'X-WP-Total'      => (int) $query->found_posts,
+			'X-WP-TotalPages' => (int) $query->max_num_pages,
 		] );
 	}
 
 	/**
-	 * Register a specific REST field in WordPress.
-	 *
-	 * @param array $field
-	 *
-	 * @return void
+	 * Retrieves a single placement.
 	 */
-	protected static function register_rest_field( array $field ): void {
-
-		$field['id'] = Constants::META_PREFIX . $field['id'];
-
-		register_rest_field(
-			'adpresso_placement',
-			$field['id'],
-			[
-				'get_callback'    => fn( $object ) => get_post_meta( $object['id'], $field['id'], true ),
-				'update_callback' => fn( $value, $post ) => update_post_meta( $post->ID, $field['id'], $value ),
-				'schema'          => self::build_schema( $field ),
-			]
-		);
-	}
-
-	/**
-	 * Registers the default fields for placements.
-	 */
-	protected static function register_default_fields(): void {
-		$registry       = PlacementFieldRegistry::get();
-		$default_fields = $registry->get_base_fields();
-
-		foreach ( $default_fields as $field ) {
-			if ( empty( $field['id'] ) ) {
-				continue;
-			}
-
-			self::register_rest_field( $field );
+	public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$placement = adpresso_get_placement_repository()->get( (int) $request['id'] );
+		if ( ! $placement ) {
+			return new WP_Error( 'rest_not_found', __( 'Placement not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}
+		return new WP_REST_Response( $placement->prepare_for_rest_response(), 200 );
 	}
 
 	/**
-	 * Registers the fields for all placement types.
-	 *
-	 * @return void
+	 * Creates a single placement.
 	 */
-	protected static function register_type_fields(): void {
-		foreach ( PlacementTypeRegistry::get()->get_all_types() as $type ) {
+	public function create_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$placement = new Placement( null );
 
-			$fields = PlacementFieldRegistry::get()->get_fields_for_type( $type->get_id() );
+		$saved_placement = adpresso_get_placement_repository()->save( $placement, $request->get_params() );
 
-			foreach ( $fields as $field ) {
-				if ( empty( $field['id'] ) ) {
-					continue;
-				}
-
-				self::register_rest_field( $field );
-			}
+		if ( ! $saved_placement ) {
+			return new WP_Error( 'rest_cannot_create', __( 'Failed to create placement.', 'adpresso' ), [ 'status' => 500 ] );
 		}
+
+		$response = new WP_REST_Response( $saved_placement->prepare_for_rest_response(), 201 );
+		$response->header( 'Location', rest_url( sprintf( '%s/%s/%d', $this->namespace, $this->rest_base, $saved_placement->get_id() ) ) );
+		return $response;
 	}
 
 	/**
-	 * Converts our field definitions into a REST API compatible schema.
-	 *
-	 * @param array $field
-	 *
-	 * @return array
+	 * Updates a single placement.
 	 */
-	protected static function build_schema( array $field ): array {
-		$schema = [
-			'type'        => $field['type'] ?? 'string',
-			'description' => $field['description'] ?? '',
-			'default'     => $field['default'] ?? '',
+	public function update_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$placement = adpresso_get_placement_repository()->get( (int) $request['id'] );
+		if ( ! $placement ) {
+			return new WP_Error( 'rest_not_found', __( 'Placement not found.', 'adpresso' ), [ 'status' => 404 ] );
+		}
+
+		$saved_placement = adpresso_get_placement_repository()->save( $placement, $request->get_params() );
+
+		if ( ! $saved_placement ) {
+			return new WP_Error( 'rest_cannot_update', __( 'Failed to update placement.', 'adpresso' ), [ 'status' => 500 ] );
+		}
+
+		return new WP_REST_Response( $saved_placement->prepare_for_rest_response(), 200 );
+	}
+
+	/**
+	 * Deletes a single placement.
+	 */
+	public function delete_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		$placement = adpresso_get_placement_repository()->get( (int) $request['id'] );
+		if ( ! $placement ) {
+			return new WP_Error( 'rest_not_found', __( 'Placement not found.', 'adpresso' ), [ 'status' => 404 ] );
+		}
+
+		$previous_data = $placement->prepare_for_rest_response();
+		$force         = (bool) $request['force'];
+
+		$result = adpresso_get_placement_repository()->delete( $placement, $force );
+
+		if ( ! $result ) {
+			return new WP_Error( 'rest_cannot_delete', __( 'Failed to delete placement.', 'adpresso' ), [ 'status' => 500 ] );
+		}
+
+		return new WP_REST_Response( [ 'deleted' => true, 'previous' => $previous_data ], 200 );
+	}
+
+	// --- Schema and Parameter methods ---
+
+	protected function get_collection_params(): array {
+		return [
+			'page'     => [ 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ],
+			'per_page' => [ 'type' => 'integer', 'default' => 100, 'sanitize_callback' => 'absint' ],
+			'orderby'  => [ 'type' => 'string', 'default' => 'date', 'sanitize_callback' => 'sanitize_key' ],
+			'order'    => [ 'type' => 'string', 'default' => 'desc', 'enum' => [ 'asc', 'desc' ] ],
+			's'        => [ 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ],
+			'filters'  => [ 'type' => 'object' ],
 		];
+	}
 
-		if ( isset( $field['options'] ) && is_array( $field['options'] ) ) {
-			$schema['enum'] = array_keys( $field['options'] );
-		}
+	protected function get_endpoint_args_for_item_schema( string $method ): array {
+		return [
+			'title'     => [
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+				'required'          => $method === WP_REST_Server::CREATABLE,
+			],
+			'status'    => [ 'type' => 'string', 'enum' => [ 'publish', 'draft', 'pending', 'private' ] ],
+			'meta_data' => [ 'type' => 'object' ],
+		];
+	}
 
-		return $schema;
+	/**
+	 * Builds query args by delegating to the QueryHandlerRegistry.
+	 */
+	protected function build_query_args( WP_REST_Request $request ): array {
+		return parent::build_query_args( $request );
 	}
 }

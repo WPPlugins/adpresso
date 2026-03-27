@@ -7,15 +7,12 @@
 import {createRoot, useState, useEffect} from '@wordpress/element';
 import {BlockEditorProvider, BlockList, WritingFlow, ObserveTyping, BlockTools} from '@wordpress/block-editor';
 import {parse, serialize} from '@wordpress/blocks';
-import {registerCoreBlocks} from '@wordpress/block-library';
 import {SlotFillProvider, DropZoneProvider} from '@wordpress/components';
 import {ShortcutProvider} from '@wordpress/keyboard-shortcuts';
 import {__experimentalMainDashboardButton as MainDashboardButton} from '@wordpress/edit-post';
 
 const {registerCoreBlocks} = wp.blockLibrary;
-const {SlotFillProvider, DropZoneProvider} = wp.components;
-const {ShortcutProvider} = wp.keyboardShortcuts;
-const {__experimentalMainDashboardButton: MainDashboardButton} = wp.editPost;
+// const {SlotFillProvider, DropZoneProvider} = wp.components;
 
 // CSS-Imports
 import '@wordpress/edit-post/build-style/style.css';
@@ -33,8 +30,6 @@ function initGutenbergEditor() {
 	registerCoreBlocks();
 
 	let initialBlocks;
-
-	console.log( contentInput.value );
 
 	try {
 		initialBlocks = parse( contentInput.value || '<!-- wp:paragraph --><p></p><!-- /wp:paragraph -->', {

@@ -1,0 +1,39 @@
+@use '../../../../design/scss/_variables' as *;
+
+.adpresso-bulk-action-bar {
+	position: fixed;
+	bottom: 0;
+	left: calc(160px + 20px + calc(3em - 20px));
+	right: 3em;
+	width: auto;
+	background-color: $color-white;
+	border-top: $space-1 solid $color-accent;
+	padding: 2em;
+	z-index: 900;
+}
+
+.adpresso-bulk-action-bar__content {
+	display: flex;
+	justify-content: flex-start;
+	align-items: center;
+	gap: 2em;
+}
+
+.adpresso-bulk-action-bar__selected-count {
+	font-size: $font-size;
+	font-weight: 600;
+	color: $color-text-active;
+}
+
+.adpresso-bulk-action-bar__actions {
+	display: flex;
+	gap: 2em;
+
+	button.adpresso-btn-action {
+		font-size: calc(1.5em * $font-size-rate);
+	}
+
+	.adpresso-premium-label {
+		font-size: $font-size;
+	}
+}

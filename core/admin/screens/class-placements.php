@@ -25,13 +25,37 @@ class Placements extends Screen {
 	}
 
 	public function register_screen(): void {
-		add_submenu_page(
-			Constants::ADPRESSO_SLUG,
-			__( 'Placements', 'adpresso' ),
-			__( 'Placements', 'adpresso' ),
-			'edit_posts',
-			'edit.php?post_type=adpresso_placement'
-		);
+		global $submenu;
+
+		// Der Slug deines Hauptmenüs (AdPresso)
+		$parent_slug = 'adpresso';
+
+		// Der Slug deiner existierenden "List View" Seite (die die Logik enthält)
+		$base_slug = 'adpresso-list-tables';
+
+		// Stelle sicher, dass der Parent existiert, bevor wir was hinzufügen
+		if ( isset( $submenu[ $parent_slug ] ) ) {
+
+			// --- ADS ---
+			// Hinzufügen zum globalen Array.
+			// Format: [Titel, Capability, URL]
+			$submenu[ $parent_slug ][] = [
+				__( 'Placements', 'adpresso' ),
+				'manage_options',
+				'admin.php?page=' . $base_slug . '&tab=placements',
+			];
+		}
+//		add_submenu_page(
+//			Constants::ADPRESSO_SLUG,
+//			__( 'Placements', 'adpresso' ),
+//			__( 'Placements', 'adpresso' ),
+//			'edit_posts',
+//			'adpresso-list-tables-placements',
+//			function () {
+//				wp_safe_redirect( admin_url('admin.php?page=adpresso-list-tables&tab=placements') );
+//				exit;
+//			}
+//		);
 	}
 
 	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {

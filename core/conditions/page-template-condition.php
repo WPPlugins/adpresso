@@ -2,7 +2,6 @@
 
 namespace AdPresso\Conditions;
 
-
 use AdPresso\Plugin;
 use WP_Post;
 use AdPresso\Conditions\Abstracts\AbstractCondition;
@@ -10,7 +9,6 @@ use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
 
 class PageTemplateCondition extends AbstractCondition {
-
 
 	public function get_id(): string {
 		return 'page_template';
@@ -28,7 +26,7 @@ class PageTemplateCondition extends AbstractCondition {
 	}
 
 	public function get_group(): string {
-		return __( 'Post', 'adpresso' ); // Oder 'Appearance', 'Template'
+		return __( 'Meta', 'adpresso' );
 	}
 
 	public function get_execution_context(): string {
@@ -46,6 +44,9 @@ class PageTemplateCondition extends AbstractCondition {
 	 * Konfiguriert das Auswahlfeld für Page Templates im Admin UI.
 	 */
 	public function get_value_config( array $stored_node_data = [] ): array {
+		if ( ! function_exists( 'get_page_templates' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/theme.php';
+		}
 		// Post-Typen, für die Templates gesucht werden sollen (standardmäßig 'page')
 		// Erweiterungen können hier z.B. CPTs hinzufügen, die Templates unterstützen
 		$relevant_post_types = apply_filters( 'adpresso_condition_page_template_post_types', [ 'page', 'post' ] );
@@ -53,16 +54,21 @@ class PageTemplateCondition extends AbstractCondition {
 
 		// Option für das Standard-Template hinzufügen
 		// Der Wert '' wird von get_page_template_slug() für das Default-Template zurückgegeben.
-		$all_options[''] = __( '— Default Template —', 'adpresso' );
+		$all_options[] = [
+			'value' => 0,
+			'label' => __( '— Default Template —', 'adpresso' ),
+		];
 
 		foreach ( $relevant_post_types as $post_type ) {
-			$templates = get_page_templates( null, $post_type );
+			$templates = wp_get_theme()->get_page_templates( null, $post_type );
 			if ( ! empty( $templates ) ) {
 				// Füge eine Optgroup für jeden Post-Typ hinzu, wenn mehrere vorhanden sind
 				$prefix = count( $relevant_post_types ) > 1 ? get_post_type_object( $post_type )->labels->singular_name . ': ' : '';
 				foreach ( $templates as $template_name => $template_file ) {
-					// Der Wert ist der Template-Dateiname (wie von get_page_template_slug zurückgegeben)
-					$all_options[ $template_file ] = $prefix . $template_name;
+					$all_options[] = [
+						'value' => $template_file,
+						'label' => $prefix . $template_name,
+					];
 				}
 			}
 		}
@@ -78,11 +84,11 @@ class PageTemplateCondition extends AbstractCondition {
 		}
 
 		return [
-			'type'        => 'select',
+			'type'        => 'token_select',
 			'multiple'    => true,
 			'options'     => $all_options,
 			'placeholder' => __( 'Select page templates...', 'adpresso' ),
-			'description' => __( 'Show based on the page template assigned to the current page or post. Works for post types that support custom templates.', 'adpresso' ),
+			'description' => __( 'Show ads based on selected page templates.', 'adpresso' ),
 		];
 	}
 
@@ -99,9 +105,11 @@ class PageTemplateCondition extends AbstractCondition {
 			if ( ! is_string( $template_file ) ) {
 				return 'Invalid Value';
 			}
+
 			// Suche den Anzeigenamen aus den Optionen, falle zurück auf Dateinamen
 			return $all_template_options[ $template_file ] ?? basename( $template_file );
 		}, $raw );
+
 		return implode( ', ', $names );
 	}
 
@@ -116,7 +124,8 @@ class PageTemplateCondition extends AbstractCondition {
 	 */
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
 		// 1. Bedingung ist nur auf singulären Seiten relevant, die Templates haben können
-		if ( ! Plugin::get()->context['is_singular'] ) {
+		$context = Plugin::get()->context;
+		if ( isset( $context['is_singular'] ) && ! $context['is_singular'] ) {
 			// Auf Nicht-Singular-Seiten (Archive etc.) gibt es kein "Page Template" im klassischen Sinn.
 			// Wie soll sich die Bedingung hier verhalten?
 			// Option A: Immer false (schränkt ein, wenn "is" gewählt)
@@ -134,6 +143,7 @@ class PageTemplateCondition extends AbstractCondition {
 				// Sicherer ist oft, die Bedingung als nicht zutreffend zu werten.
 				return ! in_array( '', $selected_template_files, true ); // Wahr, wenn "Default" nicht verboten ist
 			}
+
 			return false; // Fallback
 		}
 

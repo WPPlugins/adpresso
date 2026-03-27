@@ -2,6 +2,11 @@
 
 namespace AdPresso\Ads;
 
+use AdPresso\Admin\Metabox_Ad;
+use AdPresso\Infrastructure\ParamsHandler;
+use AdPresso\Infrastructure\Util;
+use AdPresso\RuntimeDebugger;
+use Exception;
 use WP_Query;
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
@@ -12,18 +17,21 @@ use AdPresso\Factories\AdFactory;
  */
 class AdRepository {
 
-	/** @var array<int, Ad|null> Request-Cache für Group-Instanzen. */
-	private static array $request_cache = [];
+	/** @var array<int, Ad|null> Request-Cache for Group-instances. */
+	private static array $request_cache  = [];
+	private ?array       $ads_for_select = null;
 
 	/**
 	 * Gets an ad by its ID.
 	 * Everytime an ad is requested, it is processed and stored in the request cache.
 	 *
-	 * @param int $id
+	 * @param int  $id
+	 * @param bool $process_data
 	 *
 	 * @return Ad|null
+	 * @throws Exception
 	 */
-	public function get( int $id ): ?Ad {
+	public function get( int $id, bool $process_data = true ): ?Ad {
 		if ( array_key_exists( $id, self::$request_cache ) ) {
 			return self::$request_cache[ $id ];
 		}
@@ -31,11 +39,15 @@ class AdRepository {
 		$ad = AdFactory::make( $id );
 
 		if ( $ad instanceof Ad ) {
-			$ad->processBackendData();
-			self::$request_cache[ $id ] = $ad;
+			if ( $process_data ) {
+				$ad->processBackendData();
+				self::$request_cache[ $id ] = $ad;
+			}
 			return $ad;
 		} else {
-			self::$request_cache[ $id ] = null;
+			if ( $process_data ) {
+				self::$request_cache[ $id ] = null;
+			}
 			return null;
 		}
 	}
@@ -43,9 +55,17 @@ class AdRepository {
 	/**
 	 * Get all published ads. If ad is not cached yet, it will be processed and cached.
 	 *
+	 * @param string[] $post_status
+	 * @param bool     $process_data
+	 * @param bool     $only_ids
+	 *
 	 * @return Ad[]
+	 * @throws Exception
 	 */
-	public function get_all( $post_status = [ 'publish', 'draft' ] ): array {
+	public function get_all( array $post_status = [ 'publish', 'draft' ], bool $process_data = true, bool $only_ids = false ): array {
+		if ( $process_data && $only_ids ) {
+			$process_data = false;
+		}
 		$posts = get_posts( [
 			'post_type'      => Constants::POST_TYPE_AD,
 			'post_status'    => $post_status,
@@ -59,21 +79,42 @@ class AdRepository {
 			return [];
 		}
 
-		$ads = array_map( [ $this, 'get' ], $posts );
+		if ( $only_ids ) {
+			return $posts;
+		}
+
+		$ads = [];
+		foreach ( $posts as $post_id ) {
+			$ads[] = $this->get( $post_id, $process_data );
+		}
 
 		return array_filter( $ads );
 	}
 
 	/**
-	 * Empty the request cache.
-	 * TODO: Never used. When is this needed?
+	 * Prepares the data for Ads, Groups, and Manual Placements for the select field in the block editor and placement item select.
+	 *
+	 * @return array
+	 * @throws Exception
 	 */
-	public static function clear_request_cache(): void {
-		self::$request_cache = [];
+	public function get_ads_for_select(): array {
+		if ( null !== $this->ads_for_select ) {
+			return $this->ads_for_select;
+		}
+		$ads     = $this->get_all( [ 'publish', 'draft' ], false );
+		$options = [];
+		foreach ( $ads as $ad ) {
+			if ( $ad instanceof Ad ) {
+				/* translators: %d is the ad id */
+				$options[] = [ 'value' => $ad->get_id(), 'label' => $ad->get_title() ?: sprintf( __( 'Ad #%d', 'adpresso' ), $ad->get_id() ) ];
+			}
+		}
+		$this->ads_for_select = $options;
+		return $options;
 	}
 
 	/**
-	 * Get all ads by type. If ad is not cached yet, it will be processed and cached.
+	 * Get all ads by type. If an ad is not cached yet, it will be processed and cached.
 	 *
 	 * @param string|string[] $types
 	 *
@@ -135,6 +176,7 @@ class AdRepository {
 			...$params
 		);
 
+		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above using dynamic placeholders.
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
 
 		$out = array_fill_keys( $types, 0 );
@@ -142,6 +184,93 @@ class AdRepository {
 			$out[ (string) $r['type'] ] = (int) $r['cnt'];
 		}
 		return $out;
+	}
+
+	/**
+	 * Saves or updates an Ad entity.
+	 * This method orchestrates the save process by handling core post data
+	 * and delegating metadata saving to the Metabox_Ad orchestrator.
+	 *
+	 * @param Ad    $ad   The Ad entity object.
+	 * @param array $data The raw, validated data from the REST request.
+	 *
+	 * @return Ad|null The saved and re-fetched Ad object, or null on failure.
+	 * @throws Exception
+	 */
+	public function save( Ad $ad, array $data ): ?Ad {
+		$params = new ParamsHandler( $data );
+		$ad_id  = $ad->get_id();
+
+		$post_args = [
+			'post_type'   => Constants::POST_TYPE_AD,
+			'post_status' => $params->getKey( 'status', 'draft' ),
+			'post_title'  => $params->getString( 'title' ),
+		];
+
+		if ( is_int( $ad_id ) && $ad_id > 0 ) {
+			$post_args['ID'] = $ad_id;
+		}
+
+		if ( isset( $data['content'] ) ) {
+			$raw_content = $data['content'];
+			if ( Util::can_user_unfiltered_html() ) {
+				$post_args['post_content'] = $raw_content;
+			} else {
+				$post_args['post_content'] = wp_kses_post( $raw_content );
+			}
+		}
+
+		$post_id = wp_insert_post( wp_slash( $post_args ), true );
+
+		if ( is_wp_error( $post_id ) ) {
+			RuntimeDebugger::add_server_error_log_entry( 'AdRepository Save Error: ' . $post_id->get_error_message() );
+			return null;
+		}
+
+		$meta_data = $params->getArray( 'meta_data' );
+
+		if ( ! empty( $meta_data ) ) {
+			$metabox_orchestrator = new Metabox_Ad();
+			$metabox_orchestrator->process_save( $post_id, $meta_data );
+		}
+
+		$this->clear_request_cache_for( $post_id );
+		return $this->get( $post_id );
+	}
+
+	/**
+	 * Deletes an Ad entity from the database.
+	 *
+	 * @param Ad   $ad    The Ad entity object to delete.
+	 * @param bool $force Whether to bypass the trash and delete permanently.
+	 *
+	 * @return bool True on success, false on failure.
+	 */
+	public function delete( Ad $ad, bool $force = false ): bool {
+		$post_id = $ad->get_id();
+		if ( $post_id <= 0 ) {
+			return false;
+		}
+
+		$result = wp_delete_post( $post_id, $force );
+
+		if ( $result !== false && $result !== null ) {
+			$this->clear_request_cache_for( $post_id );
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Helper to clear the internal request cache for a specific ID.
+	 *
+	 * @param int $post_id
+	 *
+	 * @return void
+	 */
+	public function clear_request_cache_for( int $post_id ): void {
+		unset( self::$request_cache[ $post_id ] );
 	}
 
 }

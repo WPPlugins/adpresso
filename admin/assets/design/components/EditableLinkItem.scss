@@ -1,0 +1,16 @@
+@use '../../design/scss/variables' as *;
+
+.adpresso-editable-linked-item {
+	a.adpresso-link {
+		color: $color-icon;
+		text-decoration: none;
+	}
+}
+
+.is-active {
+	.adpresso-editable-linked-item {
+		a.adpresso-link {
+			color: $color-white;
+		}
+	}
+}

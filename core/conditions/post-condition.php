@@ -28,7 +28,7 @@ class Post_Condition extends AbstractCondition {
 	}
 
 	public function get_group(): string {
-		return __( 'Post', 'adpresso' );
+		return __( 'Content', 'adpresso' );
 	}
 
 	/**
@@ -64,40 +64,47 @@ class Post_Condition extends AbstractCondition {
 	public function get_value_config( array $stored_node_data = [] ): array {
 		$post_types = apply_filters( 'adpresso_condition_post_id_post_types', [ 'post', 'page' ] );
 
-		// TODO: Check if only published posts are needed.
 		$posts = get_posts( [
-			'post_type'        => $post_types,
-			'post_status'      => 'publish',
-			'posts_per_page'   => apply_filters( 'adpresso_condition_post_id_select_limit', 100 ),
-			'orderby'          => 'title',
-			'order'            => 'ASC',
-			'suppress_filters' => true,
+			'post_type'              => $post_types,
+			'post_status'            => 'any',
+			'posts_per_page'         => (int) apply_filters( 'adpresso_condition_post_id_select_limit', 100 ),
+			'orderby'                => 'title',
+			'order'                  => 'ASC',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
 		] );
 
 		$options = [];
 		if ( ! empty( $posts ) ) {
-			foreach ( $posts as $p ) {
-				// Add post title and type to the laber for better clarity.
-				$options[ $p->ID ] = sprintf( '%s (%s)', esc_html( $p->post_title ), esc_html( $p->post_type ) );
+			foreach ( $posts as $post ) {
+				// Add post-title and type to the label for better clarity.
+				$options[] = [
+					'value' => $post->ID,
+					'label' => sprintf( '%s (%s)%s', esc_html( $post->post_title ), esc_html( $post->post_type ), $post->post_status === 'draft' ? ' (Draft)' : '' ),
+				];
 			}
 		}
 		// Add already stored values that aren't in the list.
 		$current_values = isset( $stored_node_data['value'] ) ? (array) $stored_node_data['value'] : [];
 		foreach ( $current_values as $post_id ) {
 			if ( is_numeric( $post_id ) && ! isset( $options[ $post_id ] ) ) {
-				$p = get_post( (int) $post_id );
-				if ( $p ) {
-					$options[ $p->ID ] = sprintf( '%s (%s) - [%s]', esc_html( $p->post_title ), esc_html( $p->post_type ), __( 'selected', 'adpresso' ) );
+				$post = get_post( (int) $post_id );
+				if ( $post ) {
+					$options[] = [
+						'value' => $post->ID,
+						'label' => sprintf( '%s (%s) - [%s]', esc_html( $post->post_title ), esc_html( $post->post_type ), __( 'selected', 'adpresso' ) ),
+					];
 				}
 			}
 		}
 
 		return [
-			'type'        => 'select',
+			'type'        => 'token_select',
 			'multiple'    => true,
 			'options'     => $options,
 			'placeholder' => __( 'Select posts or pages...', 'adpresso' ),
-			'description' => __( 'Show only on the selected posts or pages.', 'adpresso' ),
+			'description' => __( 'Show ads based on selected posts and pages.', 'adpresso' ),
 		];
 	}
 
@@ -115,12 +122,14 @@ class Post_Condition extends AbstractCondition {
 		}
 		$names = array_map( function( $id ) {
 			if ( ! is_numeric( $id ) ) {
-				return "Invalid ID";
+				return __( 'Invalid ID', 'adpresso' );
 			}
 			$post = get_post( (int) $id );
-			// Zeige Titel und Typ
+
+			// Show title and type.
 			return $post ? sprintf( '%s (%s)', esc_html( $post->post_title ), esc_html( $post->post_type ) ) : "ID $id";
 		}, $raw );
+
 		return implode( ', ', $names );
 	}
 
@@ -134,7 +143,8 @@ class Post_Condition extends AbstractCondition {
 	 * @return bool True if the condition is met.
 	 */
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
-		if ( ! Plugin::get()->context['is_singular'] ) {
+		$context = Plugin::get()->context;
+		if ( isset( $context['is_singular'] ) && ! $context['is_singular'] ) {
 			return false;
 		}
 

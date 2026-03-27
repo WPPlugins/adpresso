@@ -234,7 +234,7 @@ class Ad_List_Table extends Abstract_List_Table {
 			return;
 		}
 		$ad_id      = $this->object->get_id();
-		$placements = adpresso_get_placement_repository()->get_by_using_ad( $ad_id );
+		$placements = adpresso_get_placement_repository()->get_by_using_item( $ad_id );
 		$groups     = adpresso_get_group_repository()->find_by_contained_ad( $ad_id );
 
 		if ( empty( $placements ) && empty( $groups ) ) {

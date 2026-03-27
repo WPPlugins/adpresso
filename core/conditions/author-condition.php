@@ -36,7 +36,7 @@ class Author_Condition extends AbstractCondition {
 	 * Returns the group this condition belongs to for UI organization.
 	 */
 	public function get_group(): string {
-		return 'display';
+		return 'Content';
 	}
 
 	/**
@@ -61,19 +61,28 @@ class Author_Condition extends AbstractCondition {
 	/**
 	 * Returns the default UI configuration for a simple text value input.
 	 * Child classes MUST override this to define their specific value fields.
+	 *
+	 * @param array $stored_node_data
+	 *
+	 * @return array
 	 */
 	public function get_value_config( array $stored_node_data = [] ): array {
 		$authors = get_users( [ 'who' => 'authors', 'fields' => [ 'ID', 'display_name' ] ] );
 		$options = [];
 		foreach ( $authors as $author ) {
-			$options[ $author->ID ] = $author->display_name;
+			$options[] = [
+				'value' => $author->ID,
+				'label' => $author->display_name,
+			];
 		}
 
 		return [
-			'type'        => 'select',
+			'type'        => 'token_select',
 			'multiple'    => true,
 			'options'     => $options,
 			'placeholder' => __( 'Select authors...', 'adpresso' ),
+			'description' => __( 'Show ads based on selected authors.', 'adpresso' ),
+			'link'        => 'https://wpadpresso.com/docs/conditions/author/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=cond-author&utm_content=modal',
 		];
 	}
 
@@ -116,7 +125,7 @@ class Author_Condition extends AbstractCondition {
 			return false;
 		}
 
-		$current_author_id = (int) $post->post_author;
+		$current_author_id   = (int) $post->post_author;
 		$selected_author_ids = array_map( 'intval', (array) $value );
 
 		if ( empty( $selected_author_ids ) ) {

@@ -26,14 +26,34 @@ class Groups extends Screen {
 	}
 
 	public function register_screen(): void {
-		add_submenu_page(
-			Constants::ADPRESSO_SLUG,
-			__( 'Groups', 'adpresso' ),
-			__( 'Groups', 'adpresso' ),
-			'edit_posts',
-			'edit.php?post_type=adpresso_group'
-		);
+		global $submenu;
 
+		// Der Slug deines Hauptmenüs (AdPresso)
+		$parent_slug = 'adpresso';
+
+		// Der Slug deiner existierenden "List View" Seite (die die Logik enthält)
+		$base_slug = 'adpresso-list-tables';
+
+		// Stelle sicher, dass der Parent existiert, bevor wir was hinzufügen
+		if ( isset( $submenu[ $parent_slug ] ) ) {
+
+			// --- ADS ---
+			// Hinzufügen zum globalen Array.
+			// Format: [Titel, Capability, URL]
+			$submenu[ $parent_slug ][] = [
+				__( 'Groups', 'adpresso' ),
+				'manage_options',
+				'admin.php?page=' . $base_slug . '&tab=groups',
+			];
+		}
+
+//		add_submenu_page(
+//			Constants::ADPRESSO_SLUG,
+//			__( 'Groups', 'adpresso' ),
+//			__( 'Groups', 'adpresso' ),
+//			'edit_posts',
+//			'admin.php?page=adpresso-list-tables&tab=groups'
+//		);
 	}
 
 	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {

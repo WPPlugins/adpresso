@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 		   id="<?php echo esc_attr( $id ); ?>"
 		   value="<?php echo esc_attr( $value ); ?>"
 		   placeholder="<?php echo esc_attr( $placeholder ); ?>"
-		   class="regular-text"/>
+		   class="adpresso-input regular-text"/>
 </p>
 <?php if ( ! empty( $desc ) ) : ?>
 	<p class="description"><?php echo esc_html( $desc ); ?></p>

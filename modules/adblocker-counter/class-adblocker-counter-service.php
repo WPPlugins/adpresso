@@ -2,10 +2,15 @@
 
 namespace AdPresso\Modules\AdblockerCounter;
 
-use AdPresso\Constants;
-use AdPresso\Infrastructure\Params;
+use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 use Jaybizzle\CrawlerDetect\CrawlerDetect;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Adblocker Counter Service works with SessionStorage to count visitors with and without adblockers.
@@ -20,46 +25,67 @@ class AdblockerCounterService {
 	 * @return void
 	 */
 	public static function init(): void {
+		add_action( 'rest_api_init', [ self::class, 'register_routes' ] );
 		add_action( 'wp_enqueue_scripts', [ self::class, 'enqueue_scripts' ] );
-		add_action( 'wp_ajax_nopriv_adpresso_adblock_counter', [ self::class, 'handle_adblock_status' ] );
-		add_action( 'wp_ajax_adpresso_adblock_counter', [ self::class, 'handle_adblock_status' ] );
-		add_action( 'adpresso/settings/form/adblocker/after', [ self::class, 'show_adblocker_counter_stats' ] );
+		add_action( 'adpresso/settings/section/adblocker/before', [ self::class, 'show_adblocker_counter_stats' ] );
 	}
 
 	/**
-	 * Enqueues the necessary scripts for the adblocker counter.
-	 * @return void
+	 * Registers the public REST route for the tracker.
 	 */
-	public static function enqueue_scripts(): void {
-		wp_enqueue_script( 'adpresso-adblocker-counter', plugin_dir_url( __FILE__ ) . 'assets/js/adblocker-counter.js', [], '1.0', true );
-		wp_localize_script( 'adpresso-adblocker-counter', 'adpresso_adblock_ajax', [
-			'ajax_url' => admin_url( 'admin-ajax.php' ),
-			'nonce'    => wp_create_nonce( 'adpresso_adblock_nonce' ),
+	public static function register_routes(): void {
+		register_rest_route( 'adpresso/v1', '/adblock-count', [
+			'methods'             => WP_REST_Server::CREATABLE,
+			'callback'            => [ self::class, 'handle_adblock_status' ],
+			'permission_callback' => '__return_true',
+			'args'                => [
+				'is_blocked' => [
+					'required' => true,
+					'type'     => 'boolean',
+				],
+			],
 		] );
 	}
 
 	/**
-	 * Handles the AJAX request to count adblocker status.
+	 * Enqueues the necessary scripts for the adblocker counter.
+	 *
 	 * @return void
 	 */
-	public static function handle_adblock_status(): void {
-		check_ajax_referer( 'adpresso_adblock_nonce', 'nonce' );
+	public static function enqueue_scripts(): void {
+		Assets::get()->enqueue_script( 'adblocker-check' );
+		Assets::get()->enqueue_script( 'advertisement' );
+		wp_enqueue_script( 'adpresso-adblocker-counter', plugin_dir_url( __FILE__ ) . 'assets/js/adblocker-counter.js', [ 'adpresso-adblocker-check', 'adpresso-advertisement' ], '1.0', true );
+		wp_localize_script( 'adpresso-adblocker-counter', 'adpresso_adblocker_counter_config', [
+			'rest_url' => esc_url_raw( rest_url( 'adpresso/v1/adblock-count' ) ),
+		] );
+	}
 
-		$is_blocked    = Params::post()->getBool( 'is_blocked', 'false' );
+	/**
+	 * Handles the REST request to count adblocker status.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response
+	 */
+	public static function handle_adblock_status( WP_REST_Request $request ): WP_REST_Response {
 		$CrawlerDetect = new CrawlerDetect();
 		if ( $CrawlerDetect->isCrawler() ) {
-			wp_send_json_success( 'Bot skipped.' );
+			return rest_ensure_response( 'Bot skipped.' );
 		}
+
+		$is_blocked = $request->get_param( 'is_blocked' );
 
 		$option = $is_blocked ? self::OPTION_BLOCKER : self::OPTION_NON_BLOCKER;
 		$count  = (int) Settings::get_direct_option( $option, 0 );
 		Settings::update_direct_option( $option, ++$count, 'absint' );
 
-		wp_send_json_success( 'Counted.' );
+		return rest_ensure_response( 'Counted.' );
 	}
 
 	/**
 	 * Displays the adblocker counter statistics in the admin area.
+	 *
 	 * @return void
 	 */
 	public static function show_adblocker_counter_stats(): void {
@@ -68,16 +94,32 @@ class AdblockerCounterService {
 		$total      = $blocked + $unblocked;
 		$percentage = $total > 0 ? round( ( $blocked / $total ) * 100, 2 ) : 0;
 		?>
-		<div class="wrap">
-			<h1><?php esc_html_e( 'Adblocker Statistics', 'adpresso' ); ?></h1>
-			<?php /* translators: %d is the number of visitors with AdBlocker. */ ?>
-			<p><?php printf( __( 'Visitors with AdBlocker: %d', 'adpresso' ), absint( $blocked ) ); ?></p>
-			<?php /* translators: %d is the number of visitors without AdBlocker. */ ?>
-			<p><?php printf( __( 'Visitors without AdBlocker: %d', 'adpresso' ), absint( $unblocked ) ); ?></p>
-			<?php /* translators: %2f is the rate of visitors with and without AdBlocker. */ ?>
-			<p><?php printf( __( 'AdBlocker Usage Rate: %.2f %%', 'adpresso' ), (float) $percentage ); ?></p>
+		<div class="adpresso-adblocker-counter">
+			<div class="adpresso-adblocker-counter-metric">
+				<div class="adpresso-adblocker-counter-number adpresso-text adpresso-color-primary">
+					<?php printf( '%s', esc_html( Util::format_number_short_localized( absint( $unblocked ) ) ) ); ?>
+				</div>
+				<div class="adpresso-adblocker-counter-label">
+					<?php echo wp_kses_post( __( 'Visitors <strong>without</strong> AdBlocker', 'adpresso' ) ); ?>
+				</div>
+			</div>
+			<div class="adpresso-adblocker-counter-metric">
+				<div class="adpresso-adblocker-counter-number adpresso-text adpresso-color-destructive">
+					<?php printf( '%s', esc_html( Util::format_number_short_localized( absint( $blocked ) ) ) ); ?>
+				</div>
+				<div class="adpresso-adblocker-counter-label">
+					<?php echo wp_kses_post( __( 'Visitors <strong>with</strong> AdBlocker', 'adpresso' ) ); ?>
+				</div>
+			</div>
+			<div class="adpresso-adblocker-counter-metric">
+				<div class="adpresso-adblocker-counter-number">
+					<?php printf( '%s', esc_html( Util::round_smart_i18n( (float) $percentage ) ) ); ?>%
+				</div>
+				<div class="adpresso-adblocker-counter-label">
+					<?php esc_html_e( 'AdBlocker Usage Rate', 'adpresso' ); ?>
+				</div>
+			</div>
 		</div>
 		<?php
 	}
-
 }

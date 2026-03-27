@@ -16,8 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 			<?php $input_id = 'adpresso-ad-positioning-spacing-' . $direction; ?>
 
 			<label for="<?php echo esc_attr( $input_id ); ?>">
-				<?php // TODO: Add screen-reader-text class ?>
-				<span class="label screen-rader-text"><?php echo esc_html( $spacing['label'] ); ?></span>
+				<span class="label screen-reader-text"><?php echo esc_html( $spacing['label'] ); ?></span>
 
 				<input
 					type="number"

@@ -2,7 +2,12 @@
 
 namespace AdPresso\Ads;
 
+use AdPresso\Fields\AdFieldRegistry;
+use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Interfaces\AdTypeInterface;
+use AdPresso\RuntimeDebugger;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Ad Type Registry. Every ad type needs to be registered here.
@@ -45,10 +50,8 @@ class AdTypeRegistry {
 		$id = $type->get_id();
 
 		if ( isset( $this->types[ $id ] ) ) {
-			_doing_it_wrong(
-				__METHOD__,
-				sprintf( 'Ad Type ID "%s" was overwritten. Origin type: %s, New type: %s', esc_html( $id ), esc_html( get_class( $this->types[ $id ] ) ), esc_html( get_class( $type ) ) ),
-				'0.5.0'
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				sprintf( 'Ad Type ID "%s" was overwritten. Origin type: %s, New type: %s', esc_html( $id ), esc_html( get_class( $this->types[ $id ] ) ), esc_html( get_class( $type ) ) )
 			);
 		}
 		$this->types[ $id ] = $type;
@@ -85,5 +88,31 @@ class AdTypeRegistry {
 	 */
 	public function exists( string $id ): bool {
 		return isset( $this->types[ $id ] );
+	}
+
+	/**
+	 * Get all types for the select field.
+	 *
+	 * @return array
+	 */
+	public function get_all_types_for_select(): array {
+		$field_registry = AdFieldRegistry::get();
+
+		return array_reduce(
+			$this->get_all_types(),
+			function( $carry, $type ) use ( $field_registry ) {
+				$type_id = $type->get_id();
+
+				$carry[ $type_id ] = [
+					'label'            => $type->get_title(),
+					'image'            => SvgLoader::get( ADPRESSO_ABSPATH . $type->get_image(), [ 'class' => 'adpresso-icon-unselected' ] ),
+					'description'      => $type->get_description(),
+					'dependent_fields' => $field_registry->get_fields_for_type( $type_id ),
+				];
+
+				return $carry;
+			},
+			[]
+		);
 	}
 }

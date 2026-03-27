@@ -1,0 +1,16 @@
+@use '../../../../admin/assets/design/scss/_variables.scss' as *;
+
+#adpresso_wrapper_asset-masking-status {
+	margin-bottom: -1em;
+
+	> div {
+		display: flex;
+		flex-direction: column;
+		gap: 1em;
+		code {
+			padding: 1em;
+			font-size: $font-size;
+			border-radius: 0.4em;
+		}
+	}
+}

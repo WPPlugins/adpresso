@@ -3,6 +3,7 @@
 namespace AdPresso\Fields;
 
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 
 /**
  * Renders all fields in the admin area.
@@ -13,7 +14,6 @@ class FieldRenderer {
 	 * Renders a field based on its type.
 	 *
 	 * @param array $field
-	 * @param array $tab_options
 	 *
 	 * @return void
 	 */
@@ -29,6 +29,9 @@ class FieldRenderer {
 		$name  = $field['name'] ?? ( $field['id'] ?? '' );
 		$value = $field['value'] ?? '';
 		$html  = $field['html'] ?? '';
+		if ( is_callable( $html ) ) {
+			$html = call_user_func( $html );
+		}
 //		$options = $field['options'] ?? [];
 		$options = [];
 		if ( ! empty( $field['options'] ) ) {
@@ -40,6 +43,7 @@ class FieldRenderer {
 		$html_class      = $field['html_class'] ?? '';
 		$label           = $field['label'] ?? '';
 		$desc            = $field['description'] ?? '';
+		$link            = $field['link'] ?? '';
 		$text            = $field['text'] ?? '';
 		$placeholder     = $field['placeholder'] ?? '';
 		$checked         = ( $field['value'] ?? 0 ) === 1;
@@ -48,13 +52,16 @@ class FieldRenderer {
 		$min             = absint( $field['min'] ?? 0 );
 		$max             = absint( $field['max'] ?? 0 );
 		$suffix          = $field['suffix'] ?? '';
+		$highlighted     = $field['highlighted'] ?? false;
 		$premium         = $field['premium'] ?? false;
 		$disabled        = $field['disabled'] ?? $premium;
 		$readonly        = $field['readonly'] ?? false;
+		$required        = $field['required'] ?? false;
 		$rows            = absint( $field['rows'] ?? '10' );
 		$columns         = absint( $field['columns'] ?? '80' );
 		$current_editor  = $field['editor_type'] ?? 'text';
 		$wrapper_classes = [ 'adpresso-field-wrapper' ];
+		$section_premium = $field['section_config']['premium'] ?? false;
 		$dependency_json = wp_json_encode( $field['depends_on'] ?? '' );
 		if ( isset( $field['depends_on'] ) && is_array( $field['depends_on'] ) ) {
 			$wrapper_classes = array_merge( $wrapper_classes, self::check_dependency( $field ) );
@@ -74,25 +81,24 @@ class FieldRenderer {
 	/**
 	 * Checks if a field is visible based on its dependencies.
 	 *
-	 * @param $field
-	 * @param $options
+	 * @param array $field
 	 *
 	 * @return array
 	 */
 	private static function check_dependency( array $field ): array {
 		$visible         = true;
 		$wrapper_classes = [];
+
 		foreach ( $field['depends_on'] as $dep ) {
 			$parent_id      = $dep['field_id'];
 			$expected_value = $dep['value'];
-			$operator       = $dep['operator']; // 'is' oder 'is_not'
+			$operator       = $dep['operator'];
 
-			// Hole den aktuellen Wert des Master-Feldes aus $options
-			$actual_value = Settings::get_setting( $parent_id, null );
-			// Für Checkboxen ist der Wert '1' wenn gesetzt, oder nicht im Array/null wenn nicht.
-			// Der Vergleich muss das berücksichtigen.
-
+			$actual_value  = Settings::get_setting( $parent_id, null );
 			$dependency_ok = false;
+
+			$actual_numeric   = is_numeric( $actual_value ) ? (float) $actual_value : null;
+			$expected_numeric = is_numeric( $expected_value ) ? (float) $expected_value : null;
 
 			if ( $operator === 'is' ) {
 				$dependency_ok = is_array( $expected_value )
@@ -114,11 +120,33 @@ class FieldRenderer {
 						? empty( $actual_value )
 						: ! empty( $actual_value );
 				}
+			} elseif ( $operator === 'is_greater_than' ) {
+				if ( $actual_numeric !== null && $expected_numeric !== null ) {
+					$dependency_ok = $actual_numeric > $expected_numeric;
+				}
+			} elseif ( $operator === 'is_smaller_than' ) {
+				if ( $actual_numeric !== null && $expected_numeric !== null ) {
+					$dependency_ok = $actual_numeric < $expected_numeric;
+				}
+			} elseif ( $operator === 'is_one_of' ) {
+				if ( is_array( $expected_value ) ) {
+					$expected_strings = array_map( 'strval', $expected_value );
+					$dependency_ok    = in_array( (string) $actual_value, $expected_strings, true );
+				}
+			} elseif ( $operator === 'is_not_one_of' ) {
+				if ( is_array( $expected_value ) ) {
+					$expected_strings = array_map( 'strval', $expected_value );
+					$dependency_ok    = ! in_array( (string) $actual_value, $expected_strings, true );
+				}
+			} elseif ( $operator === 'is_checked' ) {
+				$dependency_ok = (string) $actual_value === '1';
+			} elseif ( $operator === 'not_empty' ) {
+				$dependency_ok = $actual_value !== null && $actual_value !== '';
 			}
 
 			if ( ! $dependency_ok ) {
 				$visible = false;
-				break; // one dependency not met, no need to check further.
+				break; // One dependency isn't met, no need to check further.
 			}
 		}
 

@@ -3,8 +3,10 @@
 namespace AdPresso\Modules\Adsense;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Placements\Types\Header as HeaderPlacement;
+use AdPresso\RuntimeDebugger;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,7 +19,7 @@ class AdSenseService {
 
 	private static ?AdSenseService $instance = null;
 
-	public const OPTION_NAME = 'adpresso_settings_adsense';
+	public const OPTION_NAME = 'settings_adsense';
 
 	/**
 	 * Singleton instance getter.
@@ -29,6 +31,7 @@ class AdSenseService {
 			self::$instance = new self();
 			self::$instance->hooks();
 		}
+
 		return self::$instance;
 	}
 
@@ -39,9 +42,8 @@ class AdSenseService {
 	 * Registers all necessary hooks for the admin side of the module.
 	 */
 	public function hooks(): void {
-		add_action( 'pre_update_option_' . self::OPTION_NAME, [ $this, 'handle_auto_ads_on_save' ], 10, 3 );
+//		add_action( 'pre_update_option_' . self::OPTION_NAME, [ $this, 'handle_auto_ads_on_save' ], 10, 3 );
 		add_filter( 'display_post_states', [ $this, 'mark_auto_ads_post_states' ], 10, 2 );
-		add_action( 'before_delete_post', [ $this, 'clear_auto_ads_ids_on_delete' ], 10, 1 );
 	}
 
 	/**
@@ -73,26 +75,24 @@ class AdSenseService {
 		}
 
 		/**
-		 * Important: Since we are filtering via `pre_update_option_{option}`
-		 * to process auto ads logic when saving, so
-		 * we need to remove the filter temporarily, that he doesn't replace the 0's
-		 * with the old IDs.
+		 * Important: Since we are filtering via `pre_update_option_{option}` to process auto ads logic when saving, so
+		 * we need to remove the filter temporarily, that he doesn't replace the 0's * with the old IDs.
 		 */
-		remove_filter(
-			'pre_update_option_' . self::OPTION_NAME,
-			[ $this, 'handle_auto_ads_on_save' ],
-			10
-		);
+//		remove_filter(
+//			'pre_update_option_' . self::OPTION_NAME,
+//			[ $this, 'handle_auto_ads_on_save' ],
+//			10
+//		);
 
 		update_option( self::OPTION_NAME, $settings );
 
 		// Filter wieder hinzufügen
-		add_filter(
-			'pre_update_option_' . self::OPTION_NAME,
-			[ $this, 'handle_auto_ads_on_save' ],
-			10,
-			3
-		);
+//		add_filter(
+//			'pre_update_option_' . self::OPTION_NAME,
+//			[ $this, 'handle_auto_ads_on_save' ],
+//			10,
+//			3
+//		);
 	}
 
 	/**
@@ -104,15 +104,15 @@ class AdSenseService {
 	 * @return array
 	 */
 	public function mark_auto_ads_post_states( array $states, WP_Post $post ): array {
-		$settings = get_option( 'adpresso_settings_adsense', [] );
-		$ad_id        = (int) ( $settings['auto_ads_ad_id'] ?? 0 );
-		$placement_id = (int) ( $settings['auto_ads_placement_id'] ?? 0 );
+		$ad_id        = Settings::get_setting( 'auto_ads_ad_id', 0 );
+		$placement_id = Settings::get_setting( 'auto_ads_placement_id', 0 );
 
 		if ( $post->ID === $ad_id ) {
 			$states['adpresso_adsense_ad'] = __( 'AdSense Auto Ad', 'adpresso' );
 		} elseif ( $post->ID === $placement_id ) {
 			$states['adpresso_adsense_placement'] = __( 'AdSense Auto Placement', 'adpresso' );
 		}
+
 		return $states;
 	}
 
@@ -131,10 +131,6 @@ class AdSenseService {
 		$publisher_id_changed               = ( $old_value['adsense_publisher_id'] ?? '' ) !== ( $new_value['adsense_publisher_id'] ?? '' );
 		$new_value['auto_ads_placement_id'] = $old_value['auto_ads_placement_id'] ?? 0;
 		$new_value['auto_ads_ad_id']        = $old_value['auto_ads_ad_id'] ?? 0;
-
-		error_log( 'Auto Ads: was_enabled: ' . var_export( $was_enabled, true ) );
-		error_log( 'Auto Ads: is_enabled: ' . var_export( $is_enabled, true ) );
-		error_log( 'Auto Ads: publisher_id_changed: ' . var_export( $publisher_id_changed, true ) );
 
 		// Auto ads were activated
 		if ( ! $was_enabled && $is_enabled ) {
@@ -157,45 +153,68 @@ class AdSenseService {
 	 *
 	 * @return void
 	 */
-	private function activate_auto_ads( array &$settings ): void {
-		$placement_id = $settings['auto_ads_placement_id'] ?? 0;
-		$ad_id        = $settings['auto_ads_ad_id'] ?? 0;
+	public function create_entities(): void {
+		if ( ! check_ajax_referer( SettingsTab::CREATE_ENTITIES_AJAX_ACTION, '_ajax_nonce', false ) ) {
+			wp_send_json_error( [ 'message' => __( 'Invalid nonce.', 'adpresso' ) ], 403 );
+		}
+
+		// Capability check (Admin-only)
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
+		}
+
+		$placement_id = Params::post()->getId( 'placement_id', 0 );
+		$ad_id        = Params::post()->getId( 'ad_id', 0 );
 
 		$placement_exists = $placement_id && get_post_status( $placement_id );
 		$ad_exists        = $ad_id && get_post_status( $ad_id );
 
 		if ( $placement_exists && $ad_exists ) {
-			error_log( 'Auto Ads: Placement and Ad already exist. Skipping creation.' );
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement and Ad already exist. Skipping creation.' );
 			wp_update_post( [ 'ID' => $placement_id, 'post_status' => 'publish' ] );
 			wp_update_post( [ 'ID' => $ad_id, 'post_status' => 'publish' ] );
+			wp_send_json_error( [ 'message' => __( 'Ad and placement already exist.', 'adpresso' ) ], 403 );
+
 			return;
 		}
 
+		$settings     = Settings::get_setting( self::OPTION_NAME, [] );
+		$settings     = get_option( 'adpresso_settings_adsense' );
 		$publisher_id = $settings['adsense_publisher_id'] ?? '';
 		if ( empty( $publisher_id ) ) {
+			wp_send_json_error( [ 'message' => __( 'Please set your Publisher ID first.', 'adpresso' ) ], 403 );
+
 			return;
 		}
 
 		// Create ad
 		$new_ad_id = $this->create_auto_ads_ad( $publisher_id );
 		if ( ! $new_ad_id ) {
-			error_log( 'Auto Ads: Failed to create Ad. Skipping creation.' );
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Failed to create Ad. Skipping creation.' );
+			wp_send_json_error( [ 'message' => __( 'Failed to create Ad. Skipping creation.', 'adpresso' ) ], 403 );
+
 			return;
 		}
 
 		// Create placement
 		$new_placement_id = $this->create_auto_ads_placement();
 		if ( ! $new_placement_id ) {
-			error_log( 'Auto Ads: Failed to create Placement. Skipping creation.' );
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Failed to create Placement. Skipping creation.' );
+			wp_send_json_error( [ 'message' => __( 'Failed to create Placement. Skipping creation.', 'adpresso' ) ], 403 );
+
 			return;
 		}
 
 		$this->assign_ad_to_placement( $new_placement_id, $new_ad_id );
 
-		error_log( 'Auto Ads: Placement and Ad created successfully.' );
-		// Save IDs.
-		$settings['auto_ads_placement_id'] = $new_placement_id;
-		$settings['auto_ads_ad_id']        = $new_ad_id;
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement and Ad created successfully.' );
+		$settings['auto_ads_placement_id']   = $new_placement_id;
+		$settings['auto_ads_ad_id']          = $new_ad_id;
+		$settings['adsense_enable_auto_ads'] = true;
+
+		Settings::update_direct_option( self::OPTION_NAME, $settings );
+
+		wp_send_json_success( [ 'message' => __( 'Entities are created successfully!', 'adpresso' ) ] );
 	}
 
 	/**
@@ -207,9 +226,9 @@ class AdSenseService {
 	 */
 	private function deactivate_auto_ads( array $settings ): void {
 		$placement_id = $settings['auto_ads_placement_id'] ?? 0;
-		error_log( 'Auto Ads: Deactivating Auto Ads. Placement ID: ' . $placement_id );
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Deactivating Auto Ads. Placement ID: ' . $placement_id );
 		if ( $placement_id && get_post( $placement_id ) ) {
-			error_log( 'Auto Ads: Placement found. Setting to draft.' );
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement found. Setting to draft.' );
 			wp_update_post( [ 'ID' => $placement_id, 'post_status' => 'draft' ] );
 		}
 	}
@@ -225,10 +244,10 @@ class AdSenseService {
 		$ad_id        = $settings['auto_ads_ad_id'] ?? 0;
 		$publisher_id = $settings['adsense_publisher_id'] ?? '';
 
-		error_log( 'Auto Ads: Updating Ad with new Publisher ID. Ad ID: ' . $ad_id );
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Updating Ad with new Publisher ID. Ad ID: ' . $ad_id );
 
 		if ( $ad_id && $publisher_id && get_post( $ad_id ) ) {
-			error_log( 'Auto Ads: Ad found. Updating content.' );
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Ad found. Updating content.' );
 			$new_script_content = $this->get_auto_ads_script_content( $publisher_id );
 			wp_update_post( [
 				'ID'           => $ad_id,
@@ -252,13 +271,16 @@ class AdSenseService {
 			'post_content' => $script_content,
 			'post_status'  => 'publish',
 		] );
-		error_log( 'Auto Ads: Ad ID: ' . $ad_id );
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Ad ID: ' . $ad_id );
 		if ( is_wp_error( $ad_id ) ) {
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Ad creation failed.' );
+
 			return 0;
 		}
-		error_log( 'Auto Ads: Ad created successfully.' );
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Ad created successfully.' );
 
 		update_post_meta( $ad_id, Constants::META_PREFIX . 'ad_type', 'html' );
+
 		return $ad_id;
 	}
 
@@ -273,13 +295,16 @@ class AdSenseService {
 			'post_title'  => 'AdSense Auto Ads Placement (Auto-Generated)',
 			'post_status' => 'publish',
 		] );
-		error_log( 'Auto Ads: Placement ID: ' . $placement_id );
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement ID: ' . $placement_id );
 		if ( is_wp_error( $placement_id ) ) {
+			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement creation failed.' );
+
 			return 0;
 		}
-		error_log( 'Auto Ads: Placement created successfully.' );
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement created successfully.' );
 
 		update_post_meta( $placement_id, Constants::META_PREFIX . 'placement_type', HeaderPlacement::ID );
+
 		return $placement_id;
 	}
 
@@ -292,7 +317,6 @@ class AdSenseService {
 	 * @return void
 	 */
 	private function assign_ad_to_placement( int $placement_id, int $ad_id ): void {
-		update_post_meta( $placement_id, Constants::META_PREFIX . 'placement_item_type', 'ad' );
 		update_post_meta( $placement_id, Constants::META_PREFIX . 'placement_item_id', $ad_id );
 	}
 
@@ -305,6 +329,7 @@ class AdSenseService {
 	 */
 	private function get_auto_ads_script_content( string $publisher_id ): string {
 		$normalized_id = $this->normalize_adsense_publisher_id( $publisher_id );
+
 		return sprintf(
 		// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- don't allow any changes on Google AdSense code.
 			'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" crossorigin="anonymous"></script>',

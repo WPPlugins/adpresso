@@ -55,32 +55,42 @@ final class MetaQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
-		// Get the correct database meta key from our map
-		$meta_key = $this->map[ $entity_type ][ array_search( $value, $query_args['filters'], true ) ] ?? null;
-		if ( empty( $meta_key ) ) {
-			// Fallback, find the key for which the value is present in the filters array
-			foreach ( $this->map[ $entity_type ] as $filter_key => $mk ) {
-				if ( isset( $query_args['filters'][ $filter_key ] ) && $query_args['filters'][ $filter_key ] === $value ) {
-					$meta_key = $mk;
+		// 1. Finde den Filter-Schlüssel (z.B. 'type') durch den Vergleich des Wertes.
+		// Wir durchsuchen $query_args['filters'] (z.B. ['type' => ['dummy']])
+		// und suchen nach dem Schlüssel, dessen Wert unserem $value (['dummy']) entspricht.
+		$filter_key = null;
+		if ( ! empty( $query_args['filters'] ) && is_array( $query_args['filters'] ) ) {
+			foreach ( $query_args['filters'] as $key => $val ) {
+				// Wir vergleichen den Wert, den wir erhalten haben ($value)
+				// mit dem Wert in der Filter-Payload ($val).
+				if ( $val === $value ) {
+					$filter_key = $key;
 					break;
 				}
 			}
 		}
 
-		if ( ! $meta_key ) {
-			// This should not happen if supports() worked correctly, but as a safeguard.
+		if ( ! $filter_key ) {
+			// Konnte den Schlüssel nicht finden.
 			return $query_args;
 		}
 
-		// Sanitize the value(s)
+		// 2. Hole den Datenbank-Meta-Key (z.B. 'adpresso_ad_type') aus der Map.
+		$meta_key = $this->map[ $entity_type ][ $filter_key ] ?? null;
+		if ( ! $meta_key ) {
+			return $query_args;
+		}
+
+
+		// 3. Sanitize the value(s) - wir verwenden $value, das wir als Argument erhalten haben.
 		$sanitized_values = is_array( $value )
 			? array_map( 'sanitize_text_field', $value )
 			: sanitize_text_field( $value );
 
-		// Determine the correct comparison operator
+		// 4. Bestimme den Operator
 		$compare_operator = is_array( $sanitized_values ) ? 'IN' : '=';
 
-		// Ensure meta_query is initialized and has a relation
+		// 5. Baue die meta_query
 		if ( ! isset( $query_args['meta_query'] ) ) {
 			$query_args['meta_query'] = [];
 		}
@@ -88,7 +98,6 @@ final class MetaQueryHandler implements QueryHandlerInterface {
 			$query_args['meta_query']['relation'] = 'AND';
 		}
 
-		// Add our new clause
 		$query_args['meta_query'][] = [
 			'key'     => $meta_key,
 			'value'   => $sanitized_values,

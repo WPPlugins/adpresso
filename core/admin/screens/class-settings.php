@@ -2,12 +2,17 @@
 
 namespace AdPresso\Admin\Screens;
 
-use AdPresso\Admin\Settings\Tabs\GeneralTab;
 use AdPresso\Constants;
+use AdPresso\Core\Assets;
 use AdPresso\Fields\FieldRenderer;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
+use AdPresso\Plugin;
 use AdPresso\Settings\SettingsTabInterface;
+use WP_Screen;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Settings Screen.
@@ -33,12 +38,13 @@ class SettingsPage extends Screen {
 	 * Register hooks for the settings screen.
 	 */
 	public function hooks(): void {
+		parent::hooks();
 		add_action( 'admin_init', [ $this, 'register_settings' ] );
 	}
 
 	/**
 	 * Get screen unique ID.
-	 * TODO: Rename ID to 'adpresso_settings'
+	 * TODO: Rename ID to 'adpresso_settings' as soon as we have a dashboard.
 	 */
 	public function get_id(): string {
 		return 'adpresso';
@@ -46,6 +52,8 @@ class SettingsPage extends Screen {
 
 	/**
 	 * Tab menu ordering.
+	 *
+	 * @return int
 	 */
 	public function get_order(): int {
 		return 0;
@@ -55,7 +63,7 @@ class SettingsPage extends Screen {
 	 * Register screen in the WordPress admin area.
 	 */
 	public function register_screen(): void {
-		add_submenu_page(
+		$this->hook = add_submenu_page(
 			Constants::ADPRESSO_SLUG,
 			__( 'AdPresso Settings', 'adpresso' ),
 			__( 'Settings', 'adpresso' ),
@@ -67,22 +75,26 @@ class SettingsPage extends Screen {
 	}
 
 	/**
+	 * Render the settings screen.
+	 *
 	 * @return void
 	 */
 	public function render(): void {
 		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html( 'You do not have permission to access this page.', 'adpresso' ), 403 );
+			wp_die( esc_html( 'You do not have permission to access this page.' ), 403 );
 		}
 		$tabs = $this->get_tabs();
 		usort( $tabs, function( $a, $b ) {
 			return $b->get_order() <=> $a->get_order();
 		} );
 		if ( empty( $tabs ) ) {
-			echo '<div class="wrap"><h1>' . esc_html__( 'AdPresso Settings', 'adpresso' ) . '</h1><p>' . esc_html__( 'No settings tabs have been registered.', 'adpresso' ) . '</p></div>';
 			return;
 		}
-		echo '<div class="wrap">';
-		echo '<h1>' . esc_html__( 'AdPresso Settings', 'adpresso' ) . '</h1>';
+
+		$logo_url = ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg';
+		echo '<div class="adpresso-app-container" data-logo-url="' . esc_url( $logo_url ) . '"></div>';
+
+		echo '<div class="adpresso-container-wrap wrap"><h2 class="hidden">AdPresso</h2>';
 
 		$current_tab_id = Params::get()->getKey( 'tab', 'general' );
 		$current_tab    = $this->get_tab( $current_tab_id );
@@ -95,25 +107,35 @@ class SettingsPage extends Screen {
 		}
 
 		?>
-		<div class="wrap adpresso-settings-wrap">
-			<nav class="nav-tab-wrapper adpresso-nav-tab-wrapper">
-				<?php foreach ( $tabs as $tab ): ?>
-					<?php
-					$is_active = ( $tab->get_id() === $current_tab_id ) ? ' nav-tab-active' : '';
-					$url       = admin_url( 'admin.php?page=' . $this->get_id() . '&tab=' . $tab->get_id() );
-					?>
-					<a href="<?php echo esc_url( $url ); ?>" class="nav-tab<?php echo esc_attr( $is_active ); ?>">
-						<?php echo esc_html( $tab->get_title() ); ?>
-					</a>
-				<?php endforeach; ?>
-			</nav>
-
-			<div class="adpresso-tab-content">
-				<?php // The render method of the tab returns the form and displays the fields.  ?>
-				<?php if ( $current_tab && method_exists( $current_tab, 'render' ) ) {
-					$current_tab->render( $has_form );
-				} ?>
+		<nav class="adpresso-tab-navigation adpresso-settings-nav">
+			<div class="adpresso-tab-item adpresso-settings-heading">
+				<a href="#" onclick="window.location.href = 'admin.php?page=adpresso-list-tables&tab=' + window.AdPresso.last_tab" title="<?php echo esc_html__( 'Back to the list view', 'adpresso' ); ?>">
+					<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor">
+						<path d="M16.5 3L6.5 13L16.5 23" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"></path>
+					</svg>
+				</a>
+				<span class="adpresso-tab-label">
+					<?php echo esc_html__( 'Settings', 'adpresso' ); ?>
+				</span>
 			</div>
+			<?php foreach ( $tabs as $tab ): ?>
+				<?php
+				$is_active = ( $tab->get_id() === $current_tab_id ) ? ' is-active' : '';
+				$url       = admin_url( 'admin.php?page=' . $this->get_id() . '&tab=' . $tab->get_id() );
+				?>
+				<a class="adpresso-tab-item <?php echo esc_attr( $is_active ); ?>" href="<?php echo esc_url( $url ); ?>">
+					<span class="adpresso-tab-label">
+						<?php echo esc_html( $tab->get_title() ); ?>
+					</span>
+				</a>
+			<?php endforeach; ?>
+		</nav>
+
+		<div class="adpresso-tab-content">
+			<?php // The render method of the tab returns the form and displays the fields.  ?>
+			<?php if ( $current_tab && method_exists( $current_tab, 'render' ) ) {
+				$current_tab->render( $has_form );
+			} ?>
 		</div>
 		<?php
 	}
@@ -129,6 +151,8 @@ class SettingsPage extends Screen {
 		$this->tabs[ $tab->get_id() ] = $tab;
 
 		Settings::get_instance()->register_options_from_tab( $tab->get_id(), $tab->get_options() );
+
+		do_action( 'adpresso_after_settings_tab_registered', $tab );
 	}
 
 	/**
@@ -171,7 +195,9 @@ class SettingsPage extends Screen {
 
 			register_setting( $option_group, $option_group, [ 'sanitize_callback' => [ $tab, 'sanitize_settings' ] ] );
 
-			foreach ( $tab->get_sections() as $section_id => $section ) {
+			$sections = $tab->get_sections();
+
+			foreach ( $sections as $section_id => $section ) {
 				add_settings_section(
 					$section_id,
 					null,
@@ -216,15 +242,19 @@ class SettingsPage extends Screen {
 		$section       = $args['args'] ?? [];
 		$title         = $section['title'] ?? '';
 		$description   = $section['description'] ?? '';
+		$link          = $section['link'] ?? '';
 		$controlled_by = $section['controlled_by'] ?? '';
+		$premium       = $section['premium'] ?? false;
 
 		$classes    = [ 'adpresso-section-title' ];
 		$attributes = '';
 		if ( ! empty( $controlled_by ) ) {
 			$attributes .= ' data-controlled-by="' . esc_attr( $controlled_by ) . '"';
-			$attributes .= ' data-controls-content="section-' . esc_attr( $section_id ) . '-content"';
-			$attributes .= ' class="adpresso-accordion-trigger"';
-			$classes[]  = 'adpresso-accordion-trigger';
+		}
+		$attributes .= ' data-controls-content="section-' . esc_attr( $section_id ) . '-content"';
+		$classes[]  = 'adpresso-accordion-trigger';
+		if ( $premium ) {
+			$classes[] = 'is-premium';
 		}
 
 		if ( ! empty( $title ) ) {
@@ -232,7 +262,17 @@ class SettingsPage extends Screen {
 			echo '<h2 ' . $attributes . ' class="' . esc_attr( implode( ' ', $classes ) ) . '">' . esc_html( $title ) . '</h2>';
 		}
 		if ( ! empty( $description ) ) {
-			echo '<p class="description">' . wp_kses_post( $description ) . '</p>';
+			if ( $premium ) {
+				echo '<p class="description is-premium">';
+				echo wp_kses_post( $description );
+				require ADPRESSO_ABSPATH . 'views/admin/premium_label.php';
+			} else {
+				echo '<p class="description">' . wp_kses_post( $description );
+			}
+			if ( $link ) {
+				echo Util::create_manual_link( $link );
+			}
+			echo '</p>';
 		}
 
 		// Important for JS: The section ID is used to identify the section in the accordion logic.
@@ -253,7 +293,7 @@ class SettingsPage extends Screen {
 		$tab_id        = $args['tab_id'];
 		$option_config = $args['option_config'];
 		$option_name   = Constants::META_PREFIX . 'settings_' . $tab_id;
-		$value         = Settings::get_setting( $key, $option_config['default'] ?? null );
+		$value         = $option_config['value'] ?? Settings::get_setting( $key, $option_config['default'] ?? null );
 
 		// check if enabled/disabled
 		$is_disabled = false;
@@ -266,13 +306,35 @@ class SettingsPage extends Screen {
 			}
 		}
 
-		$render_args          = $option_config;
-		$render_args['name']  = $option_name . '[' . $key . ']';
-		$render_args['id']    = $key;
-		$render_args['value'] = $value;
-		// TODO: There is some kind of bug in the disabled state handling. E.g. it's always true for ad_label.
-		$render_args['disabled'] = false; // $is_disabled;
+		$render_args                   = $option_config;
+		$render_args['name']           = $option_name . '[' . $key . ']';
+		$render_args['id']             = $key;
+		$render_args['value']          = $value;
+		$render_args['section_config'] = $section_config;
 
 		FieldRenderer::render( $render_args );
+	}
+
+	/**
+	 * Enqueues scripts and styles for the Settings page.
+	 *
+	 * @param WP_Screen|null $current_screen The current WordPress screen object.
+	 */
+	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {
+		if ( ! $current_screen ) {
+			return;
+		}
+
+		/* @var Assets $assets_manager */
+		$assets_manager = Plugin::get()->globals[ Assets::class ] ?? null;
+		if ( ! $assets_manager ) {
+			return;
+		}
+		$settings_page_hook = 'toplevel_page_' . Constants::ADPRESSO_SLUG;
+
+		if ( $current_screen->id === $settings_page_hook ) {
+			$assets_manager->enqueue_script( 'header' );
+			$assets_manager->enqueue_style( 'header' );
+		}
 	}
 }

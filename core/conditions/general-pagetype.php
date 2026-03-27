@@ -2,25 +2,25 @@
 
 namespace AdPresso\Conditions;
 
-
 use AdPresso\Conditions\Abstracts\AbstractCondition;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
 
+/**
+ * General Pages conditions.
+ */
 class GeneralPageTypeCondition extends AbstractCondition {
 
 	private array $page_type_options;
 
 	public function __construct() {
 
-		// Definiere die verfügbaren Seitentypen und ihre korrespondierenden WP-Funktionen
-		// Die Schlüssel hier werden als Wert für die Checkboxen gespeichert
 		$this->page_type_options = [
 			'is_front_page' => __( 'Home Page (Front Page)', 'adpresso' ), // is_front_page()
 			'is_home'       => __( 'Blog Posts Index (Home)', 'adpresso' ), // is_home()
 			'is_singular'   => __( 'Singular Pages (Posts, Pages, CPTs)', 'adpresso' ), // is_singular()
-			'is_single'     => __( 'Single Post (any CPT)', 'adpresso' ), // is_single()
-			'is_page'       => __( 'Specific Page (WP Page)', 'adpresso' ), // is_page() (ohne ID-Prüfung hier)
+			'is_single'     => __( 'Single Post', 'adpresso' ), // is_single()
+			'is_page'       => __( 'Page (WP Page)', 'adpresso' ), // is_page()
 			'is_archive'    => __( 'Archive Pages (Category, Tag, Date, Author, CPT Archive)', 'adpresso' ), // is_archive()
 			'is_category'   => __( 'Category Archive', 'adpresso' ), // is_category()
 			'is_tag'        => __( 'Tag Archive', 'adpresso' ), // is_tag()
@@ -29,12 +29,18 @@ class GeneralPageTypeCondition extends AbstractCondition {
 			'is_search'     => __( 'Search Results Page', 'adpresso' ), // is_search()
 			'is_404'        => __( '404 Error Page', 'adpresso' ), // is_404()
 			'is_attachment' => __( 'Attachment Page', 'adpresso' ), // is_attachment()
-			// 'is_main_query'  => __('Is Main Query', 'adpresso' ), // is_main_query() - oft zu technisch für User
-			// 'is_feed'        => __('Is RSS Feed', 'adpresso' ), // is_feed()
-			// 'is_rest_api'    => __('Is REST API Request', 'adpresso' ), // WP_REST_REQUEST Konstante
 		];
-		// Filterbar machen, damit andere Typen hinzugefügt werden können
+
 		$this->page_type_options = apply_filters( 'adpresso_condition_general_page_type_options', $this->page_type_options );
+
+		$this->page_type_options = array_map(
+			fn( $label, $value ) => [
+				'value' => $value,
+				'label' => $label,
+			],
+			$this->page_type_options,
+			array_keys( $this->page_type_options )
+		);
 	}
 
 	public function get_id(): string {
@@ -42,18 +48,18 @@ class GeneralPageTypeCondition extends AbstractCondition {
 	}
 
 	public function get_label(): string {
-		return __( 'General Page Types', 'adpresso' );
+		return __( 'General Pages', 'adpresso' );
 	}
 
 	/**
 	 * @return string
 	 */
 	public function get_label_detailed(): string {
-		return __( 'General Page Type condition', 'adpresso' );
+		return __( 'General Pages condition', 'adpresso' );
 	}
 
 	public function get_group(): string {
-		return __( 'General', 'adpresso' );
+		return __( 'Meta', 'adpresso' );
 	}
 
 	public function get_execution_context(): string {
@@ -69,10 +75,11 @@ class GeneralPageTypeCondition extends AbstractCondition {
 
 	public function get_value_config( array $stored_node_data = [] ): array {
 		return [
-			'type'        => 'select',
+			'type'        => 'token_select',
 			'options'     => $this->page_type_options,
-			'description' => __( 'Select the general page types where this item should be displayed or excluded.', 'adpresso' ),
+			'description' => __( 'Show ads based on selected general pages (e.g., Search, 404).', 'adpresso' ),
 			'multiple'    => true,
+			'link' => 'https://wpadpresso.com/docs/conditions/general-pages/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=cond-general&utm_content=modal'
 		];
 	}
 
@@ -88,31 +95,28 @@ class GeneralPageTypeCondition extends AbstractCondition {
 	}
 
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
-		// $value ist ein Array der ausgewählten Page-Type-Keys (z.B. ['is_front_page', 'is_singular'])
+		// $value is an array of the selected page-type-keys (e.g. ['is_front_page', 'is_singular'])
 		$selected_page_types = (array) $value;
 
-		// Wenn keine Typen ausgewählt sind, schränkt die Bedingung nicht ein
+		// None selected, always true.
 		if ( empty( $selected_page_types ) ) {
 			return true;
 		}
 
 		$match_found = false;
 		foreach ( $selected_page_types as $type_key ) {
-			// Rufe die entsprechende WordPress Conditional Function auf
-			// Wichtig: Stelle sicher, dass die Keys in $this->page_type_options
-			// gültige Funktionsnamen sind oder hier gemappt werden.
+			// call the specific WordPress conditional function
 			if ( function_exists( $type_key ) ) {
 				if ( call_user_func( $type_key ) ) {
 					$match_found = true;
-					break; // Ein Treffer reicht für die "any of" Logik
+					break; // One hit is enough for the 'any of' logic
 				}
-			} elseif ( $type_key === 'is_rest_api' ) { // Spezialfall
+			} elseif ( $type_key === 'is_rest_api' ) { // Special cases
 				if ( defined( 'REST_REQUEST' ) && REST_REQUEST ) {
 					$match_found = true;
 					break;
 				}
 			}
-			// Füge hier ggf. weitere Spezialfälle oder Mappings hinzu
 		}
 
 		if ( $operator === 'is_on_any_selected' ) {
@@ -120,9 +124,9 @@ class GeneralPageTypeCondition extends AbstractCondition {
 		}
 
 		if ( $operator === 'is_not_on_any_selected' ) {
-			return ! $match_found; // Wahr, wenn KEINER der ausgewählten Typen zutrifft
+			return ! $match_found; // True, if NONE of the selected types is true
 		}
 
-		return false; // Unbekannter Operator
+		return false; // Unknown operator.
 	}
 }

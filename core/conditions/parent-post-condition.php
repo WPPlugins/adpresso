@@ -2,35 +2,69 @@
 
 namespace AdPresso\Conditions;
 
-
 use AdPresso\Plugin;
 use WP_Post;
 use AdPresso\Conditions\Abstracts\AbstractCondition;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
 
+/**
+ * Registers and evaluates the Parent Post Condition.
+ */
 class ParentPostCondition extends AbstractCondition {
 
+	/**
+	 * Returns the unique ID (slug) of the condition.
+	 *
+	 * @return string
+	 */
 	public function get_id(): string {
 		return 'parent_page';
 	}
 
+	/**
+	 * Returns the main label for the condition.
+	 *
+	 * @return string
+	 */
 	public function get_label(): string {
-		return __( 'Parent Post / Page', 'adpresso' );
+		return __( 'Post / Page (Parent)', 'adpresso' );
 	}
 
+	/**
+	 * Returns the detailed label for the condition.
+	 *
+	 * @return string
+	 */
 	public function get_label_detailed(): string {
-		return __( 'Parent Post / Page Condition', 'adpresso' );
+		return __( 'Post / Page (Parent) Condition', 'adpresso' );
 	}
 
+	/**
+	 * Returns the group this condition belongs to for UI organization.
+	 *
+	 * @return string
+	 */
 	public function get_group(): string {
-		return __( 'Post', 'adpresso' );
+		return __( 'Content', 'adpresso' );
 	}
 
+	/**
+	 * Returns the execution context (default: Backend).
+	 * Child classes should override this if they run in JS or AJAX.
+	 *
+	 * @return string
+	 */
 	public function get_execution_context(): string {
 		return ConditionInterface::CONTEXT_BACKEND;
 	}
 
+	/**
+	 * Returns the supported operators (default: is, is_not).
+	 * Child classes should override this to provide specific operators.
+	 *
+	 * @return array
+	 */
 	public function get_supported_operators(): array {
 		return [
 			'is'     => __( 'is child of', 'adpresso' ),
@@ -40,56 +74,81 @@ class ParentPostCondition extends AbstractCondition {
 
 	/**
 	 * Konfiguriert das Auswahlfeld für potenzielle Eltern-Seiten im Admin UI.
+	 * Configures the select field for potential parent-pages in the admin UI.
 	 */
 	public function get_value_config( array $stored_node_data = [] ): array {
-		// Hole nur Seiten (oder andere hierarchische Post-Typen, falls gewünscht)
+		//
+		/**
+		 * Filters the post types to add other hierarchical post types if needed.
+		 *
+		 * By default, only get pages and posts.
+		 *
+		 * @param array $post_types The default post types for the condition.
+		 *
+		 * @since 1.0.0
+		 *
+		 */
 		$parent_post_types = apply_filters( 'adpresso_condition_parent_page_post_types', [ 'page', 'post' ] );
 
 		$posts = get_posts( [
-			'post_type'        => $parent_post_types,
-			'post_status'      => 'publish',
-			'posts_per_page'   => apply_filters( 'adpresso_condition_parent_page_select_limit', 200 ), // Limit für Dropdown
-			'orderby'          => 'title',
-			'order'            => 'ASC',
-			'suppress_filters' => true,
+			'post_type'              => $parent_post_types,
+			'post_status'            => 'publish',
+			'posts_per_page'         => (int) apply_filters( 'adpresso_condition_parent_page_select_limit', 200 ),
+			'orderby'                => 'title',
+			'order'                  => 'ASC',
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
 		] );
 
 		$options = [];
-		// Option für "Kein Elter (Top-Level)" hinzufügen
-		$options[0] = __( '— No Parent (Top-Level Page) —', 'adpresso' );
+		// Add an option for "no parents (Top-Level)
+		$options[] = [
+			'value' => 0,
+			'label' => __( '— No Parent (Top-Level Page) —', 'adpresso' ),
+		];
 
 		if ( ! empty( $posts ) ) {
-			foreach ( $posts as $p ) {
-				$options[ $p->ID ] = sprintf( '%s (#%d)', esc_html( $p->post_title ), $p->ID );
+			foreach ( $posts as $post ) {
+				$options[] = [
+					'value' => $post->ID,
+					'label' => sprintf( '%s (#%d)', esc_html( $post->post_title ), $post->ID ),
+				];
 			}
 		}
 
-		// Füge ggf. bereits gespeicherte Werte hinzu, die nicht in der aktuellen Liste sind
-		// (besonders wichtig, wenn das Limit niedrig ist oder Posts nicht mehr 'publish' sind)
+		// Add already saved values, that aren't in the current list, e.g. not published anymore.
 		$current_values = isset( $stored_node_data['value'] ) ? (array) $stored_node_data['value'] : [];
 		foreach ( $current_values as $post_id ) {
 			if ( is_numeric( $post_id ) && ! isset( $options[ $post_id ] ) ) {
 				if ( (int) $post_id === 0 ) {
 					continue;
-				} // Option "No Parent" ist schon da
-				$p = get_post( (int) $post_id );
-				if ( $p ) {
-					$options[ $p->ID ] = sprintf( '%s (#%d) - [%s]', esc_html( $p->post_title ), $p->ID, __( 'selected', 'adpresso' ) );
+				} // Option "No Parent" is already there.
+				$post = get_post( (int) $post_id );
+				if ( $post ) {
+					$options[] = [
+						'value' => $post->ID,
+						'label' => sprintf( '%s (#%d) - [%s]', esc_html( $post->post_title ), $post->ID, __( 'selected', 'adpresso' ) ),
+					];
 				}
 			}
 		}
 
 		return [
-			'type'        => 'select',
-			'multiple'    => true, // Erlaube Auswahl mehrerer potenzieller Eltern
+			'type'        => 'token_select',
+			'multiple'    => true, // Allow multiple parent pages.
 			'options'     => $options,
 			'placeholder' => __( 'Select parent pages...', 'adpresso' ),
-			'description' => __( 'Show if the current page is a child of ANY of the selected pages, or if it has no parent (top-level).', 'adpresso' ),
+			'description' => __( 'Show ads based on selected parent pages, including child pages.', 'adpresso' ),
 		];
 	}
 
 	/**
-	 * Formatiert die ausgewählten Eltern-Seiten-IDs für die Anzeige.
+	 * Formats the selected parent-page-IDs for display.
+	 *
+	 * @param mixed $raw
+	 *
+	 * @return string
 	 */
 	public function format_value( mixed $raw ): string {
 		if ( ! is_array( $raw ) ) {
@@ -97,7 +156,7 @@ class ParentPostCondition extends AbstractCondition {
 		}
 		$names = array_map( function( $id ) {
 			if ( ! is_numeric( $id ) ) {
-				return "Invalid ID";
+				return __( 'Invalid ID', 'adpresso' );
 			}
 			$id = (int) $id;
 			if ( $id === 0 ) {
@@ -110,48 +169,45 @@ class ParentPostCondition extends AbstractCondition {
 	}
 
 	/**
-	 * Wertet die Bedingung aus: Ist die aktuelle Seite ein Kind einer der ausgewählten Eltern?
+	 * Evaluates the condition. Is the current page a child of one of the selected parents?
 	 *
-	 * @param string $operator 'is' oder 'is_not'.
-	 * @param mixed  $value    Die ausgewählten Eltern-Seiten-IDs (Array von Ints, kann 0 enthalten).
-	 * @param Entity $entity   Das Objekt (Ad/Group/Placement), für das geprüft wird.
+	 * @param string $operator 'is' or 'is_not'.
+	 * @param mixed  $value    The selected parent IDs (Array with integers)
+	 * @param Entity $entity   The entity object (Ad/Group/Placement), that is going to be checked..
 	 *
-	 * @return bool True, wenn die Bedingung erfüllt ist.
+	 * @return bool True, if condition is fulfilled.
 	 */
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
-		// 1. Hole den aktuellen Post (falls wir auf einer einzelnen Seite sind)
-		//    Wir brauchen den Post, um dessen post_parent zu bekommen.
+		// Get the current post.
 		$current_post = null;
-		if ( Plugin::get()->context['is_singular'] || Plugin::get()->context['is_page'] ) { // Prüfe, ob wir einen eindeutigen Post-Kontext haben
+		if ( Plugin::get()->context['is_singular'] || Plugin::get()->context['is_page'] ) {
 			$current_post = get_queried_object();
 		}
 
-		// Wenn wir nicht auf einer einzelnen Seite sind oder kein Post-Objekt haben,
-		// kann die Bedingung "ist Kind von" nicht zutreffen, außer wir prüfen auf "Top-Level".
+		// If we aren't on a single page or do not have a post object the condition 'is child of' cannot be true, except we check for 'top-level'.
 		$current_post_parent_id = 0; // Standard: Top-Level
 		if ( $current_post instanceof WP_Post ) {
 			$current_post_parent_id = $current_post->post_parent;
 		} elseif ( ! Plugin::get()->context['is_singular'] && ! Plugin::get()->context['is_page'] ) {
-			// Wenn wir nicht auf einer singulären Seite sind,
-			// kann die Bedingung nur erfüllt sein, wenn '0' (No Parent)
-			// nicht ausgewählt wurde und der Operator 'is_not' ist.
-			// Oder wenn '0' ausgewählt wurde und der Operator 'is' ist (was keinen Sinn ergibt).
-			// Für Einfachheit: Wenn nicht singulär, ist es nie ein Kind einer bestimmten Seite.
-			// Es *könnte* als "kein Parent" gelten, wenn $selected_parent_ids [0] enthält.
+			// If we are not on a single page,
+			// the condition can only be met if ‘0’ (No Parent)
+			// has not been selected and the operator is ‘is_not’.
+			// Or if ‘0’ has been selected and the operator is ‘is’ (which makes no sense).
+			// For simplicity: If not singular, it is never a child of a specific page.
+			// It *could* be considered “no parent” if $selected_parent_ids contains [0].
 		}
 
-		// 2. Validiere und bereinige die ausgewählten Eltern-IDs
+		// Validate and check the selected parent IDs
 		$selected_parent_ids = array_map( 'intval', (array) $value );
-		// Hier filtern wir 0 nicht raus, da es eine valide Auswahl ("No Parent") ist.
+		// 0 is a valid selection.
 
-		// 3. Prüfe, ob überhaupt Eltern-Seiten ausgewählt wurden
+		// Check if there are parent IDs at all.
 		if ( empty( $selected_parent_ids ) && ! in_array( 0, $selected_parent_ids, true ) ) {
 			// Keine spezifischen Eltern ausgewählt UND "No Parent" ist nicht explizit ausgewählt
-			return true; // Bedingung schränkt nicht ein
+			// No specific parent selected and "no parent" isn't selected too.
+			return true; // Condition is not restricting.
 		}
 
-		// 4. Führe den Vergleich durch
-		// Ist der post_parent der aktuellen Seite in der Liste der ausgewählten Eltern-IDs?
 		$is_match = in_array( $current_post_parent_id, $selected_parent_ids, true );
 
 		if ( $operator === 'is' ) { // "is child of"
@@ -162,7 +218,7 @@ class ParentPostCondition extends AbstractCondition {
 			return ! $is_match;
 		}
 
-		// Unbekannter Operator
+		// Unknown operator.
 		return false;
 	}
 }

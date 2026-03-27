@@ -10,7 +10,18 @@ window.AdPresso = window.AdPresso || {};
 (function ( AdPresso ) {
 	'use strict';
 
-	const IS_DEBUG_MODE = window.adpressoData?.adpressoDebugActive ?? false;
+	const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
+	const adpressoDebugActive = Number( window.adpressoData?.adpressoDebugActive );
+	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
+
+	/**
+	 * Generates an unique hash for repeatable instances.
+	 *
+	 * @returns {string}
+	 */
+	function generateInstanceHash() {
+		return Math.random().toString( 36 ).substring( 2, 9 );
+	}
 
 	/**
 	 * Creates an HTML element with attributes and content.
@@ -38,49 +49,106 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	/**
+	 * JS-equivalent for FrontendAttributes::get_standard_item_attributes()
+	 * Bundles CSS classes, styles and hides tracking attributes for level 3 (item)
+	 *
+	 * @param {object} adConfig
+	 * @param {string} prefix - Frontend Prefix
+	 * @param {object} context - Contains e.g. placementId, groupId
+	 * @returns {object} Attributes-Object
+	 */
+	function getStandardItemAttributes( adConfig, prefix, context = {} ) {
+		if ( context.isRawOutput ) {
+			return {};
+		}
+		const typeClass = `${prefix}-type-${adConfig.type || 'unknown'}`;
+		const customClasses = adConfig.custom_classes || '';
+		const adId = adConfig.id || adConfig.adId || 0;
+
+		const cssClasses = [
+			`${prefix}-item`,
+			typeClass,
+			`${prefix}-i-${adId}`,
+			customClasses
+		].filter( Boolean ).join( ' ' );
+
+		const inlineCss = adConfig.inline_css || '';
+		const alignment = adConfig.layout_styles || '';
+
+		const attrs = {
+			class:                cssClasses,
+			style:                `${inlineCss} ${alignment}`.trim(),
+			[`data-${prefix}-item`]: adId
+		};
+
+		if ( adConfig.custom_id ) {
+			attrs.id = adConfig.custom_id;
+		}
+
+		// Tracking-Attributes
+		if ( adConfig.tracking_enabled ) {
+			attrs[`data-${prefix}-t`] = '1';
+
+			if ( context.placementId ) {
+				attrs[`data-${prefix}-w-ctx`] = context.placementId;
+			}
+			if ( context.groupId ) {
+				attrs[`data-${prefix}-c-ctx`] = context.groupId;
+			}
+		}
+
+		return attrs;
+	}
+
+	/**
 	 * Renders a Dummy Ad
 	 *
 	 * @param config
+	 * @param prefix
+	 * @param context
 	 * @returns {HTMLElement|null}
 	 */
-	function renderDummyAd( config ) {
+	function renderDummyAd( config, prefix, context ) {
 		if ( !config.imageUrl ) {
-			if ( IS_DEBUG_MODE ) {
-				console.error( 'AdPresso Utils: Missing imageUrl or targetUrl for Dummy Ad', config );
-			}
+			if ( IS_DEBUG_MODE ) console.error( 'AdPresso Utils: Missing imageUrl for Dummy Ad', config );
 			return null;
 		}
 
 		const imgAttrs = {
 			src:      config.imageUrl,
-			alt:      config.altText || '',
+			alt:      config.altText || 'Dummy Ad',
 			loading:  'lazy',
 			decoding: 'async'
 		};
-		return createElement( 'img', imgAttrs );
+		const img = createElement( 'img', imgAttrs );
+
+		if ( context.isRawOutput ) {
+			return img;
+		}
+
+		const itemAttrs = getStandardItemAttributes( config, prefix, context );
+		const wrapper = createElement( 'div', itemAttrs );
+		wrapper.appendChild( img );
+
+		return wrapper;
 	}
 
 	/**
 	 * Renders the HTML for an Image Ad.
 	 *
 	 * @param {object} config - The configuration data for the Image Ad.
-	 * @returns {HTMLElement|null} - The <a> element containing the image, or null if required data is missing.
+	 * @param {string} prefix
+	 * @param {object} context
+	 * @returns {HTMLElement|null}
 	 */
-	function renderImageAd( config ) {
-		if ( !config.imageUrl || !config.targetUrl ) {
+	function renderImageAd( config, prefix, context ) {
+		if ( !config.imageUrl ) {
 			if ( IS_DEBUG_MODE ) {
-				console.error( 'AdPresso Utils: Missing imageUrl or targetUrl for Image Ad', config );
+				console.error( 'AdPresso Utils: Missing imageUrl for Image Ad', config );
 			}
 			return null;
 		}
-		const linkAttributes = {href: config.targetUrl || '#'};
-		if ( config.openInNewTab ) {
-			linkAttributes.target = '_blank';
-			linkAttributes.rel = 'noopener noreferrer sponsored';
-		} else {
-			linkAttributes.rel = 'sponsored';
-		}
-		const link = createElement( 'a', linkAttributes );
+		const itemAttrs = getStandardItemAttributes( config, prefix, context );
 
 		const imgAttrs = {
 			src:      config.imageUrl,
@@ -96,78 +164,107 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		if ( config.imageSizes && Object.keys( config.imageSizes ).length > 0 ) {
-			const srcsetParts = [];
-			for ( const [sizeKey, sizeValue] of Object.entries(config.imageSizes) ) {
-				if ( typeof sizeValue === 'string' && sizeValue ) {
-					// We expect sizeValue to be a widthDescriptor (e.g. 'image-300.jpg 300w') or just a URL.
-					srcsetParts.push( sizeValue );
-				}
-			}
+			const srcsetParts = Object.values( config.imageSizes ).filter( val => typeof val === 'string' && val );
 			if ( srcsetParts.length > 0 ) {
 				imgAttrs.srcset = srcsetParts.join( ', ' );
-				// imgAttrs.sizes = '(max-width: 600px) 90vw, 300px'; // Sizes can be set if needed
 			}
 		}
-		const img = createElement( 'img', imgAttrs );
-		link.appendChild( img );
 
-		// Click tracking will be handled by a separate module.
-		return link;
+		const img = createElement( 'img', imgAttrs );
+		if ( config.targetUrl ) {
+			const linkAttributes = {
+				href: config.targetUrl,
+				...itemAttrs
+			};
+
+			if ( config.openInNewTab ) {
+				linkAttributes.target = '_blank';
+				linkAttributes.rel = 'noopener noreferrer sponsored';
+			} else {
+				linkAttributes.rel = 'sponsored';
+			}
+
+			const link = createElement( 'a', linkAttributes );
+			link.appendChild( img );
+			return link;
+
+		} else {
+			Object.assign( imgAttrs, itemAttrs );
+			return createElement( 'img', imgAttrs );
+		}
 	}
 
 	/**
 	 * Renders the HTML for an HTML Ad.
 	 *
-	 * @param {object} config - The configuration data
-	 * @returns {HTMLElement|null} - The container element with the HTML.
+	 * @param {object} config
+	 * @param prefix
+	 * @param context
+	 * @returns {HTMLElement|null}
 	 */
-	function renderHtmlAd( config ) {
-		const prefix = window.adpressoData?.frontendPrefix || 'adpresso';
-		console.log(config);
+	function renderHtmlAd( config, prefix, context ) {
 		if ( typeof config.htmlContent !== 'string' || config.htmlContent.trim() === '' ) {
+			return null;
+		}
+
+		if ( context.isRawOutput ) {
+			const fragment = document.createDocumentFragment();
+			const tempDiv = document.createElement( 'div' );
+
+			try {
+				tempDiv.innerHTML = config.htmlContent;
+				while ( tempDiv.firstChild ) {
+					fragment.appendChild( tempDiv.firstChild );
+				}
+				return fragment;
+			} catch ( e ) {
+				if ( IS_DEBUG_MODE ) console.error( 'AdPresso Utils: Error parsing raw HTML.', e );
+				return null;
+			}
+		}
+
+		const itemAttrs = getStandardItemAttributes( config, prefix, context );
+		const wrapper = createElement( 'div', itemAttrs );
+
+		try {
+			wrapper.innerHTML = config.htmlContent;
+		} catch ( e ) {
 			if ( IS_DEBUG_MODE ) {
-				console.warn( 'AdPresso Utils: Missing or empty htmlContent for HTML Ad', config );
+				console.error( 'AdPresso Utils: Error setting innerHTML for HTML content.', e, config.htmlContent );
 			}
 			return null;
 		}
-		// TODO: unify container creation in a separate method with classes/styles etc. equivalent with PHP rendering
-		const container = createElement( 'div', {
-			id:   `${config.custom_id}`,
-			class: `${prefix}-ad ${prefix}-ad-type-${config.type} ${prefix}-ad-${config.adId} ${config.custom_classes}`,
-			style: `${config.inline_css} ${config.layout_styles}`,
-		} );
-		try {
-			container.innerHTML = config.htmlContent;
-
-		} catch ( e ) {
-			console.error( 'AdPresso Utils: Error setting innerHTML for HTML content.', e, config.htmlContent );
-			return null;
-		}
-		return container;
+		return wrapper;
 	}
 
 	/**
 	 * Renders the HTML for an HTML5 Ad.
-	 * @param {object} config - The config data (e.g. iframeSrc, width, height).
-	 * @returns {HTMLElement|null} - The iFrame-Element or null.
+	 * @param {object} config
+	 * @param prefix
+	 * @param context
+	 * @returns {HTMLElement|null}
 	 */
-	function renderHtml5Ad( config ) {
-		if ( !config.iframeSrc ) {
+	function renderHtml5Ad( config, prefix, context ) {
+		if ( !config.url ) { // url or iframeSrc depending on backend payload
 			if ( IS_DEBUG_MODE ) {
-				console.error( 'AdPresso Utils: Missing iframeSrc for HTML5 Ad', config );
+				console.error( 'AdPresso Utils: Missing URL for HTML5 Ad', config );
 			}
 			return null;
 		}
 
+		const itemAttrs = getStandardItemAttributes( config, prefix, context );
+
 		const iframeAttrs = {
-			src:    config.url,
-			width:  config.width || '100%',
-			height: config.height || '300',
-			style:  'border:0;',
-			// Sandbox-Attributes for security
+			...itemAttrs,
+			src:     config.url,
+			width:   config.width || '100%',
+			height:  config.height || '300',
 			sandbox: config.sandboxAttributes || 'allow-scripts allow-same-origin allow-popups allow-forms',
-			title:   config.title || 'Advertisement' // for accessibility
+			title:   config.title || 'Advertisement'
 		};
+
+		iframeAttrs.style = `border:0; ${iframeAttrs.style || ''}`.trim();
+
 		if ( config.scrolling ) {
 			iframeAttrs.scrolling = config.scrolling;
 		}
@@ -177,28 +274,33 @@ window.AdPresso = window.AdPresso || {};
 
 	/**
 	 * Main renderer function for a single ad node.
+	 *
 	 * @param {object} adConfig - Configuration of the ad.
-	 * @returns {Node|null} - The rendered ad node or null if the ad type is not recognized or config is invalid.
+	 * @param {object} context - Context data (placementId, groupId, etc.)
+	 *
+	 * @returns {Node|null}
 	 */
-	function renderAdNode( adConfig ) {
+	function renderAdNode( adConfig, context = {} ) {
 		if ( !adConfig || !adConfig.type ) {
 			return null;
 		}
 		let adNode;
 		switch ( adConfig.type ) {
 			case 'image':
-				return renderImageAd( adConfig );
+				return renderImageAd( adConfig, prefix, context );
 			case 'html':
-				return renderHtmlAd( adConfig );
+				return renderHtmlAd( adConfig, prefix, context );
 			case 'html5':
-				return renderHtml5Ad( adConfig );
+				return renderHtml5Ad( adConfig, prefix, context );
 			case 'dummy':
-				return renderDummyAd( adConfig );
+				return renderDummyAd( adConfig, prefix, context );
 			default:
-				// Event for unknown types so modules can handle custom ad types
+				// Event for unknown ad types, so modules can add custom ad types.
 				let customRendered = false;
 				AdPresso.events.dispatch( `adpresso:renderCustomAdType:${adConfig.type}`, {
 					adConfig:  adConfig,
+					context:   context,
+					prefix:    prefix,
 					setAdNode: ( node ) => {
 						adNode = node;
 						customRendered = true;
@@ -209,7 +311,58 @@ window.AdPresso = window.AdPresso || {};
 				}
 				return adNode ?? null;
 		}
+	}
 
+	/**
+	 * Creates a consistent placement wrapper. JS-equivalent of PHP's render_with_wrapper() function.
+	 *
+	 * @param {object} config - The controller.config (frontend_config_data)
+	 * @param {string} prefix - The globale Frontend-Prefix
+	 * @returns {HTMLElement|null} The outer Wrapper-Div.
+	 */
+	function createPlacementWrapper( config, prefix ) {
+		if ( !config.should_wrap ) {
+			return null;
+		}
+
+		const typeClass = `${prefix}-type-${config.placement_type || 'unknown'}`;
+		const placementId = config.id;
+		const customClasses = config.custom_classes || '';
+
+		// CSS-classes: %s-wrap %s-js %s %s-w-%d %s
+		const cssClasses = [
+			`${prefix}-wrap`,
+			`${prefix}-js`,
+			typeClass,
+			`${prefix}-w-${placementId}`,
+			customClasses
+		].filter( Boolean ).join( ' ' );
+
+		const alignment = config.layout_styles || '';
+		const inlineCss = config.inline_css || '';
+
+		// Attributes of the Wrappers (Level 1)
+		const attrs = {
+			class: cssClasses,
+			style: `${inlineCss} ${alignment}`.trim(),
+			[`data-${prefix}-wrap`]: config.public_id,
+			[`data-${prefix}-instance`]: generateInstanceHash()
+		};
+
+		const wrapper = AdPresso.utils.createElement( 'div', attrs );
+
+		// Ad-Label
+		if ( config.ad_label_text ) {
+			const labelDiv = AdPresso.utils.createElement( 'div', {class: `${prefix}-label`} );
+			if ( config.ad_label_allow_html ) {
+				labelDiv.innerHTML = config.ad_label_text;
+			} else {
+				labelDiv.textContent = config.ad_label_text;
+			}
+			wrapper.appendChild( labelDiv );
+		}
+
+		return wrapper;
 	}
 
 	function shuffleArray( array ) {
@@ -234,10 +387,10 @@ window.AdPresso = window.AdPresso || {};
 
 		const candidateAdsData = adSelectionEventData?.candidateAdConfigs || groupConfig.ads;
 		const order = groupConfig.order || 'random';
-		let limit = parseInt( groupConfig.limit, 10 );
+		let limit = parseInt( groupConfig.visible_ads, 10 );
 		limit = (limit <= 0) ? Infinity : limit;
 
-		let validAdsForFrontend = [];
+		let candidates = [];
 
 		for ( const adId in candidateAdsData ) {
 			if ( Object.hasOwn( candidateAdsData, adId ) ) {
@@ -264,43 +417,63 @@ window.AdPresso = window.AdPresso || {};
 					continue;
 				}
 
-				const weight = parseInt( adConfig.weight, 10 ) || 1;
-				validAdsForFrontend.push( {config: adConfig, weight: weight} );
+				const rawWeight = groupConfig.weights ? groupConfig.weights[adId] : 1;
+				const weight = Math.max( 1, parseInt( rawWeight, 10 ) || 1 );
+				let score = 0;
+				let reason = '';
+
+				if ( order === 'random' ) {
+					// Efraimidis–Spirakis
+					const u = Math.random();
+					score = Math.pow( u, 1 / weight );
+					reason = `Weighted Score: ${score.toFixed( 4 )} (Weight: ${weight})`;
+				} else {
+					// Priority with Tie-Breaker
+					const tieBreaker = Math.random();
+					// 0.9999 factor to not have the next integer
+					score = weight + (tieBreaker * 0.9999);
+					reason = `Priority: ${weight} (Tie-Break: ${tieBreaker.toFixed( 2 )})`;
+				}
+
+				candidates.push( {
+					config: adConfig,
+					id:     adId,
+					score:  score,
+					reason: reason
+				} );
 				if ( IS_DEBUG_MODE && AdPresso.events ) {
 					AdPresso.events.dispatch( 'adpresso:debugAdStatusUpdate', {placementId, adId, statusSuffix: 'passed-frontend', reason: 'Passed frontend checks'} );
 				}
 			}
 		}
 
-		if ( validAdsForFrontend.length === 0 ) {
+		if ( candidates.length === 0 ) {
 			return [];
 		}
 
-		let selectedAdConfigs = [];
-		if ( order === 'random' ) {
-			const weightedPool = [];
-			validAdsForFrontend.forEach( item => {
-				for ( let i = 0; i < item.weight; i ++ ) {
-					weightedPool.push( item.config );
-				}
-			} );
-			if ( weightedPool.length > 0 ) {
-				shuffleArray( weightedPool );
-				const uniqueSelectedMap = new Map();
-				for ( const adConf of weightedPool ) {
-					if ( uniqueSelectedMap.size >= limit ) {
-						break;
-					}
-					if ( !uniqueSelectedMap.has( adConf.adId ) ) {
-						uniqueSelectedMap.set( adConf.adId, adConf );
-					}
-				}
-				selectedAdConfigs = Array.from( uniqueSelectedMap.values() );
+		// Sorting (High Score wins)
+		candidates.sort( ( a, b ) => b.score - a.score );
+
+		const selectedAdConfigs = [];
+
+		candidates.forEach( ( candidate, index ) => {
+			const isSelected = index < limit;
+			const statusSuffix = isSelected ? 'selected' : (order === 'random' ? 'rejected_lottery_loss' : 'rejected_low_priority');
+
+			if ( isSelected ) {
+				selectedAdConfigs.push( candidate.config );
 			}
-		} else {
-			validAdsForFrontend.sort( ( a, b ) => b.weight - a.weight );
-			selectedAdConfigs = validAdsForFrontend.slice( 0, limit ).map( item => item.config );
-		}
+
+			// Debug Event with updated reason.
+			if ( IS_DEBUG_MODE && AdPresso.events ) {
+				AdPresso.events.dispatch( 'adpresso:debugAdStatusUpdate', {
+					placementId,
+					adId:         candidate.id,
+					statusSuffix: statusSuffix,
+					reason:       `${candidate.reason} -> ${isSelected ? 'Selected' : 'Lost weighted lottery (Number of visible ads reached)'}`
+				} );
+			}
+		} );
 
 		if ( IS_DEBUG_MODE && AdPresso.events ) {
 			selectedAdConfigs.forEach( adConf => AdPresso.events.dispatch( 'adpresso:debugAdStatusUpdate', {placementId, adId: adConf.adId, statusSuffix: 'selected', reason: 'Selected for display'} ) );
@@ -314,7 +487,9 @@ window.AdPresso = window.AdPresso || {};
 		renderHtmlAd,
 		renderAdNode,
 		shuffleArray,
-		selectAdsFromGroup
+		selectAdsFromGroup,
+		createPlacementWrapper,
+		getStandardItemAttributes
 	};
 
 })( window.AdPresso );

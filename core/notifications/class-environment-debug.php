@@ -2,6 +2,8 @@
 
 namespace AdPresso\Notifications;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Environment Debug class.
  */
@@ -24,21 +26,27 @@ class Environments_Debug {
 	 * @return void
 	 */
 	public function register_environment_info(): void {
-		Notification_Center::get()->register( [
-			'slug'     => 'adpresso-env-root',
-			'message'  => 'Environment',
-			'location' => 'admin_bar',
-			'context'  => null,
-		] );
+
+		NotificationManager::get()->register(
+			'adpresso-env-root',
+			'Environment',
+			[
+				'location' => 'admin_bar',
+				'context'  => null,
+			]
+		);
 
 		foreach ( $this->get_environment_data() as $key => $entry ) {
-			Notification_Center::get()->register( [
-				'slug'     => 'adpresso-env-' . sanitize_key( $key ),
-				'message'  => "{$key}: {$entry['value']}",
-				'location' => 'admin_bar',
-				'context'  => 'adpresso-env-root',
-				'type'     => $entry['warning'] ? 'warning' : 'info',
-			] );
+
+			NotificationManager::get()->register(
+				'adpresso-env-' . sanitize_key( $key ),
+				"{$key}: {$entry['value']}",
+				[
+					'location' => 'admin_bar',
+					'context'  => 'adpresso-env-root',
+					'type'     => $entry['warning'] ? 'warning' : 'info',
+				]
+			);
 		}
 	}
 

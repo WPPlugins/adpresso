@@ -12,7 +12,14 @@ window.AdPresso = window.AdPresso || {};
 	const AdPresso = window.AdPresso = window.AdPresso || {};
 	'use strict';
 
-	const IS_DEBUG_MODE = window.adpressoData?.adpressoDebugActive || false;
+	const {
+		adpressoDebugActive: debugActiveRaw,
+		conditionNonce:      conditionNonce,
+		ajaxURL:             ajaxURL
+	} = window.adpressoData;
+
+	const adpressoDebugActive = Number( debugActiveRaw );
+	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 	const conditionCache = window.adpressoConditionCache || {};
 	const SESSION_STORAGE_REFERRER_KEY = 'adpresso_initial_external_referrer';
 	// Global condition cache for storing results of AJAX checks
@@ -68,7 +75,7 @@ window.AdPresso = window.AdPresso || {};
 
 		const formData = new URLSearchParams();
 		formData.append( 'action', action );
-		formData.append( '_ajax_nonce', window.adpressoData?.conditionNonce || '' );
+		formData.append( '_ajax_nonce', conditionNonce );
 
 		for ( const key in params ) {
 			if ( Object.hasOwnProperty.call( params, key ) ) {
@@ -82,7 +89,7 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		try {
-			const response = await fetch( window.adpressoData.ajaxUrl, {
+			const response = await fetch( ajaxURL, {
 				method: 'POST',
 				body:   formData
 			} );
@@ -101,7 +108,9 @@ window.AdPresso = window.AdPresso || {};
 				throw new Error( data.data?.message || 'Unknown AJAX error from server' );
 			}
 		} catch ( error ) {
-			console.error( `AdPresso AJAX Check: Request for action "${action}" failed.`, error );
+			if ( IS_DEBUG_MODE ) {
+				console.error( `AdPresso AJAX Check: Request for action "${action}" failed.`, error );
+			}
 			// Fallback when AJAX fails: treat condition as not met (safe default).
 			conditionCache[cacheKey] = false;
 			return false;
@@ -195,7 +204,9 @@ window.AdPresso = window.AdPresso || {};
 
 	AdPresso.jsConditionCheckers.referrer_url = function ( operator, valueToMatch, cache, placementId, itemId ) {
 		const storedReferrer = sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY );
-		console.log( storedReferrer );
+		if ( IS_DEBUG_MODE ) {
+			console.log( 'AdPresso referrer URL check. Stored Referrer: ' + storedReferrer );
+		}
 		if ( storedReferrer === null || storedReferrer === '' ) {
 			return (operator === 'not_contains' || operator === 'not_equals' || operator === 'not_starts_with' || operator === 'not_ends_with' || operator === 'not_regex') ? (valueToMatch || '') !== '' : false;
 		}
@@ -218,11 +229,16 @@ window.AdPresso = window.AdPresso || {};
 			if ( operations[operator] ) {
 				match = operations[operator]();
 			} else {
-				IS_DEBUG_MODE && console.warn( `AdPresso Condition Evaluator [P#${placementId}]: Unknown operator "${operator}" for referrer_url.` );
+				if ( IS_DEBUG_MODE ) {
+
+					console.warn( `AdPresso Condition Evaluator [P#${placementId}]: Unknown operator "${operator}" for referrer_url.` );
+				}
 				return false;
 			}
 		} catch ( e ) {
-			console.error( `AdPresso Condition Evaluator [P#${placementId}]: Error in referrer_url (op: ${operator}, val: ${valueToMatch}):`, e );
+			if ( IS_DEBUG_MODE ) {
+				console.error( `AdPresso Condition Evaluator [P#${placementId}]: Error in referrer_url (op: ${operator}, val: ${valueToMatch}):`, e );
+			}
 			return false;
 		}
 		return match;
@@ -248,7 +264,9 @@ window.AdPresso = window.AdPresso || {};
 				}
 				return result;
 			} catch ( e ) {
-				console.error( `AdPresso Condition Evaluator [P#${placementId}]: Error in checker for "${conditionId}":`, e );
+				if ( IS_DEBUG_MODE ) {
+					console.error( `AdPresso Condition Evaluator [P#${placementId}]: Error in checker for "${conditionId}":`, e );
+				}
 				return true; // Failsafe on error
 			}
 		}

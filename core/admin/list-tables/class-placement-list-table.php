@@ -29,8 +29,8 @@ class Placement_List_Table extends Abstract_List_Table {
 		$columns = [
 			'cb'         => $columns['cb'] ?? '<input type="checkbox" />',
 			'id'         => __( 'ID', 'adpresso' ),
-			'type'       => __( 'Type', 'adpresso' ),
 			'title'      => __( 'Name', 'adpresso' ),
+			'type'       => __( 'Type', 'adpresso' ),
 			'conditions' => __( 'Conditions', 'adpresso' ),
 			'item'       => __( 'Ad / Group', 'adpresso' ),
 			'author'     => __( 'Author', 'adpresso' ),
@@ -126,8 +126,8 @@ class Placement_List_Table extends Abstract_List_Table {
 	 */
 	public function define_sortable_columns( array $columns ): array {
 		$columns           = parent::define_sortable_columns( $columns );
-		$columns['type']   = 'type';
 		$columns['title']  = 'title';
+		$columns['type']   = 'type';
 		$columns['date']   = 'date';
 		$columns['author'] = 'author';
 		$columns['item']   = 'item';
@@ -166,12 +166,11 @@ class Placement_List_Table extends Abstract_List_Table {
 		if ( $type ) {
 			$image_url = $type->get_image();
 			if ( $image_url ) {
-				// TODO: Enable images again.
-//				echo sprintf(
-//					'<img src="%s" alt="%s" style="max-width: 50px; height: auto;" />',
-//					esc_url( $image_url ),
-//					esc_attr( $type->get_title() )
-//				);
+				echo sprintf(
+					'<img src="%s" alt="%s" style="max-width: 50px; height: auto;" />',
+					esc_url( $image_url ),
+					esc_attr( $type->get_title() )
+				);
 			}
 			echo '<br />' . esc_html( $type->get_title() );
 		} else {
@@ -191,62 +190,6 @@ class Placement_List_Table extends Abstract_List_Table {
 		} else {
 			echo '–';
 		}
-	}
-
-	/**
-	 * TODO: Used by the non-react modal solution. Can be probably removed in the future.
-	 *
-	 * @param Entity $entity
-	 *
-	 * @return string
-	 */
-	public function single_row( Entity $entity ): string {
-		$post = get_post( $entity->get_id() );
-		ob_start();
-
-		$this->prepare_row_data( $post->ID );
-
-		$columns      = $this->define_columns( [] );
-		$hidden       = $this->get_hidden_columns();
-		$primary      = $this->get_primary_column_name();
-		$post_classes = "iedit author-self level-0 post-{$post->ID} type-{$post->post_type} status-{$post->post_status}";
-
-		printf(
-			'<tr id="post-%s" class="%s">',
-			esc_attr( $post->ID ),
-			esc_attr( $post_classes )
-		);
-
-		foreach ( $columns as $column_name => $column_display_name ) {
-			$classes = [
-				$column_name,
-				'column-' . $column_name,
-			];
-
-			if ( in_array( $column_name, $hidden, true ) ) {
-				$classes[] = 'hidden';
-			}
-
-			printf( '<td class="%s">', esc_attr( implode( ' ', $classes ) ) );
-
-			if ( $primary === $column_name ) {
-				$edit_link = get_edit_post_link( $post->ID );
-				echo '<strong><a class="row-title" href="' . esc_url( $edit_link ) . '">' . esc_html( get_the_title( $post ) ) . '</a></strong>';
-				$temp_list = new \WP_Posts_List_Table( [ 'screen' => get_current_screen() ] );
-				$actions   = $temp_list->get_row_actions( $post );
-				echo wp_kses_post( implode( ' | ', $this->row_actions( $actions, true ) ) );
-			}
-
-			ob_start();
-			$this->render_column( $column_name, $post->ID );
-			echo wp_kses_post( ob_get_clean() );
-
-			echo '</td>';
-		}
-
-		echo '</tr>';
-
-		return ob_get_clean();
 	}
 
 }

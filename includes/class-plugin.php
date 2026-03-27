@@ -12,34 +12,42 @@ use AdPresso\Admin\Metabox_Ad;
 use AdPresso\Admin\Metabox_Group;
 use AdPresso\Admin\Metabox_Placement;
 use AdPresso\Admin\Screens\SettingsPage;
+use AdPresso\Admin\Settings\Tabs\FallbackTab;
 use AdPresso\Admin\Settings\Tabs\GeneralTab;
 use AdPresso\Ads\AdRepository;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Ads\Types\Dummy;
 use AdPresso\Ads\Types\Html;
+use AdPresso\Ads\Types\Html5;
 use AdPresso\Ads\Types\Image;
-use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Conditions\Author_Condition;
+use AdPresso\Conditions\BrowserLanguageCondition;
+use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Conditions\Content_Age_Condition;
+use AdPresso\Conditions\DeviceCondition;
 use AdPresso\Conditions\GeneralPageTypeCondition;
 use AdPresso\Conditions\PageTemplateCondition;
 use AdPresso\Conditions\ParentPostCondition;
 use AdPresso\Conditions\Post_Condition;
 use AdPresso\Conditions\Post_Type_Condition;
-use AdPresso\Conditions\BrowserLanguageCondition;
-use AdPresso\Conditions\DeviceCondition;
 use AdPresso\Core\Assets;
 use AdPresso\Core\Blocks\AdInserterBlock;
-use AdPresso\Core\Rest\EntityController;
+use AdPresso\Core\Rest\AdController;
+use AdPresso\Core\Rest\AssignmentController;
+use AdPresso\Core\Rest\BulkActionsController;
 use AdPresso\Core\Rest\FilterOptionsController;
-use AdPresso\Core\Tools\Importers\ImportExportManager;
+use AdPresso\Core\Rest\GeneralController;
+use AdPresso\Core\Rest\GroupController;
+use AdPresso\Core\Rest\PlacementController;
+use AdPresso\Core\Tools\ImportExportManager;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Fields\AdFieldsHandler;
+use AdPresso\Fields\GroupFieldRegistry;
 use AdPresso\Fields\PlacementFieldRegistry;
 use AdPresso\Fields\PlacementFieldsHandler;
 use AdPresso\Frontend\Adminbar_Handler;
+use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Frontend\Injector;
-use AdPresso\Groups\GroupFieldRegistry;
 use AdPresso\Groups\GroupRepository;
 use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Groups\Registrar;
@@ -50,6 +58,7 @@ use AdPresso\Modules\AdblockerCounter\AdblockerTab;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Notifications\Conditionals_Debug;
 use AdPresso\Notifications\Environments_Debug;
+use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Placements\PlacementTypeRegistry;
 use AdPresso\Placements\Types\AfterContent;
@@ -58,14 +67,11 @@ use AdPresso\Placements\Types\Content;
 use AdPresso\Placements\Types\Footer;
 use AdPresso\Placements\Types\Header;
 use AdPresso\Placements\Types\Manual;
-use AdPresso\Rest\Placement_Rest_Controller;
 use Exception;
 use ReflectionClass;
 use ReflectionException;
 
-if ( ! defined( 'ABSPATH' ) ) {
-	exit;
-}
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Main starter point of plugin.
@@ -118,8 +124,10 @@ class Plugin {
 	 * @throws Exception
 	 */
 	public function load_integrations(): void {
+
+		require_once ADPRESSO_ABSPATH . 'includes/functions/capabilities.php';
+
 		$this->load_textdomain();
-		// TODO: Load context after everything is there!
 		add_action( 'wp', [ $this, 'gather_context' ], 0 );
 		$this->load_repositories();
 		$this->register_entities();
@@ -145,6 +153,7 @@ class Plugin {
 		// Register Settings
 		$settings_page = SettingsPage::get();
 		$settings_page->register_tab( new GeneralTab() );
+		$settings_page->register_tab( new FallbackTab() );
 		$settings_page->register_tab( new AdblockerTab() );
 		$this->register_conditions();
 		$this->register_entity_types();
@@ -164,7 +173,6 @@ class Plugin {
 	 */
 	protected function load_admin_integration(): void {
 		// Admin functionality
-		$this->hook( Installer::class );
 		$this->hook( Admin_Menu::class, true );
 		$this->hook( Metabox_Placement::class );
 		$this->hook( Metabox_Group::class );
@@ -172,10 +180,10 @@ class Plugin {
 		$this->hook( PlacementFieldsHandler::class );
 		$this->hook( AdFieldsHandler::class );
 		$this->hook( Html5UploadHandler::class );
-		$this->hook( GlobalSearchHandler::class );
 		$this->hook( MediaIntegration::class );
 		$this->hook( ImportExportManager::class, true );
 		$this->hook( AdminNotices::class );
+		$this->hook( NotificationManager::class );
 
 		add_action( 'admin_footer', function() {
 			require_once ADPRESSO_ABSPATH . 'views/admin/modal.php';
@@ -196,6 +204,7 @@ class Plugin {
 			$this->hook( Conditionals_Debug::class );
 			$this->hook( Environments_Debug::class );
 		}
+		$this->hook( FrontendHooks::class );
 	}
 
 	/**
@@ -212,6 +221,8 @@ class Plugin {
 	}
 
 	/**
+	 * Register all conditions.
+	 *
 	 * @return void
 	 * @throws Exception
 	 */
@@ -222,8 +233,8 @@ class Plugin {
 		$registry->register_condition( new BrowserLanguageCondition() );
 		$registry->register_condition( new Content_Age_Condition() );
 		$registry->register_condition( new Post_Condition() );
-		$registry->register_condition( new Post_Type_Condition() );
 		$registry->register_condition( new GeneralPageTypeCondition() );
+		$registry->register_condition( new Post_Type_Condition() );
 		$registry->register_condition( new ParentPostCondition() );
 		$registry->register_condition( new PageTemplateCondition() );
 
@@ -233,6 +244,7 @@ class Plugin {
 
 	/**
 	 * @return void
+	 * @throws ReflectionException
 	 */
 	protected function register_entities(): void {
 		// Entity & CPT setup
@@ -260,7 +272,7 @@ class Plugin {
 		$ad_type_registry->register( new Dummy() );
 		$ad_type_registry->register( new Html() );
 		$ad_type_registry->register( new Image() );
-//		$ad_type_registry->register( new Html5() );
+		$ad_type_registry->register( new Html5() );
 		$group_type_registry->register( new DefaultGroup() );
 
 		AdFieldRegistry::get();
@@ -293,9 +305,14 @@ class Plugin {
 	 */
 	public function load_rest_controllers(): void {
 
-		$this->hook( Placement_Rest_Controller::class );
-		$this->hook( EntityController::class );
+		$this->hook( PlacementController::class );
+		$this->hook( AdController::class );
+		$this->hook( GroupController::class );
+		$this->hook( AssignmentController::class );
 		$this->hook( FilterOptionsController::class );
+		$this->hook( BulkActionsController::class );
+		$this->hook( GeneralController::class );
+		$this->hook( GlobalSearchHandler::class );
 		do_action( 'adpresso_load_rest_controllers' );
 	}
 
@@ -354,12 +371,21 @@ class Plugin {
 	 * @return void
 	 */
 	public function gather_context(): void {
-		global $post, $wp_query;
+		global $wp_query;
 
-		if ( is_singular() ?? false ) {
-			$post_type = get_post_type( $post ?? 0 );
-		} elseif ( is_post_type_archive() ?? false ) {
+		if ( is_admin() ) {
+			return;
+		}
+
+		$queried = get_queried_object();
+
+		if ( is_singular() ) {
+			$post_type = $queried->post_type ?? null;
+		} elseif ( is_post_type_archive() ) {
 			$post_type = get_query_var( 'post_type' );
+			if ( is_array( $post_type ) ) {
+				$post_type = reset( $post_type ) ?: null;
+			}
 		} else {
 			$post_type = null;
 		}
@@ -367,10 +393,12 @@ class Plugin {
 		$this->context = [
 			'is_singular'          => is_singular(),
 			'is_page'              => is_page(),
+			'is_post'              => is_singular( 'post' ),
 			'is_single'            => is_single(),
 			'is_home'              => is_home(),
 			'is_front_page'        => is_front_page(),
 			'is_archive'           => is_archive(),
+			'is_attachment'        => is_attachment(),
 			'is_post_type_archive' => is_post_type_archive(),
 			'is_category'          => is_category(),
 			'is_tag'               => is_tag(),

@@ -13,6 +13,8 @@ use AdPresso\Constants;
  */
 class Layout_Box extends AbstractMetaboxHandler {
 
+	public string $summary_callback = 'getLayoutSummary';
+
 	public const META_KEY_LAYOUT = Constants::META_PREFIX . 'layout_settings';
 
 	public function get_box_id(): string {
@@ -24,7 +26,7 @@ class Layout_Box extends AbstractMetaboxHandler {
 	}
 
 	public function get_box_title(): string {
-		return __( 'Layout/Alignment', 'adpresso' );
+		return __( 'Layout', 'adpresso' );
 	}
 
 	public function get_screen(): array {
@@ -119,7 +121,7 @@ class Layout_Box extends AbstractMetaboxHandler {
 	 *           capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 *
 	 */
-	public function save( int $post_id ): void {
+	public function save( int $post_id, ParamsHandler $params_handler ): void {
 		static $is_saving = false;
 		if ( $is_saving ) {
 			return;
@@ -128,15 +130,13 @@ class Layout_Box extends AbstractMetaboxHandler {
 
 		$current_post_type = get_post_type( $post_id );
 		$layout_settings   = get_post_meta( $post_id, self::META_KEY_LAYOUT, true );
+
 		if ( ! is_array( $layout_settings ) ) {
 			$layout_settings = [];
 		}
 
-		$base_input_name = 'adpresso_layout_settings';
-		// Fetch the array without the Param class, so we can validate the known structure below.
-		$data            = isset( $_POST[ $base_input_name ] ) && is_array( $_POST[ $base_input_name ] )
-			? wp_unslash( $_POST[ $base_input_name ] )
-			: [];
+		// Fetch the layout data array unsanitized from the Param class, so we can validate the known structure below.
+		$data = $params_handler->getUnsanitized( 'layout_settings', [] );
 
 		// Save spacings for ads and placements.
 		if ( in_array( $current_post_type, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT ] ) ) {
@@ -171,7 +171,7 @@ class Layout_Box extends AbstractMetaboxHandler {
 			delete_post_meta( $post_id, self::META_KEY_LAYOUT );
 		}
 
-		parent::save( $post_id );
+		parent::save( $post_id, $params_handler );
 
 		$is_saving = false;
 	}

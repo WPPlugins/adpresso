@@ -1,0 +1,28 @@
+@use '../scss/_variables.scss' as *;
+
+.adpresso-source-section {
+	margin-bottom: 2em;
+}
+
+.adpresso-source-section__title {
+	margin: 0 0 0.5em;
+	font-size: 0.9em;
+	font-weight: 600;
+	color: $color-text-light;
+}
+
+.adpresso-card-list {
+	display: flex;
+	flex-direction: column;
+	gap: 2em;
+}
+
+.adpresso-card--group {
+	cursor: default; // Der Container ist nicht klickbar, nur der innere Button
+
+	.adpresso-card__checkbox {
+		.components-base-control {
+			margin-bottom: 0;
+		}
+	}
+}

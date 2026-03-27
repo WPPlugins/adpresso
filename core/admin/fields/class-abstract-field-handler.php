@@ -4,6 +4,7 @@ namespace AdPresso\Fields;
 
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -108,24 +109,6 @@ abstract class AbstractAjaxFieldsHandler {
 	}
 
 	/**
-	 * TODO: This method is used to create an entity object based on the post ID. Wrong place and potentially duplicate.
-	 *
-	 * @param int $post_id
-	 *
-	 * @return object|null
-	 */
-	protected function make_entity( int $post_id ): ?object {
-		$post = get_post( $post_id );
-		if ( $post->post_type === Constants::POST_TYPE_AD ) {
-			return adpresso_get_ad_repository()->get( $post->ID );
-		} elseif ( $post->post_type === Constants::POST_TYPE_GROUP ) {
-			return adpresso_get_group_repository()->get( $post->ID );
-		}
-
-		return adpresso_get_placement_repository()->get( $post->ID );
-	}
-
-	/**
 	 * Gets the HTML for the fields based on the request parameters.
 	 *
 	 * @param $request_params
@@ -134,7 +117,7 @@ abstract class AbstractAjaxFieldsHandler {
 	 */
 	public function get_fields_html( $request_params ): string|bool {
 		$post_id = $this->sanitize_param( 'post_id', $request_params, 'int', 0 );
-		$entity  = $this->make_entity( $post_id );
+		$entity  = Util::get_entity_from_post( $post_id );
 		$fields  = $this->prepare_fields_html( $request_params );
 
 		if ( empty( $fields ) ) {

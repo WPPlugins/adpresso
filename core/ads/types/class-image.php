@@ -3,9 +3,12 @@
 namespace AdPresso\Ads\Types;
 
 use AdPresso\Constants;
+use AdPresso\Core\PerformanceOptimizer;
 use AdPresso\Entities\Ad;
+use AdPresso\Entities\Placement;
 use AdPresso\Fields\AdFieldRegistry;
-use AdPresso\Infrastructure\Params;
+use AdPresso\Frontend\FrontendAttributes;
+use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\AdTypeInterface;
@@ -37,7 +40,7 @@ class Image implements AdTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/ad-types/ap-ui-type-image-PRE1.svg';
+		return 'admin/assets/img/ad-types/ap-ui-type-image.svg';
 	}
 
 	/**
@@ -139,7 +142,7 @@ class Image implements AdTypeInterface {
 
 			/**
 			 * @var array|null Optional map of additional image sizes for responsive images.
-			 * Beispiel: ['medium' => 'url_medium', 'large' => 'url_large']
+			 * Example: ['medium' => 'url_medium', 'large' => 'url_large']
 			 */
 			'imageSizes'   => array_filter( [
 				'medium' => $image_url_medium,
@@ -169,7 +172,7 @@ class Image implements AdTypeInterface {
 	 *
 	 * @return string HTML output.
 	 */
-	public function output( ?Ad $ad ): string {
+	public function output( ?Ad $ad, array $context ): string {
 		$image_id = $ad->get_meta( 'image_id' );
 
 		if ( ! $image_id ) {
@@ -182,20 +185,31 @@ class Image implements AdTypeInterface {
 			return '';
 		}
 
+		$is_atf = false;
+		if ( adpresso_fs()->is_premium() && isset( $context['placement'] ) && $context['placement'] instanceof Placement ) {
+			$is_atf = (bool) $context['placement']->get_meta( 'optimize_for_lcp', false );
+		}
+
 		$src    = esc_url( $image_data[0] );
 		$alt    = esc_attr( get_post_meta( $image_id, '_wp_attachment_image_alt', true ) );
 		$width  = (int) $image_data[1];
 		$height = (int) $image_data[2];
 
-		// Optionales Link-Ziel (muss später als weiteres Feld gespeichert werden)
+		if ( adpresso_fs()->is_premium() && $is_atf ) {
+			PerformanceOptimizer::add_preload_url( $src );
+		}
+
 		$link = trim( $ad->get_meta( 'link_url', '' ) );
 
-		// Responsive Support mit srcset/sizes
+		// Responsive support.
 		$srcset = wp_get_attachment_image_srcset( $image_id, 'full' );
 		$sizes  = wp_get_attachment_image_sizes( $image_id, 'full' );
 
+		$is_raw_output   = ! empty( $context['is_raw_output'] );
+		$item_attributes = $is_raw_output ? '' : FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+
 		$attributes = sprintf(
-			'src="%s" alt="%s" width="%d" height="%d" srcset="%s" sizes="%s" loading="lazy"',
+			'src="%s" alt="%s" width="%d" height="%d" srcset="%s" sizes="%s"',
 			$src,
 			$alt,
 			$width,
@@ -204,35 +218,50 @@ class Image implements AdTypeInterface {
 			esc_attr( $sizes )
 		);
 
-		$img_tag = "<img {$attributes} />";
-
-		if ( ! empty( $link ) ) {
-			$target  = ! empty( Settings::get_setting( 'target_blank' ) ) ? '_blank' : '_self';
-			$img_tag = sprintf(
-				'<a href="%s" target="%s" rel="noopener noreferrer">%s</a>',
-				esc_url( $link ),
-				$target,
-				$img_tag
-			);
+		$loading_attributes = 'loading="lazy"';
+		if ( adpresso_fs()->is_premium() && $is_atf ) {
+			$loading_attributes = 'fetchpriority="high"';
 		}
 
-		return $img_tag;
+		// If there is no link, put the tracking attributes to the <img tag.
+		if ( empty( $link ) ) {
+			$content = sprintf( '<img %s %s %s/>', $attributes, $loading_attributes, $item_attributes );
+			return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
+		}
+
+		$img_tag = sprintf( '<img %s %s/>', $attributes, $loading_attributes );
+
+		$target    = Util::get_effective_setting( $ad, 'target_blank' ) ? '_blank' : '_self';
+		$sponsored = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
+		$nofollow  = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
+
+		$content = sprintf(
+			'<a href="%s" target="%s" rel="noopener noreferrer%s%s" %s>%s</a>',
+			esc_url( $link ),
+			$target,
+			$sponsored,
+			$nofollow,
+			$item_attributes,
+			$img_tag
+		);
+
+		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}
 
 	/**
 	 * Save the fields of this ad type.
 	 *
-	 * @param int $post_id
+	 * @param int           $post_id
+	 * @param ParamsHandler $params_handler
 	 *
 	 * @return void
 	 *
 	 * @internal This method should not be called directly. Security checks (nonce verification,
 	 * capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
-	 *
 	 */
-	public function save( int $post_id ): void {
-		$image_id = Params::post()->getId('image_id');
-		$image_size = Params::post()->getString( 'image_size', 'full' );
+	public function save( int $post_id, ParamsHandler $params_handler ): void {
+		$image_id   = $params_handler->getId( 'image_id' );
+		$image_size = $params_handler->getString( 'image_size', 'full' );
 		if ( $image_id > 0 ) {
 			update_post_meta( $post_id, Constants::META_PREFIX . 'image_id', $image_id );
 		} else {

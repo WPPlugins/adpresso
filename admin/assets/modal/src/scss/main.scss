@@ -1,0 +1,275 @@
+@use '../../../design/scss/_variables.scss' as *;
+@use '../../../design/scss/_mixins.scss';
+@use '../../../design/scss/_placeholders.scss';
+
+// ==========================================================================
+// AdPresso Entity Editor Modal Styles
+// ==========================================================================
+
+// --- 1. Variablen ---
+// Definiere zentrale Werte, um sie leicht ändern zu können.
+$modal-header-height: 60px;
+$modal-footer-height: 70px;
+
+.components-modal__screen-overlay:has(.adpresso-entity-editor-modal) {
+	background-color: rgba(255, 255, 255, 0.75);
+}
+
+.adpresso-entity-editor-modal {
+	border: $border-small solid $color-primary;
+
+	.components-modal__content {
+		margin: 0;
+		padding: 4em;
+		overflow: hidden;
+		display: flex;
+		flex-grow: 1;
+		min-height: 0;
+		flex-direction: column;
+
+		> div:not(.components-modal__header) {
+			display: flex;
+			flex-grow: 1;
+			flex-direction: column;
+			min-height: 0;
+		}
+	}
+
+	.components-modal__header {
+		display: none;
+	}
+}
+
+
+// --- 2. Haupt-Modal-Container ---
+// Dies ist die von der <Modal>-Komponente erzeugte Haupt-Div.
+.adpresso-entity-editor-modal.components-modal__frame {
+	font-size: $font-size-base; // global basic size for the modal
+	width: calc(100% - 250px - 90px); // Abzüglich linker & rechter Margin
+	height: calc(100% - 122px - 90px); // Abzüglich oberer & unterer Margin
+	max-height: 100%;
+	margin: 122px 90px 90px 250px;
+	display: flex;
+	flex-direction: column;
+	overflow: visible !important;
+	box-shadow: none;
+	border-radius: 2em;
+	transition: width 400ms ease, height 400ms ease, margin 400ms ease, max-width 400ms ease;
+	color: $color-text-active;
+
+	//@media (max-width: 1300px) {
+	&.is-fullscreen {
+		margin: 0;
+		height: 100%;
+		width: 100%;
+		max-width: 100%;
+	}
+}
+
+// --- 3. Der interne Wrapper für unsere Inhalte ---
+.adpresso-modal-content {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	width: 100%;
+	overflow: hidden;
+}
+
+
+// --- 4. Modal Header ---
+// Zielt auf die Klasse, die in deiner ModalHeader.jsx Komponente ist.
+.adpresso-modal-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	flex-shrink: 0;
+	height: $modal-header-height;
+	box-sizing: border-box;
+	margin-bottom: 4em;
+	gap: 2em;
+
+	.adpresso-modal-title {
+		flex-grow: 1;
+		text-align: center;
+
+		.adpresso-input {
+			width: clamp(25ch, 50%, 100ch);
+			max-width: 100%;
+			font-size: 1.5em;
+			line-height: 1em;
+			border-width: calc(0.12em / 1.5 * $font-size-rate);
+			padding: 0.65em;
+		}
+	}
+
+	.adpresso-modal-navigation {
+
+		button:first-of-type {
+			margin-right: $space-4;
+		}
+
+		svg {
+			width: 2em;
+			height: 2em;
+		}
+	}
+}
+
+
+// --- 5. Modal Content (Hauptbereich mit den Sections) ---
+.adpresso-modal-sections {
+	overflow-y: auto;
+	flex-grow: 1;
+	min-height: 0;
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	align-items: start;
+	gap: 4em;
+	padding-right: 4em;
+	align-content: start;
+
+	.adpresso-modal-section {
+		margin-bottom: 4em;
+		display: contents;
+
+		&:last-child {
+			margin-bottom: 0;
+		}
+
+		.adpresso-modal-section-title {
+			grid-column: 1;
+			display: flex;
+			align-items: flex-start;
+			gap: $space-3;
+			font-size: $font-size;
+			font-weight: 600;
+			cursor: pointer;
+			white-space: nowrap;
+			margin-bottom: 1.5em;
+			margin-top: 0;
+			padding-bottom: 1em;
+
+			&::before {
+				font-family: 'dashicons';
+				content: '\f140';
+				font-size: 1.5em;
+				transition: transform 0.2s ease-in-out;
+			}
+		}
+
+		.adpresso-modal-section-fields,
+		.adpresso-modal-section-summary {
+			grid-column: 2;
+		}
+
+		.adpresso-modal-section-summary {
+			white-space: nowrap;
+			overflow: hidden;
+			cursor: pointer;
+			font-size: $font-size;
+
+			.is-set {
+				color: $color-accent;
+				font-weight: 500;
+			}
+
+			.is-not-set {
+				color: $color-icon;
+			}
+		}
+
+		// Die Logik für den Pfeil
+		.adpresso-modal-section.is-open {
+			.adpresso-modal-section-title::before {
+				transform: rotate(90deg);
+			}
+		}
+
+		.adpresso-modal-section-fields {
+			grid-column: 2 / 3;
+
+			> div {
+				margin-bottom: 2em;
+
+				&:last-of-type {
+					margin-bottom: 0;
+				}
+			}
+
+			.adpresso-label {
+				display: block;
+				margin-bottom: 1em;
+			}
+
+			.adpresso-input {
+				width: 100%;
+				border-width: $border-small;
+
+				&::placeholder {
+
+				}
+			}
+
+			.is-premium {
+				.adpresso-label {
+					color: $color-premium;
+				}
+				.adpresso-input {
+					border-color: $color-premium;
+
+					&::placeholder {
+						color: $color-premium;
+					}
+				}
+			}
+		}
+
+		&.is-collapsed {
+			.adpresso-modal-section-title::before {
+				transform: rotate(-90deg);
+			}
+
+			// Blende die Felder aus
+			.adpresso-modal-section-fields {
+				display: none;
+			}
+		}
+	}
+}
+
+
+// --- 6. Modal Footer ---
+.adpresso-modal-footer {
+	margin-top: 4em;
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	box-sizing: border-box;
+
+	.adpresso-footer-left {
+		display: inline-flex;
+		align-items: center;
+		.adpresso-premium-label {
+			font-size: $font-size;
+		}
+	}
+	.adpresso-footer-center {
+	}
+	.adpresso-footer-right {
+	}
+
+	button.adpresso-btn-action {
+		font-size: calc(1.5em * $font-size-rate);
+	}
+}
+
+
+// --- 7. Lade-Spinner ---
+.adpresso-modal-spinner {
+	@include mixins.flex-center;
+	position: absolute;
+	inset: 0; // Füllt das gesamte Modal aus
+	background-color: rgba(255, 255, 255, 0.8);
+	z-index: 10;
+}
+

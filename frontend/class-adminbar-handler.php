@@ -2,8 +2,11 @@
 
 namespace AdPresso\Frontend;
 
+use AdPresso\Infrastructure\Settings;
+use AdPresso\Notifications\NotificationManager;
 use WP_Admin_Bar;
-use AdPresso\Notifications\Notification_Center;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Creates and manages the admin bar handler for AdPresso.
@@ -14,7 +17,7 @@ class Adminbar_Handler {
 	 * @return void
 	 */
 	public function hooks(): void {
-		$disable_admin_notifications = ! empty( get_option( 'adpresso_settings_general')['disable_admin_notifications'] );
+		$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications' ) );
 		if ( ! is_admin() && is_admin_bar_showing() && current_user_can( 'manage_options' ) && ! $disable_admin_notifications ) {
 			add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 			add_action( 'admin_bar_menu', [ $this, 'add_admin_bar_menu' ], 100 );
@@ -36,7 +39,7 @@ class Adminbar_Handler {
 	 */
 	public function add_admin_bar_menu( WP_Admin_Bar $bar ): void {
 		$this->register_default_entries();
-		$notifications = Notification_Center::get()->get_admin_bar_items();
+		$notifications = NotificationManager::get()->get_admin_bar_items();
 		if ( empty( $notifications ) ) {
 			return;
 		}
@@ -91,6 +94,7 @@ class Adminbar_Handler {
 
 	/**
 	 * Returns the icon class for a given notification type.
+	 *
 	 * @param string $type
 	 *
 	 * @return string
@@ -112,15 +116,19 @@ class Adminbar_Handler {
 
 	/**
 	 * Registers default entries in the admin bar.
+	 *
 	 * @return void
 	 */
 	public function register_default_entries(): void {
-		Notification_Center::get()->register( [
-			'type'     => 'info',
-			'slug'     => 'get-help',
-			'message'  => 'Get Help & Support',
-			'link'     => 'https://wpadpresso.com/support/',
-			'location' => 'admin_bar',
-		] );
+		NotificationManager::get()->register(
+			'get-help',
+			__('⚠️ Adblocker detected. Ads could be blocked.', 'adpresso'),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-notifications',
+				'type' => 'info',
+				'link'     => 'https://wpadpresso.com/support/',
+			]
+		);
 	}
 }

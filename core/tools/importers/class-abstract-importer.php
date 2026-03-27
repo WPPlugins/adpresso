@@ -82,8 +82,8 @@ abstract class AbstractImporter {
 	public function rollback( string $session_key ): bool {
 		global $wpdb;
 
-		// Find all post IDs associated with this import session
-		$meta_key = Constants::META_PREFIX . 'import_session_key';
+		// Find all post-IDs associated with this import session
+		$meta_key           = Constants::META_PREFIX . 'import_session_key';
 		$post_ids_to_delete = $wpdb->get_col(
 			$wpdb->prepare(
 				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
@@ -105,7 +105,6 @@ abstract class AbstractImporter {
 			}
 		}
 
-		// Optional: Check if the number of deleted posts matches the number found
 		return $deleted_count === count( $post_ids_to_delete );
 	}
 }

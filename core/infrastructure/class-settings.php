@@ -2,7 +2,9 @@
 
 namespace AdPresso\Infrastructure;
 
+use AdPresso\Admin\Screens\SettingsPage;
 use AdPresso\Constants;
+use AdPresso\RuntimeDebugger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,9 +35,19 @@ final class Settings {
 	private array $cache = [];
 
 	/**
+	 * Cache key for the map of settings.
+	 */
+	private const MAP_CACHE_KEY = 'adpresso_settings_map';
+
+	/**
 	 * Prevents direct instantiation of the Settings class.
 	 */
 	private function __construct() {
+		if ( is_admin() ) {
+			$this->setup_backend_hooks();
+		} else {
+			$this->load_map_from_cache();
+		}
 	}
 
 	/**
@@ -45,7 +57,39 @@ final class Settings {
 		if ( self::$instance === null ) {
 			self::$instance = new self();
 		}
+
 		return self::$instance;
+	}
+
+	/**
+	 * Loads the settings map from the WordPress option cache.
+	 */
+	private function load_map_from_cache(): void {
+		$this->map = get_option( self::MAP_CACHE_KEY, [] );
+	}
+
+	/**
+	 * Registers the admin hooks to build and save the map.
+	 */
+	private function setup_backend_hooks(): void {
+		add_action( 'adpresso_after_settings_tab_registered', function( $tab ) {
+			add_action( 'update_option_adpresso_settings_' . $tab->get_id(), [ $this, 'regenerate_map_cache' ], 10, 0 );
+		} );
+	}
+
+	/**
+	 * Baut die $map-Eigenschaft neu auf und speichert sie in der Datenbank.
+	 * Dies wird aufgerufen, wenn Einstellungen im Admin-Bereich gespeichert werden.
+	 */
+	public function regenerate_map_cache(): void {
+		$this->map     = [];
+		$settings_page = SettingsPage::get();
+
+		foreach ( $settings_page->get_tabs() as $tab ) {
+			$this->register_options_from_tab( $tab->get_id(), $tab->get_options() );
+		}
+
+		update_option( self::MAP_CACHE_KEY, $this->map, 'no' );
 	}
 
 	/**
@@ -68,10 +112,8 @@ final class Settings {
 
 		foreach ( array_keys( $options ) as $option_key ) {
 			if ( isset( $this->map[ $option_key ] ) ) {
-				_doing_it_wrong(
-					__METHOD__,
-					sprintf( 'AdPresso Settings Warning: Option key "%s" is registered in multiple tabs. The value will be read from the last registered tab\'s option group ("%s").', esc_html( $option_key ), esc_html( $option_group_name ) ),
-					'0.5.0'
+				RuntimeDebugger::add_doing_it_wrong_entry(
+					sprintf( 'Settings Warning: Option key "%s" is registered in multiple tabs. The value will be read from the last registered tab\'s option group ("%s").', esc_html( $option_key ), esc_html( $option_group_name ) )
 				);
 			}
 			$this->map[ $option_key ] = $option_group_name;
@@ -118,17 +160,18 @@ final class Settings {
 	 *
 	 * @param string $option_name The name of the WordPress option (e.g., 'adblocker_count').
 	 * @param mixed  $default     The default value to return if the option does not exist.
+	 *
 	 * @return mixed
 	 */
 	public static function get_direct_option( string $option_name, mixed $default = null ): mixed {
 		$option_name = Constants::OPTION_PREFIX . $option_name;
-		$instance = self::get_instance();
+		$instance    = self::get_instance();
 
 		if ( isset( $instance->cache[ $option_name ] ) ) {
 			return $instance->cache[ $option_name ];
 		}
 
-		$value = get_option( $option_name, $default );
+		$value                           = get_option( $option_name, $default );
 		$instance->cache[ $option_name ] = $value;
 
 		return $value;
@@ -141,24 +184,77 @@ final class Settings {
 	 * @param string          $option_name The name of the WordPress option.
 	 * @param mixed           $raw_value   The raw, untrusted value to be saved.
 	 * @param callable|string $sanitizer   Optional. A specific sanitization function or callable.
-	 * Defaults to 'sanitize_text_field'.
-	 * Examples: 'absint', 'sanitize_email', [MyClass::class, 'my_sanitizer'].
+	 *                                     Defaults to 'sanitize_text_field'.
+	 *                                     Examples: 'absint', 'sanitize_email', [MyClass::class, 'my_sanitizer'].
 	 *
 	 * @return bool True if the value was updated, false otherwise.
 	 */
-	public static function update_direct_option( string $option_name, mixed $raw_value, callable|string $sanitizer = 'sanitize_text_field' ): bool {
-		$instance = self::get_instance();
+	public static function update_direct_option(
+		string $option_name,
+		mixed $raw_value,
+		callable|string $sanitizer = null
+	): bool {
+		$instance    = self::get_instance();
 		$option_name = Constants::OPTION_PREFIX . $option_name;
-		$sanitized_value = is_callable( $sanitizer ) ? call_user_func( $sanitizer, $raw_value ) : sanitize_text_field( $raw_value );
 
-		// Get the current value from the database to check if an update is needed.
-		// This prevents unnecessary database writes.
-		$old_value = get_option( $option_name );
-		if ( $old_value === $sanitized_value ) {
+		// Default: sichere, rekursive Sanitization für Arrays + Mixed
+		$default_sanitizer = static function( $value ) use ( &$default_sanitizer ) {
+			if ( is_array( $value ) ) {
+				$out = [];
+				foreach ( $value as $k => $v ) {
+					// Keys absichern (Options-Keys sind Strings; keine Sonderzeichen eskalieren lassen)
+					$safe_key = is_string( $k ) ? sanitize_key( $k ) : (string) $k;
+
+					$out[ $safe_key ] = $default_sanitizer( $v );
+				}
+
+				return $out;
+			}
+
+			// Booleans/Ints sinnvoll erhalten
+			if ( is_bool( $value ) ) {
+				return $value ? 1 : 0; // WP-Settings oft als 0/1
+			}
+
+			if ( is_int( $value ) ) {
+				return $value;
+			}
+
+			// Float eher vermeiden, aber falls doch:
+			if ( is_float( $value ) ) {
+				return $value;
+			}
+
+			// Null -> leere Zeichenkette oder null (je nach Geschmack)
+			if ( $value === null ) {
+				return '';
+			}
+
+			// Alles andere (String, etc.)
+			return sanitize_text_field( (string) $value );
+		};
+
+		$sanitizer_to_use = $sanitizer
+			? ( is_callable( $sanitizer ) ? $sanitizer : 'sanitize_text_field' )
+			: $default_sanitizer;
+
+		// Sanitizen
+		$sanitized_value = is_callable( $sanitizer_to_use )
+			? call_user_func( $sanitizer_to_use, $raw_value )
+			: $default_sanitizer( $raw_value );
+
+		// Aktuellen Wert holen
+		$old_value = get_option( $option_name, null );
+
+		// Vergleich robust machen:
+		// maybe_serialize sorgt dafür, dass Array/Scalar vergleichbar sind, ohne DB-Writes zu triggern
+		if ( maybe_serialize( $old_value ) === maybe_serialize( $sanitized_value ) ) {
 			$instance->cache[ $option_name ] = $sanitized_value;
+
 			return true;
 		}
 
+		// update_option kann Arrays speichern (WP serialisiert selbst)
 		$success = update_option( $option_name, $sanitized_value );
 
 		if ( $success ) {

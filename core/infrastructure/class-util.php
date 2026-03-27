@@ -2,7 +2,17 @@
 
 namespace AdPresso\Infrastructure;
 
+use AdPresso\Constants;
+use AdPresso\Entities\Ad;
+use AdPresso\Entities\Entity;
+use AdPresso\Entities\Group;
+use AdPresso\Entities\Placement;
+use AdPresso\Fields\AbstractFieldRegistry;
+use AdPresso\Fields\AdFieldRegistry;
+use AdPresso\Fields\GroupFieldRegistry;
+use AdPresso\Fields\PlacementFieldRegistry;
 use Exception;
+use WP_Post;
 
 /**
  * Provides utility functions.
@@ -15,7 +25,7 @@ final class Util {
 	 *
 	 * @return bool
 	 */
-	public static function can_user_unfiltered_html(  ): bool {
+	public static function can_user_unfiltered_html(): bool {
 		if ( defined( 'DISALLOW_UNFILTERED_HTML' ) && DISALLOW_UNFILTERED_HTML ) {
 			return false;
 		}
@@ -44,7 +54,7 @@ final class Util {
 	 * @return bool
 	 */
 	public static function is_rest_request(): bool {
-		$request = Params::server()->getString( 'REQUEST_URI');
+		$request = Params::server()->getString( 'REQUEST_URI' );
 
 		if ( empty( $request ) ) {
 			return false;
@@ -54,17 +64,115 @@ final class Util {
 	}
 
 	/**
+	 * Get an effective setting that is either the ad-specific setting or the global setting.
+	 *
+	 * @param Entity      $entity       Entity-Object with get_meta()
+	 * @param string      $meta_key     Key in Ad-Meta, e.g. 'ad_label'
+	 * @param string|null $setting_key  Key in Settings-Store, e.g. 'label_override'.
+	 *                                  If null, we use $meta_key.
+	 * @param string|null $group        Optional Group-Key in Setting, e.g. 'add_link_attributes'
+	 * @param string|null $group_key    Key in the group, e.g. 'add_sponsored'.
+	 *                                  If null and $group is set, use $setting_key.
+	 *
+	 * @return mixed
+	 */
+	public static function get_effective_setting( Entity $entity, string $meta_key, ?string $setting_key = null, ?string $group = null, ?string $group_key = null ): mixed {
+		// Fallback
+		if ( $setting_key === null ) {
+			$setting_key = $meta_key;
+		}
+
+		if ( $group !== null && $group_key === null ) {
+			$group_key = $setting_key;
+		}
+
+		// Helper for 'has useful value'
+		$has_meaningful_value = static function( $value ): bool {
+			return $value !== null && $value !== '' && $value !== 'default';
+		};
+
+		// Check entity meta
+		$meta_value = $entity->get_meta( $meta_key );
+		if ( $has_meaningful_value( $meta_value ) ) {
+			return $meta_value;
+		}
+
+		// check settings group (e.g. Settings::get_setting('add_link_attributes')['add_sponsored'])
+		if ( $group !== null ) {
+			$settings_group = Settings::get_setting( $group );
+
+			if ( is_array( $settings_group ) && array_key_exists( $group_key, $settings_group ) ) {
+				$group_value = $settings_group[ $group_key ];
+				if ( $has_meaningful_value( $group_value ) ) {
+					return $group_value;
+				}
+			}
+		}
+
+		// global setting as a fallback.
+		return Settings::get_setting( $setting_key );
+	}
+
+	/**
 	 * Returns the image sizes.
 	 *
 	 * @return array
 	 */
-	public static function get_image_sizes(  ) : array {
+	public static function get_image_sizes(): array {
 		return [
 			'thumbnail' => __( 'Thumbnail', 'adpresso' ),
 			'medium'    => __( 'Medium', 'adpresso' ),
 			'large'     => __( 'Large', 'adpresso' ),
 			'full'      => __( 'Full Size', 'adpresso' ),
 		];
+	}
+
+	/**
+	 * Get the field registry based on the post-type.
+	 *
+	 * @param Entity $entity
+	 *
+	 * @return AbstractFieldRegistry|null
+	 */
+	public static function get_field_registry( Entity $entity ): ?AbstractFieldRegistry {
+		$post = $entity->get_post();
+
+		if ( $entity instanceof Ad || $post->post_type === Constants::POST_TYPE_AD ) {
+			return AdFieldRegistry::get();
+		} elseif ( $entity instanceof Placement || $post->post_type === Constants::POST_TYPE_PLACEMENT ) {
+			return PlacementFieldRegistry::get();
+		} elseif ( $entity instanceof Group || $post->post_type === Constants::POST_TYPE_GROUP ) {
+			return GroupFieldRegistry::get();
+		}
+
+		return null;
+	}
+
+	/**
+	 * Creates an AdPresso entity object based on the WP_Post object or a Post-ID.
+	 *
+	 * This is the central factory method, to load entities from posts.
+	 *
+	 * @param int|WP_Post $post The post-ID or the WP_Post object.
+	 *
+	 * @return Entity|null The entity object or null in case of error.
+	 * @throws Exception
+	 */
+	public static function get_entity_from_post( int|WP_Post $post, $process_data = true ): ?Entity {
+		if ( is_int( $post ) ) {
+			$post = get_post( $post );
+		}
+
+		if ( ! $post instanceof WP_Post ) {
+			return null;
+		}
+
+		return match ( $post->post_type ) {
+			Constants::POST_TYPE_AD => adpresso_get_ad_repository()->get( $post->ID, $process_data ),
+			Constants::POST_TYPE_GROUP => adpresso_get_group_repository()->get( $post->ID, $process_data ),
+			Constants::POST_TYPE_PLACEMENT => adpresso_get_placement_repository()->get( $post->ID, $process_data ),
+			default => null,
+		};
 	}
 
 	/**
@@ -88,6 +196,160 @@ final class Util {
 	}
 
 	/**
+	 * Get the modal entity URL.
+	 *
+	 * @param string $list_slug
+	 * @param int    $entity_id
+	 * @param string $tab
+	 *
+	 * @return string
+	 */
+	public static function get_entity_edit_url( string $list_slug, int $entity_id, string $tab = '' ): string {
+		$list_table_page = 'adpresso-list-tables';
+
+		// Basis: admin.php
+		$base = admin_url( 'admin.php' );
+
+		$args = [
+			'page'        => $list_table_page,
+			'action'      => 'edit',
+			'entity_type' => $list_slug,
+			'entity_id'   => $entity_id,
+		];
+
+		if ( $tab !== '' ) {
+			$args['tab'] = $tab;
+		} elseif ( isset( $_GET['page'] ) && $_GET['page'] === $list_table_page ) {
+			// Keep tab if possible.
+			if ( isset( $_GET['tab'] ) && $_GET['tab'] !== '' ) {
+				$args['tab'] = sanitize_key( $_GET['tab'] );
+			}
+		} else {
+			// If we are not on the list table.
+			// Default: Set tab to the specific list-slug (e.g. 'ads').
+			$args['tab'] = $list_slug;
+		}
+
+		return add_query_arg( $args, $base );
+	}
+
+	/**
+	 * Checks if the current admin screen belongs to AdPresso.
+	 *
+	 * @return bool
+	 */
+	public static function is_adpresso_admin_screen(): bool {
+		if ( ! function_exists( 'get_current_screen' ) ) {
+			return false;
+		}
+
+		$screen = get_current_screen();
+		if ( ! $screen ) {
+			return false;
+		}
+
+		// CPT list tables and edit screens.
+		$adpresso_post_types = [
+			Constants::POST_TYPE_AD,
+			Constants::POST_TYPE_GROUP,
+			Constants::POST_TYPE_PLACEMENT,
+		];
+		if ( in_array( $screen->post_type, $adpresso_post_types, true ) ) {
+			return true;
+		}
+
+		// Custom admin pages (like Settings, Tools, or list table).
+		if ( str_contains( $screen->id, 'adpresso' ) ) {
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Format a number into a localized short form (k, M, B).
+	 *
+	 * Examples (de_DE with precision = 1):
+	 * 950 -> 950
+	 * 1200 -> 1,2k
+	 * 3000 -> 3,0k
+	 * 3500 -> 3,5k
+	 * 15000 -> 15,0k
+	 * 1200000 -> 1,2M
+	 *
+	 * @param float|int $number
+	 * @param int       $precision
+	 *
+	 * @return string
+	 */
+	public static function format_number_short_localized( float|int $number, int $precision = 1 ): string {
+
+		if ( ! \is_numeric( $number ) ) {
+			return '0';
+		}
+
+		$number = (float) $number;
+		$abs    = \abs( $number );
+		$sign   = $number < 0 ? '-' : '';
+
+		if ( $abs >= 1000000000 ) {
+			$value  = $abs / 1000000000;
+			$suffix = 'B';
+		} elseif ( $abs >= 1000000 ) {
+			$value  = $abs / 1000000;
+			$suffix = 'M';
+		} elseif ( $abs >= 1000 ) {
+			$value  = $abs / 1000;
+			$suffix = 'k';
+			if ( $abs >= 100000 ) {
+				$precision = 0;
+			}
+		} else {
+			// No decimal places under 1000, WP localises without suffix.
+			return $sign . \number_format_i18n( $abs, 0 );
+		}
+
+		// number_format_i18n is using automatically the WP language settings for comma, points.
+		$formatted = \number_format_i18n( $value, $precision );
+
+		return $sign . $formatted . $suffix;
+	}
+
+	/**
+	 * Generates a manual link to wpadpresso.com
+	 *
+	 * @param string $url
+	 * @param string $text
+	 *
+	 * @return string
+	 */
+	public static function create_manual_link( string $url, string $text = '' ): string {
+		$text = $text ?: __( 'Learn more.', 'adpresso' );
+
+		return sprintf(
+			'<a href="%s" title="%s" rel="noopener noreferrer" target="_blank" class="adpresso-manual-link">%s</a>', esc_url( $url ), esc_html( $text ), '<span class="dashicons dashicons-welcome-learn-more"></span>' //esc_html( $text )
+		);
+	}
+
+	/**
+	 * Round smart and show one decimal place when the value is lower 10.
+	 *
+	 * @param float $number
+	 *
+	 * @return string
+	 */
+	public static function round_smart_i18n( float $number ): string {
+
+		$rounded = round( $number, 1 );
+
+		if ( abs( $rounded ) >= 10 ) {
+			return number_format_i18n( (int) round( $rounded, 0 ), 0 );
+		}
+
+		return number_format_i18n( $rounded, 1 );
+	}
+
+	/**
 	 * Generates a secure frontend prefix.
 	 *
 	 * @param int $len
@@ -100,10 +362,10 @@ final class Util {
 			$host = substr( $host, 4 );
 		}
 
-		// Domain-Label bestimmen (mit einfachen Ausnahmen für 2-teilige Suffixe).
-		$labels = $host ? explode( '.', $host ) : [];
-		$two_part_suffixes = ['co.uk','org.uk','ac.uk','gov.uk','com.au','net.au','com.br','com.ar','co.jp','co.kr','co.nz','co.in','com.sg','com.tr','com.mx','com.cn'];
-		$baseLabel = 'site';
+		// Define domain label with some exclusions for 2-part suffixes.
+		$labels            = $host ? explode( '.', $host ) : [];
+		$two_part_suffixes = [ 'co.uk', 'org.uk', 'ac.uk', 'gov.uk', 'com.au', 'net.au', 'com.br', 'com.ar', 'co.jp', 'co.kr', 'co.nz', 'co.in', 'com.sg', 'com.tr', 'com.mx', 'com.cn' ];
+		$baseLabel         = 'site';
 		if ( $labels ) {
 			$last2 = implode( '.', array_slice( $labels, -2 ) );
 			if ( count( $labels ) >= 3 && in_array( $last2, $two_part_suffixes, true ) ) {
@@ -113,14 +375,14 @@ final class Util {
 			}
 		}
 
-		// Nur a-z0-9 und '-' zulassen, Mehrfach-'-' kürzen.
+		// Only allow a-z and 0-9 and remove multiple '-'.
 		$baseLabel = preg_replace( '/[^a-z0-9-]+/', '-', $baseLabel );
 		$baseLabel = trim( preg_replace( '/-+/', '-', $baseLabel ), '-' );
 		if ( $baseLabel === '' ) {
 			$baseLabel = 'site';
 		}
 
-		// Kürzel bilden: erst Initialen aus Bindestrich-getrennten Teilen, dann auffüllen.
+		// Create tokens.
 		$parts = array_values( array_filter( explode( '-', $baseLabel ) ) );
 		$code  = '';
 		foreach ( $parts as $p ) {
@@ -128,14 +390,15 @@ final class Util {
 				$code .= $p[0];
 			}
 		}
-		// Falls zu kurz, mit weiteren Buchstaben aus dem ersten Teil auffüllen.
+
+		// If it's too short, fill with more letters.
 		if ( strlen( $code ) < $len ) {
 			$fillFrom = $parts[0] ?? $baseLabel;
-			$code    .= substr( $fillFrom, 1, max( 0, $len - strlen( $code ) ) );
+			$code     .= substr( $fillFrom, 1, max( 0, $len - strlen( $code ) ) );
 		}
 
-		// Start mit Buchstabe erzwingen, Länge fixieren, Fallback auffüllen.
-		if ( $code === '' || !ctype_alpha( $code[0] ) ) {
+		// Force to start with a letter.
+		if ( $code === '' || ! ctype_alpha( $code[0] ) ) {
 			$code = 'x' . $code;
 		}
 		$code = substr( $code, 0, $len );

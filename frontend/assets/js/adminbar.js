@@ -1,345 +1,517 @@
 /**
- * AdPresso Admin Bar Debugger Frontend Logic
- * ======================================
- *
- * Reads the debug data provided by the backend via wp_localize_script ('adpressoData').
- * Refreshes the WordPress Admin Bar entries for AdPresso Placements:
- * sets CSS classes based on the backend status (ssr, js, skipped, hook_fired).
- * Adds data attributes for skipped elements.
- * adds type badges for placements and items (Ads/Groups).
- * shows basic info about the linked item.
- * Lists candidate ads for groups.
+ * AdPresso Admin Bar Debugger
  */
 document.addEventListener( 'DOMContentLoaded', () => {
 
-	if ( typeof window.adpressoData === 'undefined' ) {
-		// Stop, when debug mode is not active or data is missing.
+	const w = window;
+	if ( typeof w.adpressoData === 'undefined' ) {
 		return;
 	}
+
 	const {
-		frontendPrefix: frontendPrefix = 'adpresso',
-		adpressoDebugActive,
-		adpressoDebugData:           data,
-		adpressoFiredHookPlacements: firedHooks
-	} = window.adpressoData;
+		frontendPrefix = 'adpresso',
+		adpressoDebugData:           debugData,
+		adpressoDebugActive:         debugLevel,
+		adpressoFiredHookPlacements: firedHooks = []
+	} = w.adpressoData;
 
-	if ( !adpressoDebugActive || !data || !firedHooks ) {
-		return;
-	}
-	const adminBar = document.getElementById( 'wp-admin-bar-adpresso-debug-default' );
-
-	// Stop, when no admin bar found.
-	if ( !adminBar ) {
-		console.error( 'AdPresso Debug Bar JS: Could not find the main debug list (#wp-admin-bar-adpresso-debug-default).' );
+	if ( !debugData || debugLevel < 1 ) {
 		return;
 	}
 
-	console.log( 'AdPresso Debug Bar JS: Initializing...', {data, firedHooks} );
+	// --- Helper Functions ---
+	const el = ( tag, className = '', text = '' ) => {
+		const element = document.createElement( tag );
+		if ( className ) {
+			element.className = className;
+		}
+		if ( text ) {
+			element.textContent = text;
+		}
+		return element;
+	};
 
-	/**
-	 * Helper function to create a type badge span element.
-	 *
-	 * @param {string} type - the type (e.g. 'header', 'ad', 'group').
-	 * @param {boolean} isItem - True, when it's an item badge
-	 * @returns {HTMLElement|null} - The badge element.
-	 */
-	function createTypeBadge( type, isItem = false ) {
-		if ( !type ) {
+	const icon = ( iconClass, tooltip = '' ) => {
+		const i = el( 'span', `dashicons ${iconClass}` );
+		if ( tooltip ) {
+			i.title = tooltip;
+		}
+		return i;
+	};
+
+	const createEditBtn = ( url, tooltip = 'Edit in Backend' ) => {
+		if ( !url ) {
 			return null;
 		}
-		const badge = document.createElement( 'span' );
-		const className = type.toLowerCase().replace( /[^a-z0-9]+/g, '-' );
-		// Set classes: base class, type-specific class, item marker
-		badge.className = `adpresso-debug-badge adpresso-debug-type-badge adpresso-debug-type-${className}`;
-		if ( isItem ) {
-			badge.classList.add( 'adpresso-debug-item-badge' );
+		const a = el( 'a', 'adpresso-edit-link' );
+		a.href = url;
+		a.target = '_blank';
+		a.append( icon( 'dashicons-edit', tooltip ) );
+		a.onclick = ( e ) => e.stopPropagation();
+		return a;
+	};
+
+	/**
+	 * Check if the output hook was fired.
+	 */
+	const hasHookFired = ( entry ) => {
+		// Check db_id and uid for virtual items.
+		const id = entry.db_id || entry.uid;
+		return firedHooks.includes( id ) || firedHooks.includes( parseInt( id ) ) || firedHooks.includes( String( id ) );
+	};
+
+	/**
+	 * Creates the tooltip for the entity.
+	 *
+	 * @param entry
+	 * @param liveStatus
+	 */
+	const buildTooltip = ( entry, liveStatus = null ) => {
+		let lines = [];
+		lines.push( `Placement #${entry.db_id || entry.uid}: ${entry.title}` );
+
+		const exec = entry.execution || {};
+		const status = liveStatus || exec.status;
+		const hookFired = hasHookFired( entry );
+		const isSkipped = exec.status === 'skipped';
+
+		// Check status.
+		if ( isSkipped ) {
+			lines.push( `❌ SKIPPED: ${exec.skip_reason || entry.data.skip_reason || 'Condition check failed (Unknown reason)'}` );
+		} else if ( exec.status === 'success' && !hookFired && !liveStatus ) {
+			lines.push( `⚠️ WARNING: Output Hook did not fire!` );
+			lines.push( `   The placement is valid and active, but the theme hook` );
+			lines.push( `   was not called on this page.` );
+		} else if ( exec.status === 'success' || status === 'rendered' ) {
+			lines.push( `✅ Status: Success (${exec.output_mode || 'SSR'})` );
+		} else if ( status === 'fallback' ) {
+			lines.push( `⚠️ FALLBACK: Primary item failed. Using fallback.` );
 		} else {
-			badge.classList.add( 'adpresso-debug-placement-badge' );
-		}
-		badge.textContent = type;
-		return badge;
-	}
-
-	/**
-	 * Creates an action icon span element (Dashicon) with classes instead of inline styles.
-	 *
-	 * @param {string} className - Additional class for the icon (e.g. 'adpresso-debug-edit-icon').
-	 * @param {string} dashicon - The dashicon class name (e.g. 'dashicons-edit').
-	 * @param {string} title - The tooltip title for the icon.
-	 * @returns {HTMLElement} - The icon element.
-	 */
-	function createActionIcon( className, dashicon, title ) {
-		const icon = document.createElement( 'span' );
-		icon.className = `adpresso-debug-action-icon ${className} dashicons ${dashicon}`;
-		icon.title = title;
-
-		return icon;
-	}
-
-	/**
-	 * Adds basic info to the successfully processed item (Ad/Group).
-	 * @param {Element} parentLiNode - The <li> element of the Admin Bar.
-	 * @param {object} item - debug data for the processed item.
-	 * @param {Element} titleElement - The element (.ab-item > .adpresso-debug-title-area) to append info/badges to.
-	 */
-	function appendItemInfo( parentLiNode, item, titleElement ) {
-		const infoSpan = document.createElement( 'span' );
-		infoSpan.className = 'adpresso-debug-item-info adpresso-debug-col adpresso-debug-col-4';
-		infoSpan.textContent = `➔ ${item.type === 'group' ? 'Group' : 'Ad'} #${item.id}: ${item.name || '(No Name)'}`;
-		titleElement.appendChild( infoSpan );
-
-		const itemBadge = createTypeBadge( item.type, true );
-		if ( itemBadge ) {
-			titleElement.appendChild( itemBadge );
+			lines.push( `ℹ️ Status: ${exec.status}` );
 		}
 
-		// Anzeigenliste für Gruppen
-		if ( item.type === 'group' && Array.isArray( item.candidate_ads ) && item.candidate_ads.length > 0 ) {
-			parentLiNode.classList.add( 'adpresso-debug-group-item' );
-			const adList = document.createElement( 'ul', {class: 'adpresso-debug-ad-list'} );
-			item.candidate_ads.forEach( ad => {
-				if ( !ad || typeof ad !== 'object' ) {
-					return;
-				}
-				const listItem = document.createElement( 'li', {'data-ad-id': ad.id} );
-				listItem.classList.add( 'adpresso-debug-ad-item', 'debug-ad-status-pending' );
-				const textNode = document.createTextNode( `↳ Ad #${ad.id}: ${ad.name || '(No Name)'} ` );
-				listItem.appendChild( textNode );
-				const adBadge = createTypeBadge( ad.type, true );
-				if ( adBadge ) {
-					listItem.appendChild( adBadge );
-				}
-				// Add edit icon
-				const actionsContainer = document.createElement( 'div' );
-				actionsContainer.className = 'adpresso-debug-actions';
-				const editIcon = createActionIcon( 'adpresso-debug-edit-icon', 'dashicons-edit', 'Edit Item' );
-				editIcon.addEventListener( 'click', ( e ) => {
-					e.preventDefault();
-					e.stopPropagation();
-					window.open( `/wp-admin/post.php?post=${ad.id}&action=edit`, '_blank' );
-				} );
-				actionsContainer.appendChild( editIcon );
-				listItem.appendChild( actionsContainer );
-				adList.appendChild( listItem );
-			} );
-			// Füge Liste nach dem Haupt-DIV (.ab-item) innerhalb des LI ein
-			const abItemElement = parentLiNode.querySelector( '.adpresso-debug-content-wrapper' );
-			if ( abItemElement && abItemElement.parentNode === parentLiNode ) {
-				parentLiNode.insertBefore( adList, abItemElement.nextSibling );
-			} else {
-				parentLiNode.appendChild( adList );
+		if ( entry.payload ) {
+			const p = entry.payload;
+			if ( entry.payload.info ) {
+				const i = entry.payload.info;
+				lines.push( `⚙️ Group Config: Mode=${i.output}, Visible ads=${i.visible_ads}, Random=${i.random}` );
 			}
-		}
-	}
-
-	/**
-	 * Adds info to the skipped item (Ad/Group) in the Admin Bar.
-	 *
-	 * @param {Element} parentLiNode - The <li> element of the Admin Bar.
-	 * @param {object} item - Debug data for the skipped item.
-	 * @param {Element} titleElement - The element (.ab-item > .adpresso-debug-title-area) to append info/badges to.
-	 */
-	function appendSkippedItemInfo( parentLiNode, item, titleElement ) {
-		const info = document.createElement( 'span', {class: 'adpresso-debug-item-info-skipped'} );
-		info.textContent = `(Item: ${item.type === 'group' ? 'Group' : 'Ad'} #${item.id}: ${item.name || '(No Name)'})`;
-		titleElement.appendChild( info );
-
-		const badge = createTypeBadge( item.type, true );
-		if ( badge ) {
-			titleElement.appendChild( badge );
-		}
-	}
-
-	// Update the Admin Bar entries for each placement
-	for ( const placementId in data ) {
-		if ( Object.hasOwnProperty.call( data, placementId ) ) {
-			const placement = data[placementId];
-			const nodeId = `wp-admin-bar-adpresso-debug-pl-${placementId}`;
-			const nodeElement = document.getElementById( nodeId );
-
-			if ( !nodeElement ) {
-				continue;
-			}
-
-			const contentElement = nodeElement.querySelector( '.ab-item' );
-			if ( !contentElement ) {
-				continue;
-			}
-
-			nodeElement.classList.add( 'adpresso-debug-item' );
-			if ( nodeElement.classList.contains( 'menupop' ) ) {
-				nodeElement.classList.add( 'menupop' );
-			}
-
-			nodeElement.removeAttribute( 'data-reason' );
-			const baseTitle = nodeElement.getAttribute( 'title' )?.split( '\nReason:' )[0].split( '\nNote:' )[0] || '';
-			nodeElement.setAttribute( 'title', baseTitle );
-			if ( contentElement ) {
-				contentElement.setAttribute( 'title', baseTitle );
-			}
-
-			const outputMode = placement.output_mode || 'unknown';
-			const hookDidFire = firedHooks.includes( Number( placementId ) ) || outputMode === 'js';
-			let statusClass = `debug-status-${outputMode.toLowerCase()}`;
-			let finalReason = placement.skip_reason || '';
-			let isErrorState = (outputMode === 'skipped');
-			const processed = (outputMode === 'ssr' || outputMode === 'js');
-
-			if ( processed && !hookDidFire ) {
-				statusClass = 'debug-status-hook-not-fired';
-				isErrorState = true;
-				finalReason = 'Note: Output hook did not fire.';
-				nodeElement.classList.add( 'debug-hook-not-fired' );
-			}
-
-			const skipReason = nodeElement.getAttribute( 'data-reason' );
-			if ( skipReason && !isErrorState && outputMode !== 'skipped' ) {
-				statusClass = 'debug-status-skipped-frontend';
-				isErrorState = true;
-				finalReason = skipReason;
-			}
-
-			nodeElement.classList.add( statusClass );
-
-			if ( finalReason ) {
-				nodeElement.setAttribute( 'data-reason', finalReason );
-				nodeElement.setAttribute( 'title', `${baseTitle}\nReason: ${finalReason}` );
-				if ( contentElement ) {
-					contentElement.setAttribute( 'title', `${baseTitle}\nReason: ${finalReason}` );
+			lines.push( `📦 Payload: ${p.type.toUpperCase()} #${p.id} (${p.status})` );
+			if ( p.status !== 'valid' && p.checks ) {
+				const failed = Object.entries( p.checks ).filter( ( [k, v] ) => !v ).map( ( [k] ) => k ).join( ', ' );
+				if ( failed ) {
+					lines.push( `   Failed Checks: ${failed}` );
 				}
 			}
-
-			if ( isErrorState ) {
-				nodeElement.classList.add( 'debug-text-red', 'debug-strikethrough' );
-			} else if ( processed && hookDidFire && !skipReason ) {
-				nodeElement.classList.add( 'debug-text-green' );
-			}
-
-			// Remove potentially old dynamically added elements
-			nodeElement.querySelectorAll( '.adpresso-debug-type-badge, .adpresso-debug-item-info, .adpresso-debug-item-info-skipped, .adpresso-debug-ad-list, .adpresso-debug-actions' ).forEach( el => el.remove() );
-
-			const col2 = document.createElement( 'span' );
-			col2.classList.add( 'adpresso-debug-col', 'adpresso-debug-col-2' );
-			col2.appendChild( document.createTextNode( ' (' + outputMode.toUpperCase() + ')' ) );
-			contentElement.appendChild( col2 );
-
-			const col3 = document.createElement( 'span' );
-			col3.classList.add( 'adpresso-debug-col', 'adpresso-debug-col-3' );
-			const placementBadge = createTypeBadge( placement.type, false );
-			if ( placementBadge ) {
-				col3.appendChild( placementBadge );
-
-			}
-			contentElement.appendChild( col3 );
-
-			if ( placement.item && processed && hookDidFire && !isErrorState ) {
-				appendItemInfo( nodeElement, placement.item, contentElement );
-			} else if ( placement.item && outputMode === 'skipped' ) {
-				appendSkippedItemInfo( nodeElement, placement.item, contentElement );
-			}
-
-			const actionsContainer = document.createElement( 'div' );
-			actionsContainer.className = 'adpresso-debug-actions';
-			actionsContainer.style.marginLeft = 'auto';
-
-			const editIcon = createActionIcon( 'adpresso-debug-edit-icon', 'dashicons-edit', 'Edit Placement' );
-			actionsContainer.appendChild( editIcon );
-
-			if ( processed && placement.data.frontend_config_data.should_wrap && placement.public_id ) {
-				const jumpIcon = createActionIcon( 'adpresso-debug-jump-icon', 'dashicons-redo', 'Jump to Placement' );
-				jumpIcon.setAttribute( 'data-jump-target-id', placement.public_id );
-				actionsContainer.appendChild( jumpIcon );
-			}
-			nodeElement.appendChild( actionsContainer );
-
-		}
-	}
-
-	// Listener for edit/jump icons
-	adminBar.addEventListener( 'click', ( event ) => {
-		const target = event.target;
-
-		// Edit Icon Click
-		if ( target.matches( '.adpresso-debug-edit-icon' ) ) {
-			event.preventDefault();
-			event.stopPropagation();
-			const parentLi = target.closest( 'li.adpresso-debug-item' );
-			const editUrl = parentLi?.dataset.editUrl;
-			if ( editUrl ) {
-				window.open( editUrl, '_blank' );
-			} else {
-				console.error( 'AdPresso Debug Bar JS: Edit URL not found on parent LI.' );
-			}
 		}
 
-		// Jump Icon Click
-		if ( target.matches( '.adpresso-debug-jump-icon' ) ) {
-			event.preventDefault();
-			event.stopPropagation();
-			const publicId = target.dataset.jumpTargetId;
-			if ( publicId ) {
-				const wrapperSelector = `wpap-pl-${publicId}`;
-				const placeholderSelector = `#adpresso-pl-${publicId}`;
-				let targetElement = document.getElementById( wrapperSelector );
-				if ( !targetElement ) {
-					targetElement = document.getElementById( placeholderSelector.substring( 1 ) );
-				}
+		return lines.join( '\n' );
+	};
 
-				if ( targetElement ) {
-					targetElement.scrollIntoView( {behavior: 'smooth', block: 'center'} );
-					targetElement.style.transition = 'outline 0.1s ease-in-out';
-					targetElement.style.outline = '3px solid blue';
-					setTimeout( () => {
-						if ( targetElement ) {
-							targetElement.style.outline = '';
-						}
-					}, 1500 );
+	// --- Render Components ---
+	const renderHeader = ( entry ) => {
+		const header = el( 'div', 'adpresso-debug-header' );
+		const virtual = !entry.db_id;
+
+		// 1. ID & Title
+		if ( virtual ) {
+			header.append( el( 'span', 'adpresso-id', `#Virtual` ) );
+		} else {
+			header.append( el( 'span', 'adpresso-id', `#${entry.db_id}` ) );
+			header.append( el( 'span', 'adpresso-title', entry.title || '(No Title)' ) );
+		}
+
+		// 2. Badges
+		const exec = entry.execution || {};
+
+		// A. Placement Type Badge (Header, Content, Footer...)
+		if ( entry.badge && entry.badge.type && !virtual ) {
+			const typeClass = entry.badge.type.toLowerCase().replace( /[^a-z0-9]/g, '-' );
+			header.append( el( 'span', `adpresso-badge type-${typeClass}`, entry.badge.label || entry.badge.type ) );
+		}
+
+		// B. Output Mode Badge
+		if ( exec.output_mode ) {
+			const mode = exec.output_mode.toUpperCase();
+			header.append( el( 'span', `adpresso-badge is-${exec.output_mode}`, mode ) );
+		}
+
+		// C. Trigger Badge (Shortcode/Block)
+		if ( exec.trigger && !['ssr', 'unknown'].includes( exec.trigger ) ) {
+			let triggerLabel = exec.trigger.replace( 'manual_', '' );
+			// Klasse is-trigger hinzugefügt für besseres Styling
+			header.append( el( 'span', `adpresso-badge is-trigger`, triggerLabel ) );
+		}
+
+		// 3. Actions
+		const actions = el( 'div', 'adpresso-actions' );
+		const nodeId = `wp-admin-bar-adpresso-debug-pl-${entry.uid}`;
+
+		if ( entry.edit_url ) {
+			const editBtn = createEditBtn( entry.edit_url, 'Edit Placement' );
+			actions.append( editBtn );
+		}
+
+		// Jump Icon
+		if ( entry.public_id && exec.status === 'success' && hasHookFired( entry ) ) {
+			const jumpBtn = icon( 'dashicons-visibility', 'Scroll to element' );
+			jumpBtn.onclick = ( e ) => {
+				e.preventDefault();
+				const selector = `[data-${frontendPrefix}-wrap="${entry.public_id}"], .${frontendPrefix}-w-${entry.public_id}`;
+				const el = document.querySelector( selector );
+				if ( el ) {
+					el.scrollIntoView( {behavior: 'smooth', block: 'center'} );
+					el.classList.add( 'adpresso-debug-highlight' );
+					setTimeout( () => el.classList.remove( 'adpresso-debug-highlight' ), 2000 );
 				} else {
-					alert( `AdPresso: Placement element for #${publicId} not found on the page.` );
+					alert( 'Element not found in DOM. It might be hidden via CSS or not rendered yet.' );
+				}
+			};
+			actions.append( jumpBtn );
+		}
+
+		header.append( actions );
+		return header;
+	};
+
+	/**
+	 * Renders the payload of an entity.
+	 *
+	 * @param payload
+	 * @returns {*|null}
+	 */
+	const renderPayload = ( payload ) => {
+		if ( !payload ) {
+			return null;
+		}
+
+		const statusIcon = payload.status === 'valid' ? 'dashicons-yes' : 'dashicons-warning';
+
+		const wrapper = el( 'div', `adpresso-debug-payload status-${payload.status}` );
+		wrapper.append( icon( statusIcon ) );
+
+		const typeLabel = payload.type === 'group' ? 'Group' : 'Ad';
+		wrapper.append( el( 'span', '', `${typeLabel} #${payload.id}: ${payload.title}` ) );
+
+		if ( payload.info ) {
+			const infoText = `Mode: ${payload.info.output} | Visible ads: ${payload.info.visible_ads}`;
+			wrapper.append( el( 'span', 'adpresso-group-info', infoText ) );
+		}
+
+		if ( payload.edit_url ) {
+			const editBtn = createEditBtn( payload.edit_url, `Edit ${typeLabel}` );
+			editBtn.style.marginLeft = '8px';
+			wrapper.append( editBtn );
+		}
+
+		if(payload.skip_reason) {
+			wrapper.append( el( 'span', 'adpresso-skip-reason', `Skip reason: ${payload.skip_reason}` ) );
+		}
+
+		return wrapper;
+	};
+
+	/**
+	 * Render group candidates.
+	 *
+	 * @param logic
+	 * @param placementUid
+	 * @returns {*|null}
+	 */
+	const renderCandidates = ( logic, placementUid ) => {
+		if ( !logic || !logic.candidates || !logic.candidates.length ) {
+			return null;
+		}
+
+		const ul = el( 'ul', 'adpresso-candidate-list' );
+		ul.id = `adpresso-candidates-${placementUid}`;
+
+		logic.candidates.forEach( ad => {
+			const isRejected = ad.status.startsWith( 'rejected' );
+			const li = el( 'li', isRejected ? 'status-rejected' : 'status-selected' );
+			li.id = `adpresso-candidate-${placementUid}-${ad.id}`;
+
+			const ico = isRejected ? '❌' : '✅';
+			li.append( el( 'span', 'candidate-icon', ico ) );
+
+			li.append( el( 'span', 'candidate-title', `#${ad.id} ${ad.title}` ) );
+
+			if ( ad.reason ) {
+				let reasonText = ad.reason;
+				if ( !isRejected ) {
+					reasonText = reasonText.replace( ' -> Selected', '' );
+				}
+
+				li.append( el( 'span', 'candidate-reason', reasonText ) );
+			}
+
+			if ( ad.edit_url ) {
+				li.append( createEditBtn( ad.edit_url, 'Edit Ad' ) );
+			}
+
+			li.title = `Status: ${ad.status}`;
+			ul.append( li );
+		} );
+
+		return ul;
+	};
+
+	/**
+	 * Update a debug node.
+	 *
+	 * @param entry
+	 */
+	const updateDebugNode = ( entry ) => {
+		const nodeId = `wp-admin-bar-adpresso-debug-pl-${entry.id}`;
+		let li = document.getElementById( nodeId );
+
+		if ( !li ) {
+			const debugMenuRoot = document.querySelector( '#wp-admin-bar-adpresso-debug' );
+			const parentList = debugMenuRoot ? debugMenuRoot.querySelector( '.ab-submenu' ) : null;
+			if ( parentList ) {
+				li = el( 'li', 'adpresso-debug-item' );
+				li.id = nodeId;
+				li.append( el( 'div', 'ab-item' ) );
+				parentList.append( li );
+			} else { return; }
+		}
+
+		const container = li.querySelector( '.ab-item' );
+		container.innerHTML = '';
+		container.className = 'ab-item adpresso-debug-container';
+		container.title = buildTooltip( entry );
+		li.classList.remove( 'is-skipped', 'is-error', 'is-success', 'is-warning', 'hook-not-fired' );
+
+		let visualStatus = 'is-success'; // Default
+		const exec = entry.execution || {};
+		const hookFired = hasHookFired( entry );
+
+		// The status is 'pending' initially, when the output mode is 'js'
+		if ( exec.output_mode === 'js' ) {
+			visualStatus = 'is-pending';
+		}
+
+		const isUnused = (exec.status === 'skipped') || (exec.status === 'success' && !hookFired);
+
+		if ( exec.status === 'skipped' ) {
+			visualStatus = 'is-skipped';
+		} else if ( exec.status === 'error' ) {
+			visualStatus = 'is-error';
+		} else if ( exec.status === 'success' && !hookFired && exec.output_mode !== 'js' ) {
+			// Warn when successfully processed but not fired.
+			visualStatus = 'is-warning';
+			li.classList.add( 'hook-not-fired' );
+		}
+
+		if ( isUnused ) {
+			li.classList.add( 'is-unused' );
+		}
+
+		li.classList.add( visualStatus );
+
+		// Rendering
+		container.append( renderHeader( entry ) );
+
+		if ( entry.payload ) {
+			const plNode = renderPayload( entry.payload );
+			if ( plNode ) {
+				container.append( plNode );
+			}
+
+			if ( entry.payload.type === 'group' && entry.payload.group_logic ) {
+				const cNode = renderCandidates( entry.payload.group_logic, entry.uid );
+				if ( cNode ) {
+					container.append( cNode );
 				}
 			}
+		}
+	};
+
+	// --- Execution ---
+	Object.values( debugData ).forEach( entry => {
+		if ( entry && entry.uid ) {
+			updateDebugNode( entry );
 		}
 	} );
 
-	// Listener for Placement Toggle
-	const placementToggle = document.getElementById( 'wp-admin-bar-adpresso-debug-toggle-placements' );
-	if ( placementToggle ) {
-		placementToggle.addEventListener( 'click', ( event ) => {
-			event.preventDefault();
-			event.stopPropagation();
-			const placements = document.querySelectorAll( 'li.debug-strikethrough' );
-			placements.forEach( placement => {
-				if ( placement.style.display === 'none' ) {
-					placement.style.display = '';
+	const initLiveListeners = () => {
+		if ( !w.AdPresso || !w.AdPresso.events ) {
+			return;
+		}
+
+		// 1. Placement Status Updates (Processing, Skipped, Rendered, Fallback)
+		w.AdPresso.events.on( 'adpresso:debugStatusUpdate', ( e ) => {
+			const {placementId, status, reason, hookFired} = e.detail;
+
+			console.log( `📨 AdminBar received PLACEMENT update: #${placementId} -> ${status}`, reason );
+
+			// Find the correct li element (we are looking for ID or UID)
+			const li = document.querySelector( `li[id$="-pl-${placementId}"], li[id$="-pl-virtual_${placementId}"]` );
+
+			if ( !li ) {
+				console.warn( `⚠️ AdminBar: LI for Placement #${placementId} not found in DOM.` );
+				return;
+			}
+
+			if ( hookFired ) {
+				li.classList.remove( 'is-unused' );
+
+				const container = li.querySelector( '.adpresso-debug-container' );
+				if ( container ) {
+					let currentTitle = container.getAttribute( 'title' ) || '';
+					currentTitle = currentTitle.replace( /⚠️ WARNING: Output Hook did not fire![\s\S]*?(?=📦 Payload:)/, '' );
+					container.setAttribute( 'title', currentTitle );
+				}
+			}
+
+			// Update Class
+			li.classList.remove( 'is-pending', 'is-success', 'is-error', 'is-skipped', 'is-fallback' );
+
+			if ( status === 'skipped' ) {
+				li.classList.add( 'is-skipped' );
+				// Update the reason in the title.
+				const titleSpan = li.querySelector( '.adpresso-title' );
+				if ( titleSpan ) {
+					titleSpan.style.textDecoration = 'line-through';
+				}
+
+			} else if ( status === 'error' ) {
+				li.classList.add( 'is-error' );
+			} else if ( status === 'rendered' || status === 'displayed_js' ) {
+				li.classList.add( 'is-success' );
+			} else if ( status === 'processing_frontend' ) {
+				li.classList.add( 'is-pending' );
+			} else if ( status === 'rendered_fallback' ) {
+				// FALLBACK DETECTED!
+				li.classList.add( 'is-fallback' );
+			}
+
+			// Tooltip Update (append reason)
+			const container = li.querySelector( '.ab-item' );
+			if ( container ) {
+				let currentTitle = container.title || '';
+				container.title = `${currentTitle}\n[JS Live]: ${status.toUpperCase()} - ${reason}`;
+			}
+		} );
+
+		// 2. Ad Status Updates (Validation, conditions, selection)
+		w.AdPresso.events.on( 'adpresso:debugAdStatusUpdate', ( e ) => {
+			const {placementId, adId, statusSuffix, reason} = e.detail;
+
+			console.log( `📨 AdminBar received AD update: P#${placementId} / Ad#${adId} -> ${statusSuffix}` );
+
+			// Find the placement li
+			const potentialUlIds = [
+				`adpresso-candidates-${placementId}`,          // Exact Match (e.g. for DB-IDs or when JS "virtual_" already have)
+				`adpresso-candidates-virtual_${placementId}`   // Fallback: When JS only sends hash but PHP added "virtual_" already
+			];
+
+			let ul = null;
+			for ( const id of potentialUlIds ) {
+				const found = document.getElementById( id );
+				if ( found ) {
+					ul = found;
+					break;
+				}
+			}
+
+			if ( !ul ) {
+				const placementLi = document.querySelector( `li[id*="-pl-${placementId}"], li[id*="-pl-virtual_${placementId}"]` );
+				if ( placementLi ) {
+					ul = placementLi.querySelector( 'ul.adpresso-candidate-list' );
+				}
+			}
+
+			if ( !ul ) {
+				console.warn( '⚠️ AdminBar: Candidate list UL not found.' );
+				return;
+			}
+
+			let candidateLi = ul.querySelector( `li[id$="-${adId}"]` );
+
+			if ( !candidateLi ) {
+				// FALLBACK: If not found, we add it.
+				console.log( '   Creating new LI for Ad', adId );
+				candidateLi = el( 'li', 'status-rejected' );
+				candidateLi.id = `adpresso-candidate-dynamic-${adId}`;
+				candidateLi.append( el( 'span', 'candidate-icon', '❓' ) );
+				candidateLi.append( el( 'span', 'candidate-title', `Ad #${adId} (JS)` ) );
+				ul.append( candidateLi );
+			}
+
+			// Update Icon & Class
+			const isSelected = statusSuffix === 'selected';
+			const isSkipped = statusSuffix.includes( 'skipped' ) || statusSuffix.includes( 'rejected' );
+
+			candidateLi.className = isSelected ? 'status-selected' : (isSkipped ? 'status-rejected' : '');
+
+			const iconSpan = candidateLi.querySelector( '.candidate-icon' );
+			if ( iconSpan ) {
+				iconSpan.textContent = isSelected ? '✅' : (isSkipped ? '❌' : 'ℹ️');
+			}
+
+			// Update Reason Text
+			let reasonSpan = candidateLi.querySelector( '.candidate-reason' );
+			if ( !reasonSpan ) {
+				reasonSpan = el( 'span', 'candidate-reason' );
+				candidateLi.append( reasonSpan );
+			}
+
+			reasonSpan.textContent = reason;
+			reasonSpan.classList.add( 'is-live-update' );
+
+			// Tooltip update
+			candidateLi.title = `[JS Live]: ${statusSuffix} - ${reason}`;
+		} );
+	};
+
+	// Start Listening
+	initLiveListeners();
+
+	// --- Toggles ---
+	const highlightBtn = document.getElementById( 'wp-admin-bar-adpresso-debug-highlight-toggle' );
+	if ( highlightBtn ) {
+		highlightBtn.onclick = ( e ) => {
+			e.preventDefault();
+			highlightBtn.classList.toggle( 'active' );
+			const isActive = highlightBtn.classList.contains( 'active' );
+			document.querySelectorAll( `[data-${frontendPrefix}-wrap], [class*="${frontendPrefix}-w-"]` ).forEach( el => {
+				el.classList.toggle( 'adpresso-debug-highlight', isActive );
+			} );
+		};
+	}
+
+	// 2. Show Unused
+	const toggleUnusedBtn = document.getElementById( 'wp-admin-bar-adpresso-debug-toggle-placements' );
+	const listContainer = document.getElementById( 'wp-admin-bar-adpresso-debug-default' );
+
+	if ( toggleUnusedBtn && listContainer ) {
+		// Change Text & Icon initial
+		const link = toggleUnusedBtn.querySelector( 'a' );
+		// Initial state: Hidden by default -> Button says "Show unused"
+		listContainer.classList.add( 'hide-unused-mode' );
+
+		if ( link ) {
+			link.innerHTML = '<span class="dashicons dashicons-visibility" style="margin-top:2px;"></span> Show unused placements';
+		}
+
+		toggleUnusedBtn.onclick = ( e ) => {
+			e.preventDefault();
+			// Toggle Class
+			listContainer.classList.toggle( 'hide-unused-mode' );
+
+			const isHiddenNow = listContainer.classList.contains( 'hide-unused-mode' );
+
+			// Update Button Text/Icon
+			if ( link ) {
+				if ( isHiddenNow ) {
+					link.innerHTML = '<span class="dashicons dashicons-visibility" style="margin-top:2px;"></span> Show unused placements';
+					toggleUnusedBtn.classList.remove( 'active' );
 				} else {
-					placement.style.display = 'none';
+					link.innerHTML = '<span class="dashicons dashicons-hidden" style="margin-top:2px;"></span> Hide unused placements';
+					toggleUnusedBtn.classList.add( 'active' );
 				}
-			} );
-		} );
+			}
+		};
 	}
-
-	// Listener for Highlight Toggle
-	const highlightToggle = document.getElementById( 'wp-admin-bar-adpresso-debug-highlight-toggle' );
-	if ( highlightToggle ) {
-		highlightToggle.addEventListener( 'click', ( event ) => {
-			event.preventDefault();
-			event.stopPropagation();
-			const isActive = highlightToggle.classList.toggle( 'active' );
-			const placementElements = document.querySelectorAll(
-				'[class*="' + frontendPrefix + '-placement-"], [id*="' + frontendPrefix + '-pl-"]'
-			);
-
-			placementElements.forEach( el => {
-				if (
-					el.matches( '[class*="' + frontendPrefix + '-placement-"]' ) ||
-					el.matches( '[id*="' + frontendPrefix + '-pl-"]' )
-				) {
-					el.classList.toggle( 'adpresso-debug-highlight', isActive );
-				}
-			} );
-		} );
-	}
-
-	console.log( 'AdPresso Debug Bar JS: Initialization complete.' );
-
 } );

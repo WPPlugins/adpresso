@@ -21,7 +21,7 @@
 
 	const testHoneypotScript = () => {
 		return typeof window.adpresso_adblocker_test === 'undefined';
-	}
+	};
 
 	async function detectAdblock() {
 		const baitBlocked = await testBaitMethod();
@@ -29,17 +29,17 @@
 	}
 
 	const executeCallbacks = ( result ) => {
-		while (callbacks.length) {
-			callbacks.shift()(result);
+		while ( callbacks.length ) {
+			callbacks.shift()( result );
 		}
-	}
+	};
 	window.adpresso = window.adpresso || {};
 	window.adpresso.checkAdblocker = function ( cb ) {
 		if ( isAdblockEnabled === null ) {
 			callbacks.push( cb );
 			detectAdblock().then( ( result ) => {
 				isAdblockEnabled = result;
-				executeCallbacks(result)
+				executeCallbacks( result );
 			} );
 		} else {
 			cb( isAdblockEnabled );

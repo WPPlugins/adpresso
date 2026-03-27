@@ -15,6 +15,7 @@ class JSONExporter extends AbstractExporter {
 
 	/**
 	 * A unique identifier for this exporter.
+	 *
 	 * @return string
 	 */
 	public function get_id(): string {
@@ -103,6 +104,18 @@ class JSONExporter extends AbstractExporter {
 				continue;
 			}
 
+			$meta_data = $this->get_entity_meta_data( $entity );
+
+			// Add the placement item type manually to make it easier for importers to map the entities correctly.
+			if ( $post->post_type === Constants::POST_TYPE_PLACEMENT ) {
+				$item_id_key = Constants::META_PREFIX . 'placement_item_id';
+				if ( ! empty( $meta_data[ $item_id_key ] ) ) {
+					$item_id                                                     = (int) $meta_data[ $item_id_key ];
+					$raw_post_type                                               = get_post_type( $item_id );
+					$meta_data[ Constants::META_PREFIX . 'placement_item_type' ] = ( $raw_post_type === Constants::POST_TYPE_GROUP ) ? 'group' : 'ad';
+				}
+			}
+
 			$entities_data[] = [
 				'id'           => $entity->get_id(),
 				'title'        => $post->post_title,
@@ -111,7 +124,7 @@ class JSONExporter extends AbstractExporter {
 				'post_name'    => $post->post_name,
 				'date_gmt'     => $post->post_date_gmt,
 				'modified_gmt' => $post->post_modified_gmt,
-				'meta_data'    => $this->get_entity_meta_data( $entity ),
+				'meta_data'    => $meta_data,
 			];
 		}
 		return $entities_data;

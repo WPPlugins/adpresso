@@ -43,7 +43,7 @@ class Content implements PlacementTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/placement-types/ap-ui-placement-Content.svg';
+		return 'admin/assets/img/placement-types/ap-ui-plcmnts-content.svg';
 	}
 
 	/**
@@ -75,7 +75,7 @@ class Content implements PlacementTypeInterface {
 	 *
 	 * @return void
 	 */
-	public function hooks(  ): void {
+	public function hooks(): void {
 
 	}
 
@@ -84,7 +84,7 @@ class Content implements PlacementTypeInterface {
 	 *
 	 * @return string
 	 */
-	public function render(  ): string {
+	public function render(): string {
 		return '';
 	}
 
@@ -94,36 +94,175 @@ class Content implements PlacementTypeInterface {
 	 * @return void
 	 */
 	public function register_fields(): void {
-		PlacementFieldRegistry::get()->register_type_fields( $this->get_id(), [
-
+		$show_premium_upsells = true;
+		if ( adpresso_fs()->is_premium() ) {
+			$show_premium_upsells = false;
+		}
+		$fields = [
 			[
-				'id'          => 'position_after',
-				'type'        => 'text',
+				'id'                => 'position_after',
+				'type'              => 'number',
 				'sanitize_callback' => 'absint',
-				'label'       => __( 'Insert after element #', 'adpresso' ),
-				'default'     => '1',
-				'description' => __( 'Enter the number of the HTML element after which the ad should be inserted.', 'adpresso' ),
-				'box' => Placement_Type_Box::class
+				'label'             => __( 'Element count', 'adpresso' ),
+				'default'           => '1',
+				'min'               => 0,
+				'description'       => __( 'Enter the number of the HTML element to be used as the anchor for this placement.', 'adpresso' ),
 			],
-
 			[
-				'id'      => 'position_element',
-				'type'    => 'select',
-				'sanitize_callback' => 'sanitize_key',
-				'label'   => __( 'HTML Element', 'adpresso' ),
-				'options' => [
-					'p'      => __( 'Paragraph (<p>)', 'adpresso' ),
-					'h2'     => __( 'Heading 2 (<h2>)', 'adpresso' ),
-					'h3'     => __( 'Heading 3 (<h3>)', 'adpresso' ),
-					'img'    => __( 'Image (<img>)', 'adpresso' ),
-					'div'    => __( 'Container (<div>)', 'adpresso' ),
-					'*'      => __( 'Every Element (*)', 'adpresso' ),
+				'id'            => 'injection_method',
+				'type'          => 'button_group',
+				'label'         => __( 'Insert', 'adpresso' ),
+				'default'       => 'after',
+				'sanitize_type' => 'key',
+				'options'       => [
+					[ 'key' => 'before', 'label' => __( 'Before', 'adpresso' ) ],
+					[ 'key' => 'after', 'label' => __( 'After', 'adpresso' ) ],
 				],
-				'default'     => 'p',
-				'description' => __( 'Choose the element to target for injection.', 'adpresso' ),
-				'box' => Placement_Type_Box::class
 			],
+			[
+				'id'                => 'position_element',
+				'type'              => 'select',
+				'sanitize_callback' => 'sanitize_key',
+				'label'             => __( 'HTML Element', 'adpresso' ),
+				'options'           => [
+					__( 'Text & structure', 'adpresso' ) => [
+						'p'          => __( 'Paragraph (<p>)', 'adpresso' ),
+						'blockquote' => __( 'Blockquote (<blockquote>)', 'adpresso' ),
+						'hr'         => __( 'Horizontal Rule (<hr>)', 'adpresso' ),
+					],
+					__( 'Headings', 'adpresso' )         => [
+						'h2' => __( 'Heading 2 (<h2>)', 'adpresso' ),
+						'h3' => __( 'Heading 3 (<h3>)', 'adpresso' ),
+						'h4' => __( 'Heading 4 (<h4>)', 'adpresso' ),
+						'h5' => __( 'Heading 5 (<h5>)', 'adpresso' ),
+						'h6' => __( 'Heading 6 (<h6>)', 'adpresso' ),
+					],
+					__( 'Media & Embeds', 'adpresso' )   => [
+						'img'    => __( 'Image (<img>)', 'adpresso' ),
+						'figure' => __( 'Figure (<figure>)', 'adpresso' ),
+						'iframe' => __( 'IFrame (<iframe>)', 'adpresso' ),
+					],
+					__( 'Lists', 'adpresso' )            => [
+						'ul' => __( 'Unordered List (<ul>)', 'adpresso' ),
+						'ol' => __( 'Ordered List (<ol>)', 'adpresso' ),
+					],
+					__( 'Layout and misc', 'adpresso' )  => [
+						'div'   => __( 'Container (<div>)', 'adpresso' ),
+						'table' => __( 'Table (<table>)', 'adpresso' ),
+						'pre'   => __( 'Preformatted Text (<pre>)', 'adpresso' ),
+					],
+				],
+				'default'           => 'p',
+				'description'       => __( 'Choose the element to target for injection.', 'adpresso' ),
+			],
+			[
+				'id'            => 'from_bottom',
+				'type'          => 'toggle',
+				'label'         => __( 'Start counting from bottom', 'adpresso' ),
+				'default'       => 0,
+				'sanitize_type' => 'bool',
+			],
+			[
+				'id'            => 'repeat_mode',
+				'type'          => 'button_group',
+				'label'         => __( 'Ad Repeat', 'adpresso' ),
+				'default'       => 'off',
+				'sanitize_type' => 'key',
+				'options'       => [
+					[ 'key' => 'off', 'label' => __( 'Off', 'adpresso' ) ],
+					[ 'key' => 'manual', 'label' => __( 'Manual', 'adpresso' ) ],
+					[ 'key' => 'auto', 'label' => __( 'Auto', 'adpresso' ), 'isPro' => $show_premium_upsells ],
+				],
+				'premium'       => $show_premium_upsells,
+			],
+			[
+				'id'            => 'repeat_every',
+				'type'          => 'number',
+				'label'         => __( 'Repeat every X elements', 'adpresso' ),
+				'default'       => 3,
+				'sanitize_type' => 'int',
+				'depends_on'    => [
+					[ 'field_id' => 'repeat_mode', 'operator' => 'is', 'value' => 'manual' ],
+				],
+			],
+		];
 
+		if ( adpresso_fs()->is_premium() ) {
+			$fields = array_merge( $fields, [
+				[
+					'id'            => 'repeat_density',
+					'type'          => 'button_group',
+					'label'         => __( 'Ad Density', 'adpresso' ),
+					'default'       => 'mid',
+					'sanitize_type' => 'key',
+					'options'       => [
+						[ 'key' => 'low', 'label' => __( 'Low', 'adpresso' ) ],
+						[ 'key' => 'mid', 'label' => __( 'Mid', 'adpresso' ) ],
+						[ 'key' => 'high', 'label' => __( 'High', 'adpresso' ) ],
+					],
+					'depends_on'    => [
+						[ 'field_id' => 'repeat_mode', 'operator' => 'is', 'value' => 'auto' ],
+					],
+				],
+				[
+					'id'            => 'repeat_limit',
+					'type'          => 'number',
+					'label'         => __( 'Limit to Y repetitions', 'adpresso' ),
+					'default'       => 0,
+					'sanitize_type' => 'int',
+					'depends_on'    => [
+						[ 'field_id' => 'repeat_mode', 'operator' => 'is', 'value' => 'manual' ],
+					],
+				],
+				[
+					'id'            => 'repeat_min_words',
+					'type'          => 'number',
+					'label'         => __( 'Min. words between ads', 'adpresso' ),
+					'default'       => 0,
+					'sanitize_type' => 'int',
+					'depends_on'    => [
+						'field_id' => 'repeat_mode',
+						'operator' => 'is_not',
+						'value'    => 'off',
+					],
+				],
+			] );
+		}
+		$fields = array_merge( $fields, [
+			[
+				'id'            => 'show_debug_options',
+				'label'         => __( 'Show debug options', 'adpresso' ),
+				'type'          => 'toggle',
+				'sanitize_type' => 'uint',
+				'default'       => '0',
+			],
+			[
+				'id'            => 'inject_in_secondary_queries',
+				'label'         => __( 'Enable ads in secondary queries', 'adpresso' ),
+				'type'          => 'toggle',
+				'sanitize_type' => 'uint',
+				'default'       => '0',
+				'description'   => __( 'This setting extends ad injection to custom post queries beyond the main content loop. Use this if your ads are missing from specific sections of your layout. Enable this option if ads are not appearing in expected areas such as custom widgets or theme-specific sections.', 'adpresso' ),
+				'depends_on'    => [
+					[ 'field_id' => 'show_debug_options', 'operator' => 'is', 'value' => '1' ],
+				],
+			],
+			[
+				'id'          => 'automatic_depth_search',
+				'label'       => __( 'Injection Depth Limit', 'adpresso' ),
+				'type'        => 'button_group',
+				'default'     => 'automatic',
+				'options'     => [
+					[ 'key' => 'top_level', 'label' => __( 'Top Level (restricted)', 'adpresso' ) ],
+					[ 'key' => 'automatic', 'label' => __( 'Smart (recommended)', 'adpresso' ) ],
+					[ 'key' => 'all_levels', 'label' => __( 'All Levels (aggressive)', 'adpresso' ) ],
+				],
+				'description' => __( 'Determines how strictly AdPresso follows the HTML hierarchy when counting elements. Adjust this setting if placements appear in unintended nested containers or fail to display within complex layouts.', 'adpresso' ),
+				'depends_on'  => [
+					[ 'field_id' => 'show_debug_options', 'operator' => 'is', 'value' => '1' ],
+				],
+			],
 		] );
+		PlacementFieldRegistry::get()->register_type_fields( $this->get_id(), $fields );
 	}
 }

@@ -2,7 +2,12 @@
 
 namespace AdPresso\Placements;
 
+use AdPresso\Fields\PlacementFieldRegistry;
+use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Interfaces\PlacementTypeInterface;
+use AdPresso\RuntimeDebugger;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Placement Type Registry class.
@@ -47,23 +52,25 @@ class PlacementTypeRegistry {
 		$id = $type->get_id();
 
 		if ( isset( $this->types[ $id ] ) ) {
-			_doing_it_wrong(
-				__METHOD__,
-				sprintf( 'Placement Type ID "%s" was overwritten. Origin type: %s, new type: %s', esc_attr( $id ), esc_html( get_class( $this->types[ $id ] ) ), esc_html( get_class( $type ) ) ),
-				'0.5.0'
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				sprintf( 'Placement Type ID "%s" was overwritten. Origin type: %s, new type: %s', esc_attr( $id ), esc_html( get_class( $this->types[ $id ] ) ), esc_html( get_class( $type ) ) )
 			);
 		}
 
 		$this->types[ $id ] = $type;
 
-		add_action( 'adpresso_placement_types_registered', [ $type, 'register_fields' ], 10, 0 );
+		if ( did_action( 'adpresso_placement_types_registered' ) ) {
+			if ( method_exists( $type, 'register_fields' ) ) {
+				$type->register_fields();
+			}
+		} else {
+			add_action( 'adpresso_placement_types_registered', [ $type, 'register_fields' ], 10, 0 );
+		}
 
-		// Optionen durchführen
 		if ( method_exists( $type, 'register_misc' ) ) {
 			$type->register_misc();
 		}
 
-		// Optionen durchführen
 		if ( method_exists( $type, 'hooks' ) ) {
 			$type->hooks();
 		}
@@ -90,18 +97,60 @@ class PlacementTypeRegistry {
 	}
 
 	/**
+	 * Define Pro types for upselling.
+	 *
+	 * @return array[]
+	 */
+	private function get_pro_types(  ): array {
+		return [
+			'above_title' => [
+				'label'      => __( 'Above Title', 'adpresso' ),
+				'image'            => SvgLoader::get( ADPRESSO_ABSPATH . 'admin/assets/img/placement-types/ap-ui-plcmnts-abovehead.svg', [ 'class' => 'adpresso-icon-unselected' ] ),
+				'premium' => true,
+				'disabled' => true,
+			],
+			'ad_bar' => [
+				'label'      => __( 'Ad Bar (Sticky)', 'adpresso' ),
+				'image'            => SvgLoader::get( ADPRESSO_ABSPATH . 'admin/assets/img/placement-types/ap-ui-plcmnts-barsticky.svg', [ 'class' => 'adpresso-icon-unselected' ] ),
+				'premium' => true,
+				'disabled' => true,
+			],
+			'background' => [
+				'label'      => __( 'Background', 'adpresso' ),
+				'image'            => SvgLoader::get( ADPRESSO_ABSPATH . 'admin/assets/img/placement-types/ap-ui-plcmnts-background.svg', [ 'class' => 'adpresso-icon-unselected' ] ),
+				'premium' => true,
+				'disabled' => true,
+			],
+		];
+	}
+
+	/**
 	 * Returns all registered placement types formatted for a select field.
 	 *
 	 * @return array [ 'id' => 'Title', ... ]
 	 */
-	public function get_all_types_for_select(  ):array {
-		return array_reduce(
+	public function get_all_types_for_select(): array {
+		$field_registry = PlacementFieldRegistry::get();
+		$available_types = array_reduce(
 			$this->get_all_types(),
-			function( $carry, $type ) {
-				$carry[ $type->get_id() ] = $type->get_title();
+			function( $carry, $type ) use ( $field_registry ) {
+				/** @var PlacementTypeInterface $type */
+				$type_id           = $type->get_id();
+				$carry[ $type_id ] = [
+					'label'            => $type->get_title(),
+					'image'            => SvgLoader::get( ADPRESSO_ABSPATH . $type->get_image(), [ 'class' => 'adpresso-icon-unselected' ] ),
+					'description'      => $type->get_description(),
+					'dependent_fields' => $field_registry->get_fields_for_type( $type_id ),
+				];
 				return $carry;
 			},
 			[]
 		);
+
+		if ( ! adpresso_fs()->can_use_premium_code() ) {
+			$available_types = array_merge( $available_types, $this->get_pro_types() );
+		}
+
+		return $available_types;
 	}
 }

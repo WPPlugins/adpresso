@@ -2,7 +2,11 @@
 
 namespace AdPresso\Fields;
 
+use AdPresso\Admin\Metaboxes\Ad_Assignment_Box;
+use AdPresso\Admin\Metaboxes\Ad_Content_Box;
+use AdPresso\Admin\Metaboxes\Ad_Scheduling_Box;
 use AdPresso\Admin\Metaboxes\Ad_Type_Box;
+use AdPresso\Admin\Metaboxes\Ad_URL_Box;
 use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Infrastructure\Settings;
@@ -18,34 +22,54 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 	 * @return void
 	 */
 	protected function load_default_fields(): void {
-		$target_blank      = (bool) Settings::get_setting( 'target_blank' );
-		$add_nofollow      = (bool) Settings::get_setting( 'add_nofollow' );
-		$add_sponsored     = (bool) Settings::get_setting( 'add_sponsored' );
+		$target_blank         = (bool) Settings::get_setting( 'target_blank' );
+		$add_sponsored        = (bool) ( $link_attributes['add_sponsored'] ?? false );
+		$add_nofollow         = (bool) ( $link_attributes['add_nofollow'] ?? false );
+		$link_attributes      = Settings::get_setting( 'add_link_attributes', [] );
+		$current_user_id      = get_current_user_id();
+		$users                = get_users( [
+			'capability' => 'edit_posts',
+			'fields'     => [ 'ID', 'display_name', 'user_login' ],
+		] );
+		$show_premium_upsells = true;
+		if ( adpresso_fs()->is_premium() ) {
+			$show_premium_upsells = false;
+		}
+
+		$author_options = [];
+		foreach ( $users as $user ) {
+			$author_options[] = [
+				'value' => $user->ID,
+				'label' => sprintf( '%s (%s)', $user->display_name, $user->user_login ),
+			];
+		}
+
 		$this->base_fields = apply_filters( 'adpresso/ads/fields/base', [
 			[
-				'id'            => 'ad_type',
-				'type'          => 'select',
-				'sanitize_type' => 'key',
-				'label'         => __( 'Ad Type', 'adpresso' ),
-				'description'   => __( 'Choose the type of this ad.', 'adpresso' ),
-				'default'       => 'dummy',
-				'options'       => array_reduce(
-					AdTypeRegistry::get()->get_all_types(),
-					function( $carry, $type ) {
-						$carry[ $type->get_id() ] = $type->get_title();
-						return $carry;
-					},
-					[]
-				),
-				'box'           => Ad_Type_Box::class,
+				'id'                    => 'ad_type',
+				'type'                  => 'image_group',
+				'sanitize_type'         => 'key',
+				'label'                 => __( 'Ad Type', 'adpresso' ),
+				'description'           => __( 'Choose the type of this ad.', 'adpresso' ),
+				'default'               => 'dummy',
+				'options_callback'      => [ AdTypeRegistry::get(), 'get_all_types_for_select' ],
+				'box'                   => Ad_Type_Box::class,
+				'controls_dependencies' => true,
 			],
 			[
-				'id'          => 'ad_type_options_container',
-				'type'        => 'div',
-				'html_id'     => 'adpresso-ad-type-options-container',
-				'label'       => __( 'Ad Type Options', 'adpresso' ),
-				'description' => __( 'Options for the selected ad type.', 'adpresso' ),
-				'box'         => Ad_Type_Box::class,
+				'id'            => 'margin',
+				'type'          => 'spacing',
+				'label'         => __( 'Margin', 'adpresso' ),
+				'description'   => __( 'Define the ad margin in pixels.', 'adpresso' ),
+				'box'           => Layout_Box::class,
+				'meta_key'      => Layout_Box::META_KEY_LAYOUT,
+				'sanitize_type' => 'array:int',
+				'options'       => [
+					'top'    => [ 'label' => _x( 'Top', 'Ad positioning spacing label', 'adpresso' ) ],
+					'right'  => [ 'label' => _x( 'Right', 'Ad positioning spacing label', 'adpresso' ) ],
+					'bottom' => [ 'label' => _x( 'Bottom', 'Ad positioning spacing label', 'adpresso' ) ],
+					'left'   => [ 'label' => _x( 'Left', 'Ad positioning spacing label', 'adpresso' ) ],
+				],
 			],
 			[
 				'id'            => 'target_url',
@@ -53,66 +77,60 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'sanitize_type' => 'url',
 				'label'         => __( 'Target URL', 'adpresso' ),
 				'description'   => __( 'The URL where the ad should link to.', 'adpresso' ),
-				'box'           => Ad_Type_Box::class,
+				'box'           => Ad_URL_Box::class,
 			],
-			//			[
-			//				'id'          => 'link_cloaking',
-			//				'type'        => 'checkbox',
-			//				'label'       => __( 'Link Cloaking', 'adpresso' ),
-			//				'description' => __( 'Whether to cloak the ad link using a custom URL.', 'adpresso' ),
-			//				'premium'     => true,
-			//				'box'         => Ad_Type_Box::class,
-			//			],
 			[
 				'id'            => 'target_blank',
-				'type'          => 'select',
+				'type'          => 'button_group',
 				'sanitize_type' => 'key',
 				'label'         => __( 'Open in New Tab', 'adpresso' ),
 				'description'   => __( 'Whether to open the ad link in a new tab.', 'adpresso' ),
 				'options'       => [
+					'0' => [ 'key' => '1', 'label' => __( 'Yes', 'adpresso' ) ],
+					'1' => [ 'key' => '0', 'label' => __( 'No', 'adpresso' ) ],
 					/* translators: %s is the default value for target_blank from the settings. */
-					'default' => sprintf( __( 'Default (%s)', 'adpresso' ), $target_blank ? __( 'Yes', 'adpresso' ) : __( 'No', 'adpresso' ) ),
-					'1'       => __( 'Yes', 'adpresso' ),
-					'0'       => __( 'No', 'adpresso' ),
+					'2' => [ 'key' => 'default', 'label' => sprintf( __( 'Global Setting (%s)', 'adpresso' ), $target_blank ? __( 'Yes', 'adpresso' ) : __( 'No', 'adpresso' ) ) ],
 				],
 				'default'       => 'default',
-				'box'           => Ad_Type_Box::class,
+				'box'           => Ad_URL_Box::class,
 			],
 			[
 				'id'            => 'add_nofollow',
-				'type'          => 'select',
+				'type'          => 'button_group',
 				'sanitize_type' => 'key',
 				'label'         => __( 'Add nofollow', 'adpresso' ),
 				'description'   => __( 'Whether to add the nofollow attribute to programmatically created links.', 'adpresso' ),
 				'options'       => [
+					'0' => [ 'key' => '1', 'label' => __( 'Yes', 'adpresso' ) ],
+					'1' => [ 'key' => '0', 'label' => __( 'No', 'adpresso' ) ],
 					/* translators: %s is the default value for adding nofollow from the settings. */
-					'default' => sprintf( __( 'Default (%s)', 'adpresso' ), $add_nofollow ? __( 'Yes', 'adpresso' ) : __( 'No', 'adpresso' ) ),
-					'1'       => __( 'Yes', 'adpresso' ),
-					'0'       => __( 'No', 'adpresso' ),
+					'2' => [ 'key' => 'default', 'label' => sprintf( __( 'Global Setting (%s)', 'adpresso' ), $add_nofollow ? __( 'Yes', 'adpresso' ) : __( 'No', 'adpresso' ) ) ],
 				],
 				'default'       => 'default',
-				'box'           => Ad_Type_Box::class,
+				'box'           => Ad_URL_Box::class,
 			],
 			[
 				'id'            => 'add_sponsored',
-				'type'          => 'select',
+				'type'          => 'button_group',
 				'sanitize_type' => 'key',
 				'label'         => __( 'Add sponsored', 'adpresso' ),
 				'description'   => __( 'Whether to add the sponsored attribute to programmatically created links.', 'adpresso' ),
 				'options'       => [
+					'0' => [ 'key' => '1', 'label' => __( 'Yes', 'adpresso' ) ],
+					'1' => [ 'key' => '0', 'label' => __( 'No', 'adpresso' ) ],
 					/* translators: %s is the default value for adding sponsored from the settings. */
-					'default' => sprintf( __( 'Default (%s)', 'adpresso' ), $add_sponsored ? __( 'Yes', 'adpresso' ) : __( 'No', 'adpresso' ) ),
-					'1'       => __( 'Yes', 'adpresso' ),
-					'0'       => __( 'No', 'adpresso' ),
+					'2' => [ 'key' => 'default', 'label' => sprintf( __( 'Global Setting (%s)', 'adpresso' ), $add_sponsored ? __( 'Yes', 'adpresso' ) : __( 'No', 'adpresso' ) ) ],
 				],
 				'default'       => 'default',
-				'box'           => Ad_Type_Box::class,
+				'box'           => Ad_URL_Box::class,
 			],
 			[
 				'id'            => 'custom_id',
 				'type'          => 'text',
 				'sanitize_type' => 'html_class',
 				'label'         => __( 'Custom HTML ID', 'adpresso' ),
+				'description'   => __( 'Set a custom HTML ID to style or control this ad using CSS or JavaScript.', 'adpresso' ),
+				'placeholder'   => __( 'e.g., "ad-123"', 'adpresso' ),
 				'box'           => Layout_Box::class,
 			],
 			[
@@ -120,6 +138,8 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'type'          => 'text',
 				'sanitize_type' => 'html_class',
 				'label'         => __( 'Custom HTML Classes', 'adpresso' ),
+				'description'   => __( 'Add one or more custom class names to style or control this ad using CSS or JavaScript.', 'adpresso' ),
+				'placeholder'   => __( 'e.g., "ad-123"', 'adpresso' ),
 				'box'           => Layout_Box::class,
 			],
 			[
@@ -127,15 +147,80 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'type'          => 'text',
 				'sanitize_type' => 'safe_css',
 				'label'         => __( 'Inline CSS', 'adpresso' ),
+				'description'   => __( 'Optional inline CSS for individual styling.', 'adpresso' ),
+				'placeholder'   => __( 'e.g., "ad-123"', 'adpresso' ),
 				'box'           => Layout_Box::class,
 			],
-//			[
-//				'id'            => 'custom_ad_code',
-//				'type'          => 'textarea',
-//				'sanitize_type' => 'kses_post',
-//				'label'         => __( 'Custom Code', 'adpresso' ),
-//				'box'           => Layout_Box::class,
-//			],
+			[
+				'id'            => 'custom_ad_code',
+				'type'          => 'textarea',
+				'sanitize_type' => 'custom_code',
+				'label'         => __( 'Custom Code', 'adpresso' ),
+				'placeholder'   => __( 'Optional field for custom scripts or code snippets to be injected immediately after the ad unit.', 'adpresso' ),
+				'box'           => Layout_Box::class,
+				'premium'       => $show_premium_upsells,
+			],
+			[
+				'id'            => 'label_override',
+				'type'          => 'text',
+				'label'         => __( 'Label override', 'adpresso' ),
+				'description'   => __( 'Override the ad label with a custom one.', 'adpresso' ),
+				'link'          => 'https://wpadpresso.com/docs/ad-labels/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=ad-labels&utm_content=modal',
+				'box'           => Layout_Box::class,
+				'sanitize_type' => 'text',
+				'placeholder'   => 'e.g., "Sponsored"',
+			],
+			[
+				'id'            => 'author',
+				'type'          => 'token_select',
+				'sanitize_type' => 'int',
+				'label'         => __( 'Author', 'adpresso' ),
+				'options'       => $author_options,
+				'default'       => $current_user_id,
+				'isSingle'      => true,
+				'box'           => Ad_Content_Box::class,
+			],
+			[
+				'id'            => 'assignments',
+				'type'          => 'assignment',
+				'sanitize_type' => 'array:int',
+				'label'         => __( 'Assignment', 'adpresso' ),
+				'options'       => [
+
+				],
+				'box'           => Ad_Assignment_Box::class,
+			],
+			[
+				'id'    => 'schedule_period',
+				'type'  => 'schedule_period',
+				'label' => __( 'Set the active period for this ad', 'adpresso' ),
+				'box'   => Ad_Scheduling_Box::class,
+			],
+			[
+				'id'            => 'schedule_days',
+				'type'          => 'checkbox_button_group',
+				'sanitize_type' => 'array:key',
+				'label'         => __( 'Schedule for specific days of the week', 'adpresso' ),
+				'options'       => [
+					'0' => [ 'label' => __( 'Mon', 'adpresso' ), 'key' => 'mon', 'className' => 'adpresso-color-primary' ],
+					'1' => [ 'label' => __( 'Tue', 'adpresso' ), 'key' => 'tue', 'className' => 'adpresso-color-primary' ],
+					'2' => [ 'label' => __( 'Wed', 'adpresso' ), 'key' => 'wed', 'className' => 'adpresso-color-primary' ],
+					'3' => [ 'label' => __( 'Thu', 'adpresso' ), 'key' => 'thu', 'className' => 'adpresso-color-primary' ],
+					'4' => [ 'label' => __( 'Fri', 'adpresso' ), 'key' => 'fri', 'className' => 'adpresso-color-primary' ],
+					'5' => [ 'label' => __( 'Sat', 'adpresso' ), 'key' => 'sat', 'className' => 'adpresso-color-primary' ],
+					'6' => [ 'label' => __( 'Sun', 'adpresso' ), 'key' => 'sun', 'className' => 'adpresso-color-primary' ],
+				],
+				'default'       => [ 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ],
+				'box'           => Ad_Scheduling_Box::class,
+				'premium'       => $show_premium_upsells,
+			],
+			[
+				'id'      => 'schedule_time',
+				'type'    => 'schedule_time',
+				'label'   => __( 'Schedule for specific hours of the day', 'adpresso' ),
+				'box'     => Ad_Scheduling_Box::class,
+				'premium' => $show_premium_upsells,
+			],
 		] );
 	}
 }

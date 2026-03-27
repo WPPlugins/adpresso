@@ -4,14 +4,13 @@ namespace AdPresso\Groups\Types;
 
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
-use AdPresso\Interfaces\GroupTypeInterface;
 use AdPresso\Ads\AdTypeRegistry;
 
 /**
  * Registers the Default Group Type.
  * We currently only support one group type.
  */
-class DefaultGroup implements GroupTypeInterface {
+class DefaultGroup {
 
 	public function get_id(): string {
 		return 'default';
@@ -45,137 +44,213 @@ class DefaultGroup implements GroupTypeInterface {
 		return [];
 	}
 
-	public function output( Group $group, array $valid_ads ): ?string {
-		// TODO: optimize and refactor this method to be more efficient and readable. Complexity is too high.
+	/**
+	 * Main output method. Chooses ads and give them to the renderer.
+	 *
+	 * @param Group $group
+	 * @param array $context
+	 * @param array $valid_ads
+	 *
+	 * @return string|null
+	 */
+	public function output( Group $group, array $context, array $valid_ads = [] ): ?string {
+		$valid_ads = empty( $valid_ads ) ? $group->get_valid_ads() : $valid_ads;
 		if ( empty( $valid_ads ) ) {
 			return null;
 		}
 
-		$output_mode  = $group->get_meta( 'output', 'default' );
-		$is_random    = (bool) $group->get_meta( 'random', false );
-		$limit        = (int) $group->get_meta( 'visible_ads', 1 );
-		$selected_ads = [];
-
-		// Prepare data for weighted output.
-		$weighted_pool = [];
-		$raw_ad_data   = $group->get_raw_ad_data();
-		if ( $is_random ) { // it's only relevant for random output.
-			foreach ( $valid_ads as $ad_id => $ad_object ) {
-				$weight = $raw_ad_data[ $ad_id ] ?? 1;
-				for ( $i = 0; $i < $weight; $i++ ) {
-					$weighted_pool[] = $ad_object;
-				}
-			}
-		} else {
-			// For ordered output we need the weight to sort the ads.
-			$ads_with_weights = [];
-			foreach ( $valid_ads as $ad_id => $ad_object ) {
-				$ads_with_weights[] = [
-					'ad'     => $ad_object,
-					'weight' => $raw_ad_data[ $ad_id ] ?? 1,
-				];
-			}
-			// Sort by weight descending.
-			usort( $ads_with_weights, fn( $a, $b ) => $b['weight'] <=> $a['weight'] );
-			$valid_ads = array_column( $ads_with_weights, 'ad' );
-		}
-
-		if ( $is_random ) {
-			if ( empty( $weighted_pool ) ) {
-				return null;
-			}
-			shuffle( $weighted_pool ); // Shuffle the weighted pool.
-			$limit        = ( $limit <= 0 ) ? count( $weighted_pool ) : $limit;
-			$selected_ads = array_slice( $weighted_pool, 0, $limit );
-			// Remove duplicates if more than one ad is selected.
-			if ( $limit > 1 ) {
-				$unique_ads = [];
-				foreach ( $selected_ads as $ad ) {
-					$unique_ads[ $ad->get_id() ] = $ad;
-				}
-				$selected_ads = array_values( $unique_ads );
-			}
-		} else { // Ordered
-			// $valid_ads is already sorted by weight.
-			$limit        = ( $limit <= 0 ) ? count( $valid_ads ) : $limit;
-			$selected_ads = array_slice( $valid_ads, 0, $limit );
-		}
+		// Select the ads.
+		$selected_ads = $this->select_ads_for_output( $group, $valid_ads );
 
 		if ( empty( $selected_ads ) ) {
 			return null;
 		}
 
+		// Render them.
+		return $this->render_ads_html( $selected_ads, $group, $context );
+	}
+
+	/**
+	 * Chooses the ads to be displayed based on weight, randomness and limit.
+	 * Uses the Efraimidis–Spirakis algorithm for weighted random sampling.
+	 *
+	 * @param Group $group
+	 * @param array $valid_ads
+	 *
+	 * @return Ad[] Ein Array der final ausgewählten Ad-Objekte.
+	 */
+	private function select_ads_for_output( Group $group, array $valid_ads ): array {
+		$is_random   = (bool) $group->get_meta( 'random', false );
+		$limit       = (int) $group->get_meta( 'visible_ads', 1 );
+		$raw_ad_data = $group->get_raw_ad_data(); // [ id => weight ]
+
+		// If limit <= 0 or limit >= number of ads, return all ads (sorted)
+		$return_all = ( $limit <= 0 );
+		$candidates = [];
+
+		// Calculate the score.
+		foreach ( $valid_ads as $ad_id => $ad_object ) {
+			$weight = (int) ( $raw_ad_data[ $ad_id ] ?? 1 );
+			$weight = max( 1, $weight ); // secure against division by zero.
+
+			if ( $is_random ) {
+				// --- Efraimidis–Spirakis Algorithm ---
+				// Generate uniform random number u in (0, 1)
+				// We use  mt_rand() / mt_getrandmax() for better randomness than rand()
+				$u = wp_rand() / mt_getrandmax();
+
+				// Key = u^(1/w)
+				// the higher the weight, the closer 1/weight is to 0, and the larger u (or the score).
+				$score        = pow( $u, 1 / $weight );
+				$debug_reason = sprintf( 'Weighted Score: %.4f (Weight: %d)', $score, $weight );
+			} else {
+				// --- deterministic (sorted by weight) ---
+				// score is simply the weight with an additional random factor to handle randomisation with same weights.
+				$tie_breaker = wp_rand() / mt_getrandmax();
+				$score       = $weight + ( $tie_breaker * 0.9999 );
+
+				$debug_reason = sprintf( 'Fixed Priority: %d (Tie-Break: %.2f)', $weight, $tie_breaker );
+			}
+
+			$candidates[] = [
+				'ad'       => $ad_object,
+				'id'       => $ad_id,
+				'score'    => $score,
+				'reason'   => $debug_reason,
+				'edit_url' => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=ads&action=edit&entity_type=ads&entity_id=%s', $ad_id ) ),
+			];
+		}
+
+		// Sorting (highest score wins)
+		// if random, sort by random score.
+		// if ordered, sort by weight.
+		usort( $candidates, function( $a, $b ) {
+			// spaceship operator: descending sort <=>
+			return $b['score'] <=> $a['score'];
+		} );
+
+		// selection and logging
+		$selected_ads = [];
+		$count        = 0;
+
+		foreach ( $candidates as $candidate ) {
+			$ad_id = $candidate['id'];
+
+			// check if we have any spots left.
+			if ( $return_all || $count < $limit ) {
+				// WINNER
+				$selected_ads[] = $candidate['ad'];
+
+				// Log: Ad was chosen why?
+				$status_msg = $is_random ? 'selected_lottery_win' : 'selected_priority';
+				$group->log_decision( $ad_id, 'selected', $candidate['reason'] . ' -> Selected' );
+
+				$count++;
+			} else {
+				// LOSER
+				// Number of visible ads reached, Ad is dropped.
+				$fail_status = $is_random ? 'rejected_lottery_loss' : 'rejected_low_priority';
+				$fail_msg    = $is_random ? 'Lost weighted lottery (Number of visible ads reached)' : 'Priority too low (Number of visible ads reached)';
+				// here we log exactly why it wasn't selected'.
+				// we add the score to see how close it was to the next one.
+				$group->log_decision( $ad_id, $fail_status, $candidate['reason'] . ' -> ' . $fail_msg );
+			}
+		}
+
+		return $selected_ads;
+	}
+
+	/**
+	 * Creates the final HTML for the selected ads based on the output mode.
+	 *
+	 * @param Ad[]  $selected_ads
+	 * @param Group $group
+	 * @param array $context
+	 *
+	 * @return string
+	 */
+	private function render_ads_html( array $selected_ads, Group $group, array $context ): string {
+		$output_mode = $group->get_meta( 'output', 'default' );
 		$output_html = '';
 
 		switch ( $output_mode ) {
 			case 'grid':
-				$columns = max( 1, (int) $group->get_meta( 'grid_columns', 3 ) );
-				$rows    = max( 1, (int) $group->get_meta( 'grid_rows', 1 ) );
-				// Grid limit overwrites the global limit.
-				$grid_limit   = $columns * $rows;
-				$selected_ads = array_slice( $selected_ads, 0, $grid_limit );
+				$columns    = max( 1, (int) $group->get_meta( 'columns', 3 ) );
+				$rows       = max( 1, (int) $group->get_meta( 'rows', 1 ) );
+				$grid_limit = $columns * $rows;
 
-				if ( empty( $selected_ads ) ) {
-					return null;
+				$ads_to_render = array_slice( $selected_ads, 0, $grid_limit );
+				if ( empty( $ads_to_render ) ) {
+					return '';
 				}
 
-				$margin     = max( 0, (int) $group->get_meta( 'grid_margin', 2 ) );
-				$min_width  = max( 0, (int) $group->get_meta( 'grid_min_width', 0 ) );
-				$full_width = max( 0, (int) $group->get_meta( 'grid_full_width', 0 ) );
+				$margin = max( 0, (int) $group->get_meta( 'inner_margin', 2 ) );
 
-				// Open the grid wrapper.
 				$output_html .= sprintf(
 					'<div class="adpresso-group-grid" style="display:grid; grid-template-columns:repeat(%d, 1fr); gap:%d%%;">',
 					$columns,
 					$margin
 				);
 
-				foreach ( $selected_ads as $ad ) {
-					if ( $ad instanceof Ad ) {
-						$ad_type = AdTypeRegistry::get()->get_by_id( $ad->get_type() );
-						if ( $ad_type && method_exists( $ad_type, 'output' ) ) {
-							$inner_html = $ad_type->output( $ad );
-							if ( $inner_html !== '' ) {
-								$output_html .= '<div class="adpresso-grid-item">' . $inner_html . '</div>';
-							}
-						}
-					}
+				foreach ( $ads_to_render as $ad ) {
+					$output_html .= '<div class="adpresso-grid-item">' . $this->render_single_ad( $ad, $context ) . '</div>';
 				}
 				$output_html .= '</div>';
 
-				// Add inline styles for responsiveness.
-				$inline_styles = '';
-				if ( $full_width > 0 ) {
-					$inline_styles .= '@media(max-width:' . $full_width . 'px){.adpresso-group-grid{grid-template-columns:1fr!important}}';
-				}
-				if ( $min_width > 0 ) {
-					$inline_styles .= '.adpresso-grid-item{min-width:' . $min_width . 'px}';
-				}
-				if ( ! empty( $inline_styles ) ) {
-					wp_add_inline_style( 'adpresso-frontend', safecss_filter_attr( $inline_styles ) );
-				}
+				$this->enqueue_grid_styles( $group );
 				break;
 
 			case 'flex':
 			case 'slider':
 			case 'default':
 			default:
-				// Renders the selected ads one after another.
+				// Default output as a sequence.
 				foreach ( $selected_ads as $ad ) {
-					if ( $ad instanceof Ad ) {
-						$ad_type = AdTypeRegistry::get()->get_by_id( $ad->get_type() );
-						if ( $ad_type && method_exists( $ad_type, 'output' ) ) {
-							$inner_html = $ad_type->output( $ad );
-							if ( $inner_html !== '' ) {
-								$output_html .= '<div class="adpresso-group-item">' . $inner_html . '</div>';
-							}
-						}
-					}
+					$output_html .= '<div class="adpresso-group-item">' . $this->render_single_ad( $ad, $context ) . '</div>';
 				}
 				break;
 		}
 
 		return $output_html;
+	}
+
+	/**
+	 * Helper method to render a single ad.
+	 *
+	 * @param Ad    $ad
+	 * @param array $context
+	 *
+	 * @return string|null
+	 */
+	private function render_single_ad( Ad $ad, array $context ): ?string {
+		$ad_type = AdTypeRegistry::get()->get_by_id( $ad->get_type() );
+		if ( $ad_type && method_exists( $ad_type, 'output' ) ) {
+			return $ad_type->output( $ad, $context );
+		}
+		return null;
+	}
+
+	/**
+	 * Adds the responsive inline styles for the grid mode.
+	 *
+	 * @param Group $group
+	 */
+	private function enqueue_grid_styles( Group $group ): void {
+		$min_width  = max( 0, (int) $group->get_meta( 'min_width', 0 ) );
+		$full_width = max( 0, (int) $group->get_meta( 'full_width', 0 ) );
+
+		$inline_styles = '';
+		if ( $full_width > 0 ) {
+			$inline_styles .= '@media(max-width:' . $full_width . 'px){.adpresso-group-grid{grid-template-columns:1fr!important}}';
+		}
+		if ( $min_width > 0 ) {
+			// Make sure that the grid stays responsive even if min_width is larger than the column width.
+			$inline_styles .= '.adpresso-group-grid{grid-template-columns:repeat(auto-fit, minmax(' . $min_width . 'px, 1fr))!important}';
+		}
+
+		if ( ! empty( $inline_styles ) ) {
+			wp_add_inline_style( 'adpresso-main-frontend', safecss_filter_attr( $inline_styles ) );
+		}
 	}
 
 }

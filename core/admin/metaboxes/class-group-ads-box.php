@@ -4,12 +4,14 @@ namespace AdPresso\Admin\Metaboxes;
 
 use AdPresso\Admin\AbstractMetaboxHandler;
 use AdPresso\Constants;
-use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\ParamsHandler;
 
 /**
  *
  */
 class Group_Ads_Box extends AbstractMetaboxHandler {
+
+	public string $summary_callback = 'getGroupAssignmentSummary';
 
 	public function get_box_id(): string {
 		return 'adpresso_group_ads';
@@ -20,7 +22,7 @@ class Group_Ads_Box extends AbstractMetaboxHandler {
 	}
 
 	public function get_box_title(): string {
-		return __( 'Ads in the group', 'adpresso' );
+		return __( 'Assignment', 'adpresso' );
 	}
 
 	public function get_screen(): string {
@@ -47,11 +49,11 @@ class Group_Ads_Box extends AbstractMetaboxHandler {
 	 *           capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 *
 	 */
-	public function save( int $post_id ): void {
+	public function save( int $post_id, ParamsHandler $params_handler ): void {
 		$id    = 'ads_with_weights';
-		$items = isset( $_POST[ $id ] ) && is_array( $_POST[ $id ] ) ? wp_unslash( $_POST[ $id ] ) : null;
+		$items = $params_handler->getArray( $id );
 
-		if ( $items === null ) {
+		if ( empty( $items ) ) {
 			delete_post_meta( $post_id, Constants::META_PREFIX . $id );
 			return;
 		}
@@ -62,8 +64,9 @@ class Group_Ads_Box extends AbstractMetaboxHandler {
 			if ( ! is_array( $item ) ) {
 				continue;
 			}
-			$ad_id  = isset( $item['ad_id'] ) ? absint( $item['ad_id'] ) : 0;
-			$weight = isset( $item['weight'] ) ? absint( $item['weight'] ) : 1; // Default to 1 if weight is not provided.
+
+			$ad_id  = absint( $item['ad_id'] ?? $item['id'] ?? 0 );
+			$weight = isset( $item['weight'] ) ? absint( $item['weight'] ) : 10;
 
 			if ( $ad_id > 0 ) {
 				$ads[ $ad_id ] = $weight;

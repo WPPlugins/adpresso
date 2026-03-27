@@ -2,13 +2,20 @@
 
 namespace AdPresso\Admin;
 
+use AdPresso\Admin\Metaboxes\Ad_Assignment_Box;
+use AdPresso\Admin\Metaboxes\Ad_Content_Box;
+use AdPresso\Admin\Metaboxes\Ad_Scheduling_Box;
+use AdPresso\Admin\Metaboxes\Ad_URL_Box;
 use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\ParamsHandler;
 use WP_Post;
 use AdPresso\Constants;
 use AdPresso\Admin\Metaboxes\Ad_Type_Box;
 use AdPresso\Admin\Metaboxes\Conditions_Box;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Registers and manages metaboxes for the Ad post type.
@@ -74,6 +81,36 @@ class Metabox_Ad {
 	}
 
 	/**
+	 * Processes the saving of all metabox data from a given data source.
+	 * This method contains the core save logic without the security checks,
+	 * so it can be called safely from different contexts (e.g., REST API).
+	 *
+	 * @param int   $post_id The post ID to save data for.
+	 * @param array $data    The data source (e.g., $_POST or data from a REST request).
+	 */
+	public function process_save( int $post_id, array $data ): void {
+		// Create a ParamsHandler instance from the provided data array.
+		$params_handler = new ParamsHandler( $data );
+
+		// Save fields from the default boxes.
+		foreach ( $this->get_metabox_classes() as $class ) {
+			$instance = new $class();
+			if ( method_exists( $instance, 'save' ) ) {
+				$instance->save( $post_id, $params_handler );
+			}
+		}
+
+		// Save fields from the dynamically selected ad type.
+		$ad_type_id = $params_handler->getKey( 'ad_type' );
+		if ( ! empty( $ad_type_id ) ) {
+			$ad_type_object = AdTypeRegistry::get()->get_by_id( $ad_type_id );
+			if ( $ad_type_object && method_exists( $ad_type_object, 'save' ) ) {
+				$ad_type_object->save( $post_id, $params_handler );
+			}
+		}
+	}
+
+	/**
 	 * Save all metaboxes for the Ad post type.
 	 * This is the orchestrator for all metaboxes that handles security checks.
 	 *
@@ -116,24 +153,7 @@ class Metabox_Ad {
 		 */
 		do_action( 'adpresso_ad_before_save_metaboxes', $post_id, $post );
 
-		// Save fields from the default boxes.
-		foreach ( $this->metabox_classes as $class ) {
-			$instance = new $class();
-			if ( method_exists( $instance, 'save' ) ) {
-				$instance->save( $post_id );
-			}
-		}
-
-		// Save fields from the dynamically selected ad type.
-		$ad_type_id = Params::post()->getString( 'ad_type' );
-
-		if ( ! empty( $ad_type_id ) ) {
-			$ad_type_object = AdTypeRegistry::get()->get_by_id( $ad_type_id );
-
-			if ( $ad_type_object && method_exists( $ad_type_object, 'save' ) ) {
-				$ad_type_object->save( $post_id );
-			}
-		}
+		$this->process_save( $post_id, $_POST );
 
 		/**
 		 * Fires after AdPresso metaboxes are saved for an Ad.
@@ -149,11 +169,15 @@ class Metabox_Ad {
 	 *
 	 * @return array
 	 */
-	protected function get_metabox_classes(): array {
+	public function get_metabox_classes(): array {
 		$default_boxes = [
 			Ad_Type_Box::class,
+			Ad_Content_Box::class,
+			Ad_URL_Box::class,
+			Ad_Assignment_Box::class,
 			Layout_Box::class,
 			Conditions_Box::class,
+			Ad_Scheduling_Box::class,
 		];
 
 		/**

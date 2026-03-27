@@ -7,13 +7,17 @@ window.AdPresso = window.AdPresso || {};
 
 (function ( AdPresso ) {
 	'use_strict';
+	const adpressoDebugActive = Number( window.adpressoData?.adpressoDebugActive );
+	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 
 	if ( !AdPresso.events ) {
-		console.error( 'AdPresso Privacy Manager: AdPresso.events (Event Bus) is not available. Privacy module cannot function.' );
+		if(IS_DEBUG_MODE)
+		{
+			console.error( 'AdPresso Privacy Manager: AdPresso.events (Event Bus) is not available. Privacy module cannot function.' );
+		}
 		return;
 	}
 
-	const IS_DEBUG_MODE = window.adpressoData?.adpressoDebugActive || true;
 	const SESSION_CACHE_KEY = 'adpresso_privacy_consent_details';
 
 	const privacyConfig = {

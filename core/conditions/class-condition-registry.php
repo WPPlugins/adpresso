@@ -66,11 +66,68 @@ class Condition_Registry {
 	}
 
 	/**
+	 * Define Pro conditions for upselling.
+	 *
+	 * @return array[]
+	 */
+	private function get_pro_conditions(  ): array {
+		return [
+			'post_content' => [
+				'label'      => __( 'Keywords', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium' => true,
+				'disabled' => true,
+			],
+			'referrer_url' => [
+				'label'      => __( 'Referrer URL', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium' => true,
+				'disabled' => true,
+			],
+			'user_role' => [
+				'label'      => __( 'User Role', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium' => true,
+				'disabled' => true,
+			],
+		];
+	}
+
+	/**
 	 * Returns all registered conditions.
 	 *
 	 * @return ConditionInterface[] Array of registered conditions.
 	 */
 	public function get_all_conditions(): array {
 		return $this->conditions;
+	}
+
+	/**
+	 * Gathers the configuration for all registered conditions for the JS app.
+	 *
+	 * @return array
+	 */
+	public function get_all_condition_configs(): array {
+		$configs  = [];
+		foreach ( $this->get_all_conditions() as $condition ) {
+			$configs[ $condition->get_id() ] = [
+				'label'      => $condition->get_label(),
+				'group'      => $condition->get_group(),
+				'operators'  => $condition->get_supported_operators(),
+				'valueField' => $condition->get_value_config(),
+			];
+		}
+		if ( ! adpresso_fs()->can_use_premium_code() ) {
+			$available_conditions = array_merge( $configs, $this->get_pro_conditions() );
+		} else {
+			$available_conditions = $configs;
+		}
+		return $available_conditions;
 	}
 }

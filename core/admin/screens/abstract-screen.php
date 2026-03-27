@@ -40,6 +40,7 @@ abstract class Screen {
 	 * Enqueue scripts and styles if needed.
 	 */
 	public function hooks(): void {
+
 	}
 
 	/**

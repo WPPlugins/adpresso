@@ -5,6 +5,7 @@ namespace AdPresso\Conditions;
 use AdPresso\Conditions\Abstracts\AbstractCondition;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
+use AdPresso\Plugin;
 
 /**
  * Post Type Condition Class
@@ -42,7 +43,7 @@ class Post_Type_Condition extends AbstractCondition {
 	 * @return string
 	 */
 	public function get_group(): string {
-		return __( 'Post', 'adpresso' );
+		return __( 'Meta', 'adpresso' );
 	}
 
 	/**
@@ -77,16 +78,19 @@ class Post_Type_Condition extends AbstractCondition {
 		if ( ! empty( $post_types ) ) {
 			uasort( $post_types, fn( $a, $b ) => $a->labels->singular_name <=> $b->labels->singular_name );
 			foreach ( $post_types as $type => $obj ) {
-				$options[ $type ] = esc_html( $obj->labels->singular_name );
+				$options[] = [
+					'value' => $type,
+					'label' => esc_html( $obj->labels->singular_name ),
+				];
 			}
 		}
 
 		return [
-			'type'        => 'select',
+			'type'        => 'token_select',
 			'multiple'    => true,
 			'options'     => $options,
 			'placeholder' => __( 'Select post types...', 'adpresso' ),
-			'description' => __( 'Show only on selected post types.', 'adpresso' ),
+			'description' => __( 'Show ads based on selected post types.', 'adpresso' ),
 		];
 	}
 
@@ -117,9 +121,7 @@ class Post_Type_Condition extends AbstractCondition {
 	 * @return bool True, if the condition is met.
 	 */
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
-		$current_post_type = get_post_type(); // TODO: Check if we have global context for this.
-
-		// TODO: Fallback redundant
+		$current_post_type = Plugin::get()->context['post_type'];
 		if ( ! $current_post_type ) {
 			$queried_object = get_queried_object();
 			if ( $queried_object instanceof \WP_Post_Type ) {

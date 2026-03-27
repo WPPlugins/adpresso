@@ -4,7 +4,9 @@ namespace AdPresso\Placements\Types;
 
 use AdPresso\Interfaces\PlacementTypeInterface;
 use AdPresso\Frontend\PlacementRenderer;
-use AdPresso\Notifications\Notification_Center;
+use AdPresso\Notifications\NotificationManager;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Injects ads into the footer of a site.
@@ -43,7 +45,7 @@ class Footer implements PlacementTypeInterface {
 	 * @return string
 	 */
 	public function get_image(): string {
-		return plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/img/placement-types/ap-ui-placement-Footer.svg';
+		return 'admin/assets/img/placement-types/ap-ui-plcmnts-footer.svg';
 	}
 
 	/**
@@ -95,12 +97,14 @@ class Footer implements PlacementTypeInterface {
 	 * @return void
 	 */
 	public function hooks(): void {
-		Notification_Center::get()->register([
-			'slug'     => 'adpresso-footer-ad',
-			'message'  => 'There is a non-visible footer placement',
-			'location' => 'admin_bar',
-			'context'  => 'adpresso-notifications',
-		]);
+		NotificationManager::get()->register(
+			'adpresso-footer-ad',
+			__('There is a non-visible footer placement', 'adpresso'),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-notifications',
+			]
+		);
 		add_action( 'wp_footer', function () {
 			/*
 			 * phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is pre-sanitized by the placement renderer.

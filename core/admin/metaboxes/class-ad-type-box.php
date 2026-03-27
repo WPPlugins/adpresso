@@ -10,6 +10,8 @@ use AdPresso\Constants;
  */
 class Ad_Type_Box extends AbstractMetaboxHandler {
 
+	public string $summary_callback = 'getAdTypeSummary';
+
 	/**
 	 * Returns the ID of the metabox.
 	 */
@@ -40,5 +42,14 @@ class Ad_Type_Box extends AbstractMetaboxHandler {
 	 */
 	protected function get_entity_type( object $entity ): ?string {
 		return method_exists( $entity, 'get_type' ) ? $entity->get_type() : null;
+	}
+
+	/**
+	 * If the section controls dependencies.
+	 *
+	 * @return bool
+	 */
+	public function controls_dependencies(  ): bool {
+		return true;
 	}
 }

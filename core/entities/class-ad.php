@@ -3,18 +3,20 @@
 namespace AdPresso\Entities;
 
 use AdPresso\Conditions\ConditionHelper;
-use WP_Post;
+use AdPresso\Core\Scheduling\ScheduleValidator;
+use AdPresso\Core\Traits\DebuggableDecisionTrait;
+use AdPresso\Infrastructure\SvgLoader;
+use AdPresso\Infrastructure\Util;
+use Exception;
 use AdPresso\Ads\AdTypeRegistry;
-use AdPresso\Infrastructure\MetaHandler;
 use AdPresso\Interfaces\AdTypeInterface;
-use AdPresso\Conditions\Condition_Registry;
-use AdPresso\Conditions\ConditionEvaluator;
-use AdPresso\Conditions\Interfaces\ConditionInterface;
 
 /**
  * Ad entity class.
  */
 class Ad extends Entity {
+
+	use DebuggableDecisionTrait;
 
 	/**
 	 * Get the ad type.
@@ -45,30 +47,36 @@ class Ad extends Entity {
 	 * @param array $context_info
 	 *
 	 * @return void
+	 * @throws Exception
 	 */
 	public function processBackendData( array $context_info = [] ): void {
+		$this->reset_debug_log();
+
 		if ( $this->backend_processed ) {
 			return;
 		}
 
 		$this->prepare_backend_data( $context_info );
 
+		// 1. Conditions
+		if ( ! $this->is_backend_valid ) {
+			$this->backend_processed = true;
+			$this->log_decision( $this->get_id(), 'rejected_condition', $this->skip_reason ?? 'Conditions failed' );
+
+			return;
+		}
+
 		// 2. Scheduling
-		if ( ! $this->_check_schedule( $context_info ) ) {
+		if ( ! $this->_check_schedule() ) {
 			$this->is_backend_valid  = false;
 			$this->skip_reason       = __( 'Not scheduled', 'adpresso' );
 			$this->backend_processed = true;
+			$this->log_decision( $this->get_id(), 'rejected_schedule', $this->skip_reason );
+
 			return;
 		}
 
-		// 3. Global Limits
-		if ( $this->_is_limit_reached() ) {
-			$this->is_backend_valid  = false;
-			$this->skip_reason       = __( 'Global limit reached', 'adpresso' );
-			$this->backend_processed = true;
-			return;
-		}
-
+		$this->log_decision( $this->get_id(), 'valid', __( 'Ready for output', 'adpresso' ) );
 		$this->is_backend_valid = true;
 		$ad_type_object         = $this->get_type_object();
 
@@ -78,13 +86,6 @@ class Ad extends Entity {
 
 		if ( ConditionHelper::tree_contains_frontend_conditions( $this->conditions_json ) ) {
 			$this->requires_frontend_logic = true;
-		}
-
-		// TODO: Add frequency capping logic here if needed.
-		$fc_rules = $this->get_meta( 'frequency_capping_rules' );
-		if ( ! empty( $fc_rules ) ) {
-			$this->requires_frontend_logic                   = true;
-			$this->frontend_config_data['frequency_capping'] = $fc_rules;
 		}
 
 		if ( $ad_type_object ) {
@@ -101,7 +102,11 @@ class Ad extends Entity {
 		$this->frontend_config_data['custom_id']      = $this->get_meta( 'custom_id', '' );
 		$this->frontend_config_data['custom_classes'] = $this->get_meta( 'custom_classes', '' );
 		$this->frontend_config_data['inline_css']     = $this->get_meta( 'inline_css', '' );
-		$this->frontend_config_data['custom_ad_code'] = $this->get_meta( 'custom_ad_code', '' );
+		$custom_ad_code                               = (string) $this->get_meta( 'custom_ad_code', '' );
+		if ( ! Util::can_author_unfiltered_html( $this->get_post() ) ) {
+			$custom_ad_code = wp_kses_post( $custom_ad_code );
+		}
+		$this->frontend_config_data['custom_ad_code'] = $custom_ad_code;
 
 		/**
 		 * Filter to modify the frontend logic requirement for the ad.
@@ -117,32 +122,25 @@ class Ad extends Entity {
 
 	/**
 	 * Check scheduling conditions for the ad.
-	 * TODO: Needs to be implemented.
-	 *
-	 * @param array $context_info
 	 *
 	 * @return bool
+	 * @throws Exception
 	 */
-	private function _check_schedule( array $context_info ): bool {
-		return true;
-	}
+	private function _check_schedule(): bool {
+		$validator = ScheduleValidator::get();
 
-	/**
-	 * Check limiter for the ad.
-	 * TODO: Needs to be implemented.
-	 *
-	 * @return bool
-	 */
-	private function _is_limit_reached(): bool {
-		return false;
+		return $validator->is_ad_active( $this );
 	}
 
 	/**
 	 * Renders the ad for server-side rendering (SSR).
 	 *
+	 * @param array $context
+	 *
 	 * @return string|null
+	 * @throws Exception
 	 */
-	public function render_ssr(): ?string {
+	public function render_ssr( array $context = [] ): ?string {
 		if ( ! $this->backend_processed ) {
 			$this->processBackendData();
 		}
@@ -151,20 +149,53 @@ class Ad extends Entity {
 		}
 
 		$ad_type_object = $this->get_type_object();
+
 		if ( $ad_type_object && method_exists( $ad_type_object, 'output' ) ) {
-			return $ad_type_object->output( $this );
+			return $ad_type_object->output( $this, apply_filters( 'adpresso_ssr_output_ad_context', $context, $this ) );
 		}
+
 		return null;
 	}
 
 	/**
+	 * Prepares the entity's data for a REST API response.
+	 * Extends the base method from the Entity class to add Ad-specific data.
 	 *
+	 * @return array The prepared data array for the REST response.
+	 */
+	public function prepare_for_rest_response(): array {
+		$data        = parent::prepare_for_rest_response();
+		$type_object = $this->get_type_object();
+		$id          = $this->get_id();
+
+		$data['type']      = $type_object ? $type_object->get_title() : '';
+		$data['image']     = $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
+		$data['shortcode'] = '[adpresso_ad id="' . $id . '"]';
+		$data['preview']   = ( $this->get_type() === 'image' )
+			? wp_get_attachment_image_url( $this->get_meta( 'image_id' ), 'thumbnail' )
+			: null;
+
+		if ( is_int( $id ) ) {
+			$used_in_placements = adpresso_get_placement_repository()->get_by_using_item( $id, 'ad', [ 'any' ], false );
+			$used_in_groups     = adpresso_get_group_repository()->find_by_contained_ad( $id, [ 'publish', 'draft' ], false );
+
+			$data['used_in'] = [
+				'placements' => $this->get_used_in_format( $used_in_placements ),
+				'groups'     => $this->get_used_in_format( $used_in_groups ),
+			];
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Get used in format for REST response.
 	 *
 	 * @param array $entities Group|Placement
 	 *
 	 * @return array
 	 */
-	public function get_used_in_format( array $entities ): array {
+	private function get_used_in_format( array $entities ): array {
 		$raw_entities = [];
 		foreach ( $entities as $entity ) {
 			if ( ! $entity instanceof Group && ! $entity instanceof Placement ) {
@@ -173,9 +204,20 @@ class Ad extends Entity {
 			$raw_entities[] = [
 				'id'        => $entity->get_id(),
 				'title'     => $entity->get_title(),
-				'edit_link' => get_edit_post_link( $entity->get_id() ),
+				'edit_link' => html_entity_decode( get_edit_post_link( $entity->get_id(), 'raw' ) ),
 			];
 		}
+
 		return $raw_entities;
+	}
+
+	/**
+	 * Get the icon of the ad type as an SVG string.
+	 *
+	 * @return string
+	 */
+	public function get_image(): string {
+		$type_object = $this->get_type_object();
+		return $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
 	}
 }

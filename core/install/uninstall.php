@@ -1,6 +1,8 @@
 <?php
 
-if ( ! defined( 'ABSPATH' ) ) exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 
 use AdPresso\Infrastructure\Settings;
 
@@ -8,7 +10,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
-$keep_data = Settings::get_setting('keep_data', false );
+$keep_data = Settings::get_setting( 'keep_data', false );
 if ( $keep_data ) {
 	return;
 }

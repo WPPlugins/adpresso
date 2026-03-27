@@ -5,7 +5,7 @@ namespace AdPresso\Notifications;
 use wpdb;
 
 /**
- * TODO: WIP, needs to be implemented.
+ *
  */
 class Notification_Center {
 
@@ -34,95 +34,59 @@ class Notification_Center {
 	}
 
 	/**
-	 * Registers a new notification.
-	 *
-	 * @param array $notification
-	 *
-	 * @return void
+	 * Registriert oder aktualisiert eine persistente Nachricht in der DB.
 	 */
-	public function register( array $notification ): void {
-		// TODO: Limit to role or cap.
-		$defaults = [
-			'type'            => 'info',
-			'slug'            => null,
-			'message'         => '',
-			'link'            => null,
-			'dismissible'     => true,
-			'dismissed_until' => null,
-			'user_id'         => get_current_user_id(),
-			'context'         => 'adpresso-notifications',
-			'status'          => 'active',
-			'location'        => 'dashboard', // dashboard | admin_bar | wp_notice | reactive
-		];
-
-		$data = wp_parse_args( $notification, $defaults );
-
-		switch ( $data['location'] ) {
-			case 'admin_bar':
-				$this->admin_bar[] = $data;
-				break;
-
-			case 'wp_notice':
-				$this->wp_notices[] = $data;
-				break;
-
-			case 'reactive':
-				$this->reactive[] = $data;
-				break;
-
-			case 'dashboard':
-			default:
-				$this->insert_into_db( $data );
-				break;
-		}
-	}
-
-	protected function insert_into_db( array $data ): void {
+	public function register( array $data ): void {
 		if ( empty( $data['slug'] ) || empty( $data['message'] ) ) {
 			return;
 		}
-		// Check if the slug already exists to prevent duplicates.
-		$exists = $this->db->get_var( $this->db->prepare(
-			"SELECT COUNT(*) FROM `{$this->table}` WHERE slug = %s", $data['slug']
-		) );
 
-		if ( $exists ) {
-			return;
+		$user_id = $data['user_id'] ? absint( $data['user_id'] ) : null;
+
+		// Prüfe, ob genau diese Slug/User-Kombination existiert
+		$query = $user_id
+			? $this->db->prepare( "SELECT id FROM `{$this->table}` WHERE slug = %s AND user_id = %d", $data['slug'], $user_id )
+			: $this->db->prepare( "SELECT id FROM `{$this->table}` WHERE slug = %s AND user_id IS NULL", $data['slug'] );
+
+		$exists_id = $this->db->get_var( $query );
+
+		$db_data = [
+			'type'            => sanitize_key( $data['type'] ),
+			'slug'            => sanitize_key( $data['slug'] ),
+			'location'        => sanitize_text_field( $data['location'] ),
+			'message'         => wp_kses_post( $data['message'] ),
+			'link'            => esc_url_raw( $data['link'] ?? '' ),
+			'dismissible'     => intval( $data['dismissible'] ),
+			'user_id'         => $user_id,
+			'context'         => sanitize_key( $data['context'] ),
+			'status'          => 'active', // Setze den Status immer zurück auf 'active'
+			'dismissed_until' => null, // Setze die Dismiss-Zeit zurück
+		];
+
+		if ( $exists_id ) {
+			// Aktualisiere die bestehende Nachricht
+			$this->db->update( $this->table, $db_data, [ 'id' => $exists_id ] );
+		} else {
+			// Füge sie neu ein
+			$db_data['created_at'] = current_time( 'mysql' );
+			$this->db->insert( $this->table, $db_data );
 		}
-
-		$this->db->insert(
-			$this->table,
-			[
-				'type'            => $data['type'],
-				'slug'            => sanitize_title( $data['slug'] ),
-				'message'         => wp_kses_post( $data['message'] ),
-				'link'            => esc_url_raw( $data['link'] ?? '' ),
-				'dismissible'     => intval( $data['dismissible'] ),
-				'dismissed_until' => $data['dismissed_until'],
-				'user_id'         => $data['user_id'],
-				'context'         => $data['context'],
-				'status'          => 'active',
-				'created_at'      => current_time( 'mysql' ),
-			],
-			[ '%s', '%s', '%s', '%s', '%d', '%s', '%d', '%s', '%s', '%s' ]
-		);
 	}
 
 	/**
-	 * Get already registered admin bar items.
-	 *
-	 * @return array
+	 * Holt alle aktiven (nicht verworfenen) Notices für einen User UND Standort.
 	 */
-	public function get_admin_bar_items(): array {
-		return $this->admin_bar;
-	}
-
-	public function get_wp_notices(): array {
-		return $this->wp_notices;
-	}
-
-	public function get_reactive(): array {
-		return $this->reactive;
+	public function get_active_notices_by_location( string $location, int $user_id ): array {
+		$sql = $this->db->prepare(
+			"SELECT * FROM $this->table
+            WHERE location = %s
+              AND (user_id = %d OR user_id IS NULL)
+              AND status = 'active'
+              AND (dismissed_until IS NULL OR dismissed_until < NOW())",
+			$location,
+			$user_id
+		);
+		return $this->db->get_results( $sql );
 	}
 
 	public function get_dashboard_notifications( ?int $user_id = null ): array {

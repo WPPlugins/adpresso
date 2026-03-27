@@ -2,12 +2,17 @@
 
 namespace AdPresso\Entities;
 
+use AdPresso\Admin\Metabox_Ad;
+use AdPresso\Admin\Metabox_Group;
+use AdPresso\Admin\Metabox_Placement;
 use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Conditions\ConditionEvaluator;
+use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\MetaHandler;
 use AdPresso\Infrastructure\Util;
+use WP_Error;
 use WP_Post;
 
 /**
@@ -18,6 +23,7 @@ abstract class Entity {
 	protected array       $frontend_config = [];
 	protected MetaHandler $meta;
 	protected string      $public_id;
+	protected string      $uid             = '0';
 
 	/** @var bool Were the backend checks for this entity already processed */
 	protected bool $backend_processed = false;
@@ -51,6 +57,8 @@ abstract class Entity {
 		if ( ! $this->is_virtual ) {
 			$this->post = $post;
 			$this->meta = new MetaHandler( $post->ID );
+		} else {
+			$this->uid = uniqid();
 		}
 		$this->public_id = Util::create_random_id( 24 );
 	}
@@ -59,10 +67,19 @@ abstract class Entity {
 	 * Get the ID of this entity.
 	 * Returns 0 for virtual entities (those without a WP_Post).
 	 *
-	 * @return int
+	 * @return int|string
 	 */
-	public function get_id(): int {
-		return $this->is_virtual ? 0 : $this->post->ID;
+	public function get_id(): int|string {
+		return $this->is_virtual ? $this->get_uid() : $this->post->ID;
+	}
+
+	/**
+	 * Returns the saved UID.
+	 *
+	 * @return string
+	 */
+	public function get_uid(): string {
+		return $this->uid;
 	}
 
 	/**
@@ -78,7 +95,16 @@ abstract class Entity {
 	 * @return string
 	 */
 	public function get_title(): string {
-		return $this->post->post_title ?? __( '(No Title)', 'adpresso' );
+		return $this->post?->post_title ?: __( '(No Title)', 'adpresso' );
+	}
+
+	/**
+	 * Returns the edit link of the placement.
+	 *
+	 * @return string
+	 */
+	public function get_edit_link(): string {
+		return sprintf( 'admin.php?page=adpresso-list-tables&tab=%s&action=edit&entity_type=%s&entity_id=%s', $this->get_id(), 'placements', 'placements' );
 	}
 
 	/**
@@ -109,27 +135,6 @@ abstract class Entity {
 	}
 
 	/**
-	 * Set a specific meta value for this entity.
-	 *
-	 * @param string $key
-	 * @param mixed  $value
-	 *
-	 * @return void
-	 */
-	public function set_meta( string $key, mixed $value ): void {
-		$this->meta->set( $key, $value );
-	}
-
-	/**
-	 * Get the frontend configuration for this entity.
-	 *
-	 * @return array
-	 */
-	public function get_frontend_config(): array {
-		return $this->frontend_config;
-	}
-
-	/**
 	 * Get the corresponding type object (e.g., AdType, GroupType, PlacementType).
 	 * Must be implemented by child classes.
 	 *
@@ -140,46 +145,71 @@ abstract class Entity {
 	/**
 	 * Duplicate this entity.
 	 *
-	 * @return int|null
+	 * @param array $new_post_args
+	 *
+	 * @return int|WP_Error
 	 */
-	public function duplicate(): ?int {
-		$post = get_post( $this->get_id() );
-
-		if ( ! $post ) {
-			return null;
+	public function duplicate( array $new_post_args = [] ): int|WP_Error {
+		if ( ! $this->post ) {
+			return new WP_Error( 'no_post', 'Post object not found' );
 		}
 
-		$copy_suffix = ' (' . __( 'Copy', 'adpresso' ) . ' ' . current_time( 'Y-m-d H:i:s' ) . ')';
+		$post_type_object = get_post_type_object( $this->post->post_type );
+		if ( ! $post_type_object || ! current_user_can( $post_type_object->cap->create_posts ) ) {
+			return new WP_Error( 'permission_denied', 'User cannot create posts of this type.' );
+		}
 
+		$current_time  = current_time( 'mysql' );
 		$new_post_data = [
-			'post_type'    => $post->post_type,
-			'post_title'   => $post->post_title . $copy_suffix,
-			'post_content' => $post->post_content,
-			'post_status'  => 'draft',
-			'post_author'  => get_current_user_id(),
+			'post_author'    => get_current_user_id(),
+			'post_content'   => $this->post->post_content,
+			'post_title'     => sprintf( '%s (Copy %s)', $this->post->post_title, $current_time ),
+			/**
+			 * Filters the post status used when creating a duplicated post.
+			 *
+			 * By default, duplicated posts are saved as 'draft' to prevent them from
+			 * being accidentally published. Developers can override this behavior
+			 * if their workflow requires a different default status (e.g. 'pending').
+			 *
+			 * @param string  $status The default status for duplicated posts.
+			 * @param WP_Post $post   The original post being duplicated.
+			 *
+			 * @since 1.0.0
+			 *
+			 */
+			'post_status'    => apply_filters( 'adpresso_duplicate_post_status', 'draft', $this->post ),
+			'post_type'      => $this->post->post_type,
+			'comment_status' => $this->post->comment_status,
+			'ping_status'    => $this->post->ping_status,
+			'post_parent'    => $this->post->post_parent,
+			'menu_order'     => $this->post->menu_order,
+			'post_mime_type' => $this->post->post_mime_type,
 		];
 
-		$new_post_id = wp_insert_post( wp_slash( $new_post_data ) );
+		$final_post_data = wp_parse_args( $new_post_args, $new_post_data );
 
-		if ( ! $new_post_id || is_wp_error( $new_post_id ) ) {
-			return null;
+		$new_post_id = wp_insert_post( $final_post_data, true );
+		if ( is_wp_error( $new_post_id ) ) {
+			return $new_post_id;
 		}
 
-		// Copy meta data and avoid copying certain keys.
-		$blacklist = [
-			'_edit_lock',
-			'_edit_last',
-			'_wp_old_slug',
-		];
-		$meta      = get_post_meta( $this->get_id() );
-		foreach ( $meta as $key => $values ) {
-			if ( in_array( $key, $blacklist, true ) ) {
+		$meta_data = get_post_meta( $this->get_id() );
+		foreach ( $meta_data as $meta_key => $meta_values ) {
+			if ( str_starts_with( $meta_key, '_' ) && ! str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
 				continue;
 			}
-			foreach ( $values as $value ) {
-				add_post_meta( $new_post_id, $key, maybe_unserialize( $value ) );
+			foreach ( $meta_values as $meta_value ) {
+				add_post_meta( $new_post_id, $meta_key, maybe_unserialize( $meta_value ) );
 			}
 		}
+
+		$taxonomies = get_object_taxonomies( $this->post->post_type );
+		foreach ( $taxonomies as $taxonomy ) {
+			$terms = wp_get_object_terms( $this->get_id(), $taxonomy, [ 'fields' => 'slugs' ] );
+			wp_set_object_terms( $new_post_id, $terms, $taxonomy, false );
+		}
+
+		do_action( 'adpresso_after_duplicate_entity', $new_post_id, $this->get_id() );
 
 		return $new_post_id;
 	}
@@ -191,7 +221,7 @@ abstract class Entity {
 	 */
 	public function get_layout_styles_string(): string {
 		$styles          = [];
-		$layout_settings = $this->get_meta( 'layout_settings', [], true );
+		$layout_settings = $this->get_meta( 'layout_settings', [] );
 
 		if ( empty( $layout_settings ) ) {
 			return '';
@@ -248,17 +278,6 @@ abstract class Entity {
 			}
 		}
 
-		// Handle the clearfix behavior.
-		// A simple way to contain floated elements is to use overflow: hidden/auto on the wrapper.
-		// Or the user can add a clearfix class.
-		// If the wrapper itself is floated, the parent element needs the clearfix.
-		if ( $needs_clearfix_behavior ) {
-			// $styles[] = 'overflow: hidden;'; // a useful method to contain floats
-			// Or we leave it to the user to add a clearfix class.
-			// For the wrapper itself, overflow:hidden is an option if it contains other floats.
-			// If the wrapper *itself* floats, the parent element needs the clearfix.
-		}
-
 		return trim( implode( ' ', $styles ) );
 	}
 
@@ -270,8 +289,6 @@ abstract class Entity {
 	 * @return void
 	 */
 	protected function prepare_backend_data( array $context_info = [] ): void {
-
-		// Standardwerte
 		$this->is_backend_valid        = true;
 		$this->skip_reason             = null;
 		$this->requires_frontend_logic = false;
@@ -287,5 +304,193 @@ abstract class Entity {
 			$this->skip_reason       = __( 'Backend conditions not met', 'adpresso' ) . ': ' . $evaluator->get_reason();
 			$this->backend_processed = true;
 		}
+	}
+
+	/**
+	 * Prepares the entity's data for a REST API response.
+	 * This base method gathers common fields. Child classes should extend this
+	 * to add their specific data.
+	 *
+	 * @return array The prepared data array for the REST response.
+	 */
+	public function prepare_for_rest_response(): array {
+		if ( ! $this->post && ! $this->is_virtual ) {
+			return [ 'id' => 0, 'error' => 'Post object not loaded.' ];
+		}
+
+		$data = [
+			'id'              => $this->get_id(),
+			'title'           => $this->get_title(),
+			'content'         => $this->post->post_content,
+			'readable_status' => get_post_status_object( $this->post->post_status )->label ?? $this->post->post_status,
+			'status'          => $this->post->post_status,
+			'date_modified'   => mysql2date( 'Y/m/d', $this->post->post_modified ),
+			'author'          => get_the_author_meta( 'display_name', $this->post->post_author ),
+			'edit_link'       => html_entity_decode( get_edit_post_link( $this->get_id(), 'raw' ) ),
+		];
+
+		$conditions_summary = [];
+		if ( ! empty( $this->conditions_json ) ) {
+			$tree = json_decode( $this->conditions_json, true );
+			if ( json_last_error() === JSON_ERROR_NONE && is_array( $tree ) ) {
+				$conditions_summary = ConditionHelper::summarize_conditions_recursive( $tree );
+			}
+		}
+
+		$data['meta_data']              = $this->get_all_meta_for_response();
+		$data['conditions']             = $conditions_summary;
+		$data['edit_ui_sections']       = $this->get_edit_ui_sections();
+		$data['condition_builder_data'] = Condition_Registry::get()->get_all_condition_configs();
+		$data['quick_links']            = $this->get_quick_links();
+
+		return $data;
+	}
+
+	/**
+	 * Returns default meta data for a virtual entity.
+	 *
+	 * @return array
+	 */
+	public function get_default_meta_data(): array {
+		$defaults = [];
+		// Get all UI sections.
+		$sections = $this->get_edit_ui_sections();
+
+		foreach ( $sections as $section ) {
+			if ( ! empty( $section['fields'] ) ) {
+				foreach ( $section['fields'] as $field ) {
+					if ( isset( $field['default'] ) ) {
+						$defaults[ $field['id'] ] = $field['default'];
+					}
+					// Special case for complex fields like conditions.
+					if ( $field['id'] === 'conditions_tree' ) {
+						$defaults['conditions_tree'] = wp_json_encode( [
+							'outer_connector' => 'AND',
+							'groups'          => [ [ 'id' => uniqid( 'g_' ), 'conditions' => [] ] ],
+						] );
+					}
+				}
+			}
+		}
+		return $defaults;
+	}
+
+	/**
+	 * Creates quick links for the list table.
+	 * Get extended by the child classes.
+	 *
+	 * @return array
+	 */
+	protected function get_quick_links(): array {
+		if ( ! $this->post ) {
+			return [];
+		}
+		$post_id          = $this->get_id();
+		$post_type_object = get_post_type_object( $this->post->post_type );
+
+		if ( ! $post_type_object ) {
+			return [];
+		}
+
+		$links = [];
+		if ( current_user_can( $post_type_object->cap->edit_post, $post_id ) ) {
+			$links['edit'] = [
+				'key'     => 'edit',
+				'label'   => __( 'Edit', 'adpresso' ),
+				'action'  => 'open_modal',
+				'variant' => 'button-active',
+			];
+		}
+
+		if ( current_user_can( $post_type_object->cap->delete_post, $post_id ) ) {
+			$links['trash'] = [
+				'key'     => 'trash',
+				'label'   => __( 'Trash', 'adpresso' ),
+				'action'  => 'trash',
+				'variant' => 'destructive',
+			];
+		}
+
+		if ( current_user_can( $post_type_object->cap->edit_post, $post_id ) ) {
+			$links['duplicate'] = [
+				'key'      => 'duplicate',
+				'label'    => __( 'Clone', 'adpresso' ),
+				'action'   => 'duplicate',
+				'premium'  => true,
+				'disabled' => true,
+			];
+		}
+
+		$links['shortcode'] = [
+			'key'     => 'usage',
+			'label'   => __( 'Copy Shortcode', 'adpresso' ),
+			'action'  => 'copy_shortcode',
+			'variant' => 'button-active',
+		];
+
+		/**
+		 * Filtert die Quick-Links für eine Entität in der REST-Antwort.
+		 * Filters the quick-links for an entity in the REST respond.
+		 *
+		 * @param array  $links The array with the link definitions.
+		 * @param Entity $this  The current entity object.
+		 */
+		return apply_filters( 'adpresso_entity_quick_links', $links, $this );
+	}
+
+	/**
+	 * Gathers the UI "blueprint" for the edit modal for this entity type.
+	 * It fetches the field and section definitions from the respective registries.
+	 *
+	 * @return array The structured UI configuration.
+	 */
+	protected function get_edit_ui_sections(): array {
+		$sections = [];
+
+		if ( $this instanceof Ad ) {
+			$orchestrator = new Metabox_Ad();
+		} elseif ( $this instanceof Group ) {
+			$orchestrator = new Metabox_Group();
+		} elseif ( $this instanceof Placement ) {
+			$orchestrator = new Metabox_Placement();
+		} else {
+			return [];
+		}
+
+		foreach ( $orchestrator->get_metabox_classes() as $metabox_class ) {
+			$metabox    = new $metabox_class();
+			$sections[] = [
+				'id'                    => $metabox->get_box_id(),
+				'title'                 => $metabox->get_box_title(),
+				'fields'                => $metabox->get_fields( $this ),
+				'summary_callback'      => $metabox->get_summary_callback(),
+				'controls_dependencies' => $metabox->controls_dependencies(),
+				'receives_dependencies' => $metabox->receives_dependencies(),
+			];
+		}
+
+		return $sections;
+	}
+
+	/**
+	 * Gathers all AdPresso-related metadata for a given entity.
+	 *
+	 * @return array A key-value array of all metadata (without prefix).
+	 */
+	protected function get_all_meta_for_response(): array {
+		$all_meta      = get_post_meta( $this->get_id() );
+		$prepared_meta = [];
+		if ( empty( $all_meta ) ) {
+			return $prepared_meta;
+		}
+		foreach ( $all_meta as $key => $value ) {
+			$prefix = Constants::META_PREFIX;
+			if ( str_starts_with( $key, $prefix ) ) {
+				$clean_key                   = str_replace( $prefix, '', $key );
+				$prepared_meta[ $clean_key ] = maybe_unserialize( $value[0] );
+			}
+		}
+
+		return $prepared_meta;
 	}
 }

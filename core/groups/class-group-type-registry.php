@@ -2,7 +2,9 @@
 
 namespace AdPresso\Groups;
 
-use AdPresso\Interfaces\GroupTypeInterface;
+use AdPresso\RuntimeDebugger;
+
+defined( 'ABSPATH' ) || exit;
 
 /**
  * Group Type Registry. Every group type needs to be registered here.
@@ -15,7 +17,7 @@ class GroupTypeRegistry {
 	private static ?GroupTypeRegistry $instance = null;
 
 	/**
-	 * @var array<string, GroupTypeInterface>
+	 * @var array<string, Object>
 	 */
 	private array $types = [];
 
@@ -33,18 +35,16 @@ class GroupTypeRegistry {
 	}
 
 	/**
-	 * @param GroupTypeInterface $type
+	 * @param $type
 	 *
 	 * @return void
 	 */
-	public function register( GroupTypeInterface $type ): void {
+	public function register( $type ): void {
 		$id = $type->get_id();
 
 		if ( isset( $this->types[ $id ] ) ) {
-			_doing_it_wrong(
-				__METHOD__,
-				sprintf( 'Group Type ID "%s" was overwritten. Origin type: %s, New type: %s', esc_html( $id ), esc_html( get_class( $this->types[ $id ] ) ), esc_html( get_class( $type ) ) ),
-				'0.5.0'
+			RuntimeDebugger::add_doing_it_wrong_entry(
+				sprintf( 'Group Type ID "%s" was overwritten. Origin type: %s, New type: %s', esc_html( $id ), esc_html( get_class( $this->types[ $id ] ) ), esc_html( get_class( $type ) ) )
 			);
 		}
 
@@ -56,9 +56,9 @@ class GroupTypeRegistry {
 	/**
 	 * @param string $id
 	 *
-	 * @return GroupTypeInterface|null
+	 * @return Object|null
 	 */
-	public function get_by_id( string $id ): ?GroupTypeInterface {
+	public function get_by_id( string $id ): ?object {
 		return $this->types[ $id ] ?? null;
 	}
 }

@@ -15,7 +15,6 @@ class Html5UploadHandler {
 
 	/**
 	 * Registers the necessary AJAX hooks.
-	 * Diese Methode wird von der Plugin-Hauptklasse über $this->hook() aufgerufen.
 	 */
 	public function hooks(): void {
 		add_action( 'wp_ajax_adpresso_extract_html5_zip', [ $this, 'handle_upload' ] );

@@ -5,7 +5,6 @@ document.addEventListener( 'DOMContentLoaded', () => {
 
 		// Checks if already counted.
 		if ( sessionStorage.getItem( STORAGE_KEY ) ) {
-			console.log( 'Already counted' );
 			return;
 		}
 
@@ -16,31 +15,29 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		}
 
 		window.adpresso.checkAdblocker( function ( isEnabled ) {
-			const formData = new FormData();
-			formData.append( 'action', 'adpresso_adblock_counter' );
-			formData.append( 'is_blocked', isEnabled ? '1' : '0' );
-			formData.append( 'nonce', adpresso_adblock_ajax.nonce );
-
-			fetch( adpresso_adblock_ajax.ajax_url, {
-				method:      'POST',
-				credentials: 'same-origin',
-				headers:     {
+			fetch( adpresso_adblocker_counter_config.rest_url, {
+				method:  'POST',
+				headers: {
+					'Content-Type':       'application/json',
 					'X-ADPRESSO-Request': '1'
 				},
-				body:        formData
+				body:    JSON.stringify( {
+					is_blocked: isEnabled
+				} )
 			} )
-				.then( ( res ) => res.json() )
-				.then( ( data ) => {
-					if ( data.success ) {
-						console.info( 'AdPresso Adblocker Counter: Counted' );
-						sessionStorage.setItem( STORAGE_KEY, '1' );
-					} else {
-						console.warn( 'AdPresso Adblocker Counter: Issue with counting.', data );
+				.then( ( res ) => {
+					if ( !res.ok ) {
+						throw new Error( 'Network response was not ok' );
 					}
+					return res.json();
+				} )
+				.then( () => {
+					sessionStorage.setItem( STORAGE_KEY, '1' );
 				} )
 				.catch( ( err ) => {
-					console.error( 'AdPresso Adblocker Counter: AJAX issue.', err );
+					console.error( 'AdPresso Adblocker Counter: Request failed.', err );
 				} );
+
 		} );
 	})();
 } );

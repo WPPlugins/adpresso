@@ -57,7 +57,7 @@ interface AdTypeInterface {
 	 *
 	 * @return string HTML output.
 	 */
-	public function output( Ad $ad ): string;
+	public function output( Ad $ad, array $context ): string;
 
 	/**
 	 * Returns the frontend config for the ad type to be used for rendering in the frontend.

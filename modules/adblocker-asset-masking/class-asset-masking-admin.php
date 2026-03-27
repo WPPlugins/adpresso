@@ -2,9 +2,12 @@
 
 namespace AdPresso\Modules\AdblockerAssetMasking;
 
+use AdPresso\Constants;
 use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Plugin;
+use AdPresso\RuntimeDebugger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,14 +27,14 @@ final class AssetMaskingAdmin {
 	/**
 	 * The option name where the module's configuration is stored.
 	 */
-	public const CONFIG_OPTION_NAME = 'adpresso_asset_masking_config';
+	public const CONFIG_OPTION_NAME = 'asset_masking_config';
 
 	/**
 	 * The AJAX action for rebuilding assets.
 	 */
 	public const REBUILD_AJAX_ACTION = 'adpresso_rebuild_masked_assets';
 
-	public function get_id(  ):string {
+	public function get_id(): string {
 		return 'asset_masking';
 	}
 
@@ -57,16 +60,16 @@ final class AssetMaskingAdmin {
 		add_filter( 'adpresso_adblocker_tab_sections', [ $this, 'add_section' ] );
 		add_filter( 'adpresso_adblocker_tab_options', [ $this, 'add_options' ] );
 		add_action( 'admin_enqueue_scripts', function( $hook_suffix ) {
-			if ( $hook_suffix !== 'adpresso_page_adpresso_settings' ) {
-				return;
-			}
+//			if ( $hook_suffix !== 'admin_page_adpresso_settings' ) {
+//				return;
+//			}
 			$tab = Params::get()->getKey( 'tab' );
 			if ( $tab !== 'adblocker' ) {
 				return;
 			}
 
 			wp_add_inline_script( 'adpresso-admin-main', $this->inline_js );
-		});
+		} );
 	}
 
 	/**
@@ -79,7 +82,7 @@ final class AssetMaskingAdmin {
 	public function add_section( $sections ): array {
 		$sections['adblocker-asset-masking'] = [
 			'title'          => __( 'Asset Masking', 'adpresso' ),
-			'description'    => __( 'This tool helps prevent ad blockers from breaking your site by serving plugin assets (CSS, JS) from a randomized, disguised path within your uploads directory.', 'adpresso' ),
+			'description'    => '',
 			'controlled_by'  => '',
 			'initially_open' => true,
 		];
@@ -94,26 +97,41 @@ final class AssetMaskingAdmin {
 	 * @return array
 	 */
 	public function add_options( $options ): array {
-		$options['enable_module_' . $this->get_id()] = [
-			'type'        => 'checkbox',
+		$options[ 'enable_module_' . $this->get_id() ] = [
+			'type'        => 'toggle',
 			'label'       => __( 'Enable Asset Masking', 'adpresso' ),
-			'description' => __( 'Enables the Asset Masking', 'adpresso' ),
+			'description' => __( 'Hide your ads from ad blockers by serving plugin assets (CSS, JS) from a randomized, disguised folder within your uploads directory.', 'adpresso' ),
 			'default'     => 0,
 			'section'     => 'adblocker-asset-masking',
+			'highlighted' => true,
 		];
-		$options['asset-masking-status'] = [
-			'type' => 'html-content',
-			'label' => __( 'Status', 'adpresso' ),
-			'description' => __( 'Status of the Asset Masking tool', 'adpresso' ),
-			'html' => $this->render_status_field(),
-			'section' => 'adblocker-asset-masking',
+		$options['asset-masking-status']               = [
+			'type'        => 'html-content',
+			'label'       => __( 'Status', 'adpresso' ),
+			'description' => __( 'Asset Masking is not yet configured. Please rebuild the asset folder to complete the setup.', 'adpresso' ),
+			'html'        => $this->render_status_field(),
+			'section'     => 'adblocker-asset-masking',
+			'depends_on' => [
+				[
+					'field_id' => 'enable_module_' . $this->get_id(),
+					'operator' => 'is',
+					'value'    => 1,
+				]
+			]
 		];
-		$options['asset-masking-rebuild'] = [
-			'type' => 'html-content',
-			'label' => __( 'Actions', 'adpresso' ),
-			'description' => __( 'Rebuild the masked assets', 'adpresso' ),
-			'html' => $this->render_rebuild_button(),
-			'section' => 'adblocker-asset-masking',
+		$options['asset-masking-rebuild']              = [
+			'type'        => 'html-content',
+			'label'       => __( 'Actions', 'adpresso' ),
+			'description' => __( 'Rebuild Asset Folder', 'adpresso' ),
+			'html'        => $this->render_rebuild_button(),
+			'section'     => 'adblocker-asset-masking',
+			'depends_on' => [
+				[
+					'field_id' => 'enable_module_' . $this->get_id(),
+					'operator' => 'is',
+					'value'    => 1,
+				]
+			]
 		];
 
 		return $options;
@@ -130,21 +148,21 @@ final class AssetMaskingAdmin {
 	 * Renders the status information for the Asset Masking feature.
 	 */
 	public function render_status_field(): string {
-		$config         = get_option( self::CONFIG_OPTION_NAME, [] );
+		$config         = Settings::get_direct_option( self::CONFIG_OPTION_NAME, [] );
 		$folder_name    = $config['folder_name'] ?? '';
 		$last_generated = $config['last_generated'] ?? 0;
-		$output = '';
+		$output         = '';
 
 		if ( ! $folder_name || ! $last_generated ) {
-			$output .= '<p class="description" style="color: #d63638;">' . esc_html__( 'Asset Masking is not yet configured. Please rebuild the asset folder.', 'adpresso' ) . '</p>';
+			$output .= '<p class="adpresso-text adpresso-color-error">' . esc_html__( 'Asset Masking is not yet configured. Please rebuild the asset folder.', 'adpresso' ) . '</p>';
 
 			return $output;
 		}
 
 		$upload_dir = wp_upload_dir();
-		$output .= '<p><strong>' . esc_html__( 'Current Asset Path:', 'adpresso' ) . '</strong></p>';
-		$output .= '<code>' . esc_html( trailingslashit( $upload_dir['baseurl'] ) . $folder_name ) . '</code>';
-		$output .= '<p class="description">' . sprintf(
+		$output     .= '<p class="adpresso-text">' . esc_html__( 'Current Asset Path', 'adpresso' ) . '</p>';
+		$output     .= '<code>' . esc_html( trailingslashit( $upload_dir['baseurl'] ) . $folder_name ) . '</code>';
+		$output     .= '<p class="description">' . sprintf(
 			// translators: %s is a human-readable date.
 				esc_html__( 'Last rebuilt on: %s', 'adpresso' ),
 				esc_html( wp_date( get_option( 'date_format' ) . ' H:i:s', $last_generated ) )
@@ -158,8 +176,8 @@ final class AssetMaskingAdmin {
 	public function render_rebuild_button(): string {
 		ob_start();
 		?>
-		<button type="button" class="button button-primary" id="adpresso-rebuild-assets-btn">
-			<?php esc_html_e( 'Rebuild Asset Folder Now', 'adpresso' ); ?>
+		<button type="button" class="adpresso-btn adpresso-btn-action adpresso-color-primary" id="adpresso-rebuild-assets-btn">
+			<?php esc_html_e( 'Rebuild Asset Folder', 'adpresso' ); ?>
 		</button>
 		<span class="spinner" style="float: none; vertical-align: middle;"></span>
 		<p class="description" id="adpresso-rebuild-assets-feedback"></p>
@@ -169,16 +187,17 @@ final class AssetMaskingAdmin {
 				const button   = document.getElementById( 'adpresso-rebuild-assets-btn' );
 				const spinner  = button.nextElementSibling;
 				const feedback = document.getElementById( 'adpresso-rebuild-assets-feedback' );
+				console.log('hier');
 
 				button.addEventListener( 'click', function () {
 					button.disabled          = true;
 					spinner.style.visibility = 'visible';
-					feedback.textContent     = '".esc_js( __( 'Rebuilding...', 'adpresso' ) )."';
+					feedback.textContent     = '" . esc_js( __( 'Rebuilding...', 'adpresso' ) ) . "';
 					feedback.style.color     = '';
 
 					const data = new URLSearchParams();
-					data.append( 'action', '".esc_js( self::REBUILD_AJAX_ACTION )."' );
-					data.append( '_ajax_nonce', '".esc_js( wp_create_nonce( self::REBUILD_AJAX_ACTION ) )."' );
+					data.append( 'action', '" . esc_js( self::REBUILD_AJAX_ACTION ) . "' );
+					data.append( '_ajax_nonce', '" . esc_js( wp_create_nonce( self::REBUILD_AJAX_ACTION ) ) . "' );
 
 					fetch( ajaxurl, {
 						method: 'POST',
@@ -192,12 +211,12 @@ final class AssetMaskingAdmin {
 								// Reload the page to show the new status.
 								setTimeout( () => window.location.reload(), 1500 );
 							} else {
-								feedback.textContent = '".esc_js( __( 'Error:', 'adpresso' ) )." ' + result.data.message;
+								feedback.textContent = '" . esc_js( __( 'Error:', 'adpresso' ) ) . " ' + result.data.message;
 								feedback.style.color = '#d63638';
 							}
 						} )
 						.catch( error => {
-							feedback.textContent = '".esc_js( __( 'An unexpected error occurred.', 'adpresso' ) )."';
+							feedback.textContent = '" . esc_js( __( 'An unexpected error occurred.', 'adpresso' ) ) . "';
 							feedback.style.color = '#d63638';
 							console.error( 'Asset Rebuild Error:', error );
 						} )
@@ -227,7 +246,7 @@ final class AssetMaskingAdmin {
 			wp_send_json_error( [ 'message' => $upload_dir['error'] ], 500 );
 		}
 
-		$config     = get_option( self::CONFIG_OPTION_NAME, [] );
+		$config     = Settings::get_direct_option( self::CONFIG_OPTION_NAME, [] );
 		$old_folder = $config['folder_name'] ?? null;
 
 		// Initialize WP Filesystem
@@ -251,8 +270,8 @@ final class AssetMaskingAdmin {
 		$wp_filesystem->put_contents( trailingslashit( $new_folder_path ) . 'index.php', '<?php // Silence is golden.' );
 
 		// 3. Find and copy assets
-		$lookup_table       = [];
-		$assets_service     = Plugin::get()->globals[ Assets::class ];
+		$lookup_table   = [];
+		$assets_service = Plugin::get()->globals[ Assets::class ];
 		$assets_to_mask = $assets_service->get_disguisable_assets();
 
 		foreach ( $assets_to_mask as $handle => $asset_data ) {
@@ -269,15 +288,14 @@ final class AssetMaskingAdmin {
 			// Copy the file
 			$new_file_path = trailingslashit( $new_folder_path ) . $new_filename;
 			if ( ! $wp_filesystem->copy( $original_path, $new_file_path, true, FS_CHMOD_FILE ) ) {
-				// Log error but continue
-				error_log( "AdPresso Asset Disguise: Failed to copy {$original_path}" );
+				RuntimeDebugger::add_server_error_log_entry( 'Asset Disguise: Failed to copy ' . $original_path );
 				continue;
 			}
 
 			// Map the original URL path to the new URL path
-			$normalized_original = wp_normalize_path( $original_path );
-			$normalized_abspath  = wp_normalize_path( trailingslashit( ABSPATH ) );
-			$original_url_path   = ltrim( str_replace( $normalized_abspath, '', $normalized_original ), '/' ); // z.B. wp-content/plugins/adpresso/…
+			$normalized_original                = wp_normalize_path( $original_path );
+			$normalized_abspath                 = wp_normalize_path( trailingslashit( ABSPATH ) );
+			$original_url_path                  = ltrim( str_replace( $normalized_abspath, '', $normalized_original ), '/' ); // z.B. wp-content/plugins/adpresso/…
 			$lookup_table[ $original_url_path ] = $new_filename;
 		}
 
@@ -287,7 +305,7 @@ final class AssetMaskingAdmin {
 			'lookup_table'   => $lookup_table,
 			'last_generated' => time(),
 		];
-		update_option( self::CONFIG_OPTION_NAME, $new_config, true );
+		update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $new_config, true );
 
 		wp_send_json_success( [ 'message' => __( 'Asset folder rebuilt successfully!', 'adpresso' ) ] );
 	}

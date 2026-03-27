@@ -1,0 +1,9 @@
+.adpresso-image-upload-wrapper {
+	display: flex;
+	flex-direction: column;
+	gap: 1em;
+	.adpresso-image-upload-actions {
+		display: flex;
+		gap: 1em;
+	}
+}

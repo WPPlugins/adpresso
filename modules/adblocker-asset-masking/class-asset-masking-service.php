@@ -2,6 +2,8 @@
 
 namespace AdPresso\Modules\AdblockerAssetMasking;
 
+use AdPresso\Infrastructure\Settings;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -14,6 +16,8 @@ final class AssetMaskingService {
 	 * @var self|null
 	 */
 	private static ?self $instance = null;
+
+	private string $plugin_url_path = '';
 
 	/**
 	 * The module's configuration, loaded from options.
@@ -44,21 +48,23 @@ final class AssetMaskingService {
 	 * Reads the configuration and registers hooks if the module is active and configured.
 	 */
 	public function init(): void {
-		// We don't check ModuleManager::is_active() here again,
-		// because the loader is only called if the module is already active.
+		$this->config = Settings::get_direct_option( AssetMaskingAdmin::CONFIG_OPTION_NAME, [] );
 
-		$this->config = get_option( AssetMaskingAdmin::CONFIG_OPTION_NAME, [] );
-
-		// Bail if the module is not properly configured.
 		if ( empty( $this->config['folder_name'] ) || empty( $this->config['lookup_table'] ) ) {
 			return;
 		}
 
 		$upload_dir = wp_upload_dir();
-		if ( ! empty( $upload_dir['baseurl'] ) ) {
-			$this->uploads_base_url = trailingslashit( $upload_dir['baseurl'] );
-			$this->hooks();
+		if ( empty( $upload_dir['baseurl'] ) ) {
+			return;
 		}
+		$this->uploads_base_url = trailingslashit( $upload_dir['baseurl'] );
+
+		$this->plugin_url_path = wp_normalize_path(
+			ltrim( wp_parse_url( plugin_dir_url( defined( 'ADPRESSO_PLUGIN_FILE' ) ? ADPRESSO_PLUGIN_FILE : __FILE__ ), PHP_URL_PATH ), '/' )
+		);
+
+		$this->hooks();
 	}
 
 	/**
@@ -82,21 +88,21 @@ final class AssetMaskingService {
 			return $src;
 		}
 
-		// get path from URL, normalise and make root-relative
-		$path = parse_url( $src, PHP_URL_PATH );
+		$path = wp_parse_url( $src, PHP_URL_PATH );
 		if ( ! $path ) {
 			return $src;
 		}
-		$normalized = wp_normalize_path( ltrim( $path, '/' ) );
 
-		// TODO: Need a dynamic check for the plugin's folder.' */
-		if ( ! str_starts_with( $normalized, 'wp-content/plugins/adpresso/' ) ) {
+		$normalized  = wp_normalize_path( ltrim( $path, '/' ) );
+		$masked_base = wp_normalize_path(
+			ltrim( wp_parse_url( $this->uploads_base_url, PHP_URL_PATH ) . $this->config['folder_name'] . '/', '/' )
+		);
+		if ( str_starts_with( $normalized, $masked_base ) ) {
 			return $src;
 		}
 
-		// don't touch already masked URLs.
-		$masked_base = wp_normalize_path( ltrim( parse_url( $this->uploads_base_url, PHP_URL_PATH ) . $this->config['folder_name'] . '/', '/' ) );
-		if ( str_starts_with( $normalized, $masked_base ) ) {
+		$in_main = str_starts_with( $normalized, $this->plugin_url_path );
+		if ( ! $in_main ) {
 			return $src;
 		}
 
@@ -106,7 +112,7 @@ final class AssetMaskingService {
 					   . $this->config['lookup_table'][ $normalized ];
 
 			// Keep the original query string.
-			$qs = parse_url( $src, PHP_URL_QUERY );
+			$qs = wp_parse_url( $src, PHP_URL_QUERY );
 			if ( $qs ) {
 				$new_src .= '?' . $qs;
 			}

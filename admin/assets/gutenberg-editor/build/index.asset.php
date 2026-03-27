@@ -1,1 +1,1 @@
-<?php return array('dependencies' => array(), 'version' => 'dcc01a9603bd5851ac9a');
+<?php return array('dependencies' => array('react-jsx-runtime', 'wp-block-editor', 'wp-block-library/build-style/style.css', 'wp-blocks', 'wp-components', 'wp-components/build-style/style.css', 'wp-edit-post', 'wp-edit-post/build-style/style.css', 'wp-element', 'wp-keyboard-shortcuts'), 'version' => '7c57f6c1868cc6399d64');

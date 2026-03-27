@@ -2,6 +2,8 @@
 
 namespace AdPresso\Infrastructure;
 
+use AdPresso\RuntimeDebugger;
+
 /**
  * Provides a secure, type-safe, and fluent interface for accessing superglobals.
  *
@@ -13,6 +15,7 @@ namespace AdPresso\Infrastructure;
  * @method static ParamsHandler post() Provides access to $_POST data.
  * @method static ParamsHandler cookie() Provides access to $_COOKIE data.
  * @method static ServerHandler server() Provides access to $_SERVER data.
+ * @method static FilesHandler files() Provides access to $_FILES data.
  */
 final class Params {
 
@@ -34,11 +37,11 @@ final class Params {
 				return new ParamsHandler( $_COOKIE );
 			case 'server':
 				return new ServerHandler( $_SERVER );
+			case 'files':
+				return new FilesHandler( $_FILES );
 			default:
-				_doing_it_wrong(
-					__METHOD__,
-					sprintf( 'Unsupported superglobal requested in Params class: %s', esc_html( $name ) ),
-					'0.5.0'
+				RuntimeDebugger::add_doing_it_wrong_entry(
+					sprintf( 'Unsupported superglobal requested in Params class: %s', esc_html( $name ) )
 				);
 				return new ParamsHandler( [] );
 		}
@@ -63,6 +66,23 @@ class ParamsHandler {
 	 */
 	public function __construct( array $source ) {
 		$this->source = $source;
+	}
+
+	/**
+	 * Retrieves a value without any sanitization.
+	 * Needs to be sanitized manually.
+	 *
+	 * @param string $key
+	 * @param string $default
+	 *
+	 * @return string
+	 */
+	public function getUnsanitized( string $key, mixed $default = '' ): mixed {
+		if ( ! isset( $this->source[ $key ] ) ) {
+			return $default;
+		}
+
+		return wp_unslash( $this->source[ $key ] );
 	}
 
 	/**
@@ -123,6 +143,40 @@ class ParamsHandler {
 		}
 
 		return wp_kses_post( (string) $value );
+	}
+
+	/**
+	 * Retrieves custom code (like <script>, <iframe>, <style>).
+	 * * Security: Requires the 'unfiltered_html' capability. If the current user
+	 * lacks this permission, the input is strictly sanitized using wp_kses_post()
+	 * to prevent XSS and privilege escalation.
+	 *
+	 * @param string $key     The key of the value to retrieve.
+	 * @param string $default The default value.
+	 *
+	 * @return string The raw code (for trusted users) or sanitized HTML (for others).
+	 */
+	public function getCustomCode( string $key, string $default = '' ): string {
+		if ( ! isset( $this->source[ $key ] ) ) {
+			return $default;
+		}
+
+		$value = wp_unslash( $this->source[ $key ] );
+
+		if ( ! is_scalar( $value ) ) {
+			return $default;
+		}
+
+		$value = (string) $value;
+
+		// Trust check: Can this user post raw HTML/Scripts?
+		if ( Util::can_user_unfiltered_html() ) {
+			// We trust the user, but we still strip Null-Bytes to prevent DB exploits.
+			return wp_kses_no_null( $value );
+		}
+
+		// Untrusted user fallback: Strip all scripts, iframes, styles, etc.
+		return wp_kses_post( $value );
 	}
 
 	/**
@@ -478,6 +532,90 @@ class ServerHandler extends ParamsHandler {
 }
 
 /**
+ * A specialized handler for the $_FILES superglobal.
+ * Extends ParamsHandler to inherit the 'source' property but introduces own specific methods for files.
+ */
+class FilesHandler extends ParamsHandler {
+
+	/**
+	 * Gets a single, uploaded file safely.
+	 *
+	 * @param string $key The form key of the file.
+	 *
+	 * @return ?array An array with the sanitized file information or null, if there is no valid upload.
+	 * [ 'name' => 'sicherer-name.jpg', 'type' => 'image/jpeg', 'tmp_name' => '...', 'size' => 12345 ]
+	 */
+	public function getFile( string $key ): ?array {
+		// Checks if the key exists and that it isn't an array upload.
+		if ( ! isset( $this->source[ $key ] ) || is_array( $this->source[ $key ]['error'] ) ) {
+			return null;
+		}
+
+		$file = $this->source[ $key ];
+
+		// Check for errors.
+		if ( $file['error'] !== UPLOAD_ERR_OK ) {
+			return null;
+		}
+
+		// Check that the file is really an HTTP-Upload.
+		if ( ! is_uploaded_file( $file['tmp_name'] ) ) {
+			return null;
+		}
+
+		return [
+			'name'     => sanitize_file_name( $file['name'] ),
+			'type'     => sanitize_mime_type( $file['type'] ),
+			'tmp_name' => $file['tmp_name'],
+			'error'    => 0,
+			'size'     => absint( $file['size'] ),
+		];
+	}
+
+	/**
+	 * Fethces multiple files (array upload, e.g. <input name="gallery[]" multiple>).
+	 * Normalises the $_FILES structure in a clean array with file-arrays.
+	 *
+	 * @param string $key The form key.
+	 *
+	 * @return array An Array, that contains a sanitized file-array for every valid upload.
+	 * Returns an empty array when nothing was uploaded.
+	 */
+	public function getFiles( string $key ): array {
+		// Checks if the key exists and that it is an array upload.
+		if ( ! isset( $this->source[ $key ] ) || ! is_array( $this->source[ $key ]['error'] ) ) {
+			return [];
+		}
+
+		$normalized_files = [];
+		$files            = $this->source[ $key ];
+
+		foreach ( $files['error'] as $index => $error ) {
+			// Prüft für jede Datei individuell auf Upload-Fehler
+			if ( $error !== UPLOAD_ERR_OK ) {
+				continue;
+			}
+
+			$tmp_name = $files['tmp_name'][ $index ];
+
+			if ( ! is_uploaded_file( $tmp_name ) ) {
+				continue;
+			}
+
+			$normalized_files[] = [
+				'name'     => sanitize_file_name( $files['name'][ $index ] ),
+				'type'     => sanitize_mime_type( $files['type'][ $index ] ),
+				'tmp_name' => $tmp_name,
+				'error'    => 0,
+				'size'     => absint( $files['size'][ $index ] ),
+			];
+		}
+
+		return $normalized_files;
+	}
+}
+
+/**
  * Helper class for sanitizing special fields like type fields with own sanitizers.
  */
 class ParamsHelper {
@@ -509,7 +647,14 @@ class ParamsHelper {
 				'int' => 'intval',
 				'key' => 'sanitize_key',
 				'email' => 'sanitize_email',
-				default => 'sanitize_text_field',
+				default => ( function() use ( $array_subtype ) {
+					RuntimeDebugger::add_doing_it_wrong_entry( sprintf(
+						'Unknown array_subtype "%s" in %s',
+						$array_subtype,
+						__METHOD__
+					) );
+					return 'sanitize_text_field';
+				} )(),
 			};
 			$sanitized_value = $handler->getArray( $id, $sanitizer );
 		} else {
@@ -523,9 +668,18 @@ class ParamsHelper {
 				'url' => $handler->getUrl( $id ),
 				'html_class' => $handler->getHtmlClass( $id ),
 				'kses_post' => $handler->getKsesPost( $id ),
+				'custom_code' => $handler->getCustomCode( $id ),
 				'safe_css' => $handler->getSafeCss( $id ),
 				'hex_color' => $handler->getHexColor( $id ),
-				default => $handler->getString( $id ),
+				default =>
+				( function() use ( $handler, $sanitize_type, $id ) {
+					RuntimeDebugger::add_doing_it_wrong_entry( sprintf(
+						'Unknown sanitize_type "%s" in %s',
+						$sanitize_type,
+						__METHOD__
+					) );
+					return $handler->getString( $id );
+				} )(),
 			};
 		}
 

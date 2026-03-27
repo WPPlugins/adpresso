@@ -6,6 +6,8 @@ use WP_REST_Request;
 use WP_REST_Server;
 use AdPresso\Constants;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers the Ad Custom Post Type.
  */

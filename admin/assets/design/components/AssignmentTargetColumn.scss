@@ -1,0 +1,23 @@
+@use '../scss/_variables' as *;
+
+// Die .adpresso-card Stile werden von der SourceColumn geteilt,
+// wir fügen hier nur die spezifischen Anpassungen hinzu.
+
+.adpresso-assignment-target-column.is-loading {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.adpresso-card--placement {
+	&.is-assigned {
+		// Leichte Hervorhebung für bereits zugewiesene Placements
+		background-color: rgba($color-primary-light, 0.3);
+	}
+
+	&.is-disabled {
+		.adpresso-card__title, .adpresso-card__meta {
+			cursor: not-allowed;
+		}
+	}
+}

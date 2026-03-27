@@ -2,11 +2,21 @@
  * AdPresso - Condition Builder Component (Mailchimp-Style)
  * =========================================================
  *
+ * REFACTORED: Uses custom UI components (Select, Button, Toggle) instead of @wordpress/components
+ * for a consistent design system.
  */
 
-import {useState, useEffect, Fragment} from '@wordpress/element';
-import {Button, SelectControl, TextControl, CheckboxControl} from '@wordpress/components';
+import './scss/main.scss';
+import {useMemo, Fragment} from '@wordpress/element';
 import {__} from '@wordpress/i18n';
+
+import FieldRenderer from '../../design/FieldRenderer';
+import Select from '../../design/components/Select';
+import Button from '../../design/components/Button';
+import ButtonGroup from '../../design/components/ButtonGroup';
+import CloseIcon from '../../design/icons/CloseIcon';
+import PlusIcon from '../../design/icons/PlusIcon';
+import ManualLink from '../../design/partials/ManualLink';
 
 const generateUniqueId = () => `item_${Math.random().toString( 36 ).substring( 2, 9 )}`;
 
@@ -14,139 +24,120 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 	const {type, operator, value} = condition;
 
 	const currentConditionConfig = availableConditions[type] || {operators: {}, valueField: {type: 'text'}};
-	const operatorOptions = Object.entries( currentConditionConfig.operators || {} ).map( ( [opValue, opLabel] ) => ({
-		label: opLabel,
-		value: opValue
-	}) );
+
+	// Operatoren sind immer flach, das bleibt wie gehabt
+	const operatorOptions = Object.entries( currentConditionConfig.operators || {} ).map( ( [opValue, opLabel] ) => ({value: opValue, label: opLabel}) );
+
+	// 1. NEU: typeOptions im Gruppen-Format { label: 'Group', options: [...] } aufbauen
+	const typeOptions = useMemo( () => {
+		const groupedObj = Object.entries( availableConditions ).reduce( ( acc, [id, config] ) => {
+			const group = config.group || 'Other'; // Fallback-Gruppe
+			if ( !acc[group] ) {
+				acc[group] = [];
+			}
+			acc[group].push( {value: id, label: config.label, disabled: !!config.premium} );
+			return acc;
+		}, {} );
+
+		// Wandelt das Objekt { 'Post': [...], 'Visitor': [...] }
+		// in das Array-Format um, das deine Select-Komponente für Gruppen braucht
+		return Object.entries( groupedObj ).map( ([groupName, options]) => ({
+			label: groupName,
+			options: options
+		}));
+	}, [availableConditions] );
+
+	// 2. NEU: Den ausgewählten Typ in den verschachtelten Gruppen suchen
+	const selectedTypeOption = useMemo(() => {
+		for (const group of typeOptions) {
+			if (group.options) {
+				const found = group.options.find( opt => opt.value === type );
+				if (found) return found;
+			}
+		}
+		return null;
+	}, [typeOptions, type]);
+
+	// Analog auch den ausgewählten Operator finden (hier reicht ein flaches .find)
+	const selectedOperator = operatorOptions.find( opt => opt.value === operator );
 
 	const handleUpdate = ( key, newValue ) => {
 		onUpdate( {...condition, [key]: newValue} );
 	};
 
-	/**
-	 * Dynamically renders the correct value input field based on the condition's config.
-	 * A unique `key` is added to force React to re-mount the component when the type changes.
-	 */
-	const renderValueField = () => {
-		const {valueField} = currentConditionConfig;
-		const fieldType = valueField.type || 'text';
-		const fieldKey = `${condition.id}-value-field-${type}`;
-
-		switch ( fieldType ) {
-			case 'select':
-				const selectOptions = Object.entries( valueField.options || {} ).map( ( [optValue, optLabel] ) => ({
-					label: optLabel,
-					value: optValue
-				}) );
-				return (
-					<SelectControl
-						key={fieldKey} // Force re-mount on type change
-						multiple={valueField.multiple || false}
-						value={value}
-						options={selectOptions}
-						onChange={( newValue ) => handleUpdate( 'value', newValue )}
-						placeholder={valueField.placeholder || ''}
-					/>
-				);
-
-			case 'checkbox_group':
-				const checkboxOptions = valueField.options || {};
-				const currentValue = Array.isArray( value ) ? value : [];
-				return (
-					<div key={fieldKey} className="adpresso-checkbox-group">
-						{Object.entries( checkboxOptions ).map( ( [cbValue, cbLabel] ) => (
-							<CheckboxControl
-								key={cbValue}
-								label={cbLabel}
-								checked={currentValue.includes( cbValue )}
-								onChange={( isChecked ) => {
-									const newValues = isChecked ? [...currentValue, cbValue] : currentValue.filter( v => v !== cbValue );
-									handleUpdate( 'value', newValues );
-								}}
-							/>
-						) )}
-					</div>
-				);
-
-			case 'text':
-			default:
-				return (
-					<TextControl
-						key={fieldKey} // Force re-mount on type change
-						value={value || ''}
-						onChange={( newValue ) => handleUpdate( 'value', newValue )}
-						placeholder={valueField.placeholder || 'Enter value...'}
-					/>
-				);
-		}
+	// virtual field object for the FieldRenderer
+	const valueFieldConfig = {
+		...(currentConditionConfig.valueField || {}),
+		id:    'value',
+		label: ''
 	};
 
 	return (
 		<div className="adpresso-condition-row">
 			<div className="adpresso-condition-part adpresso-condition-type">
-				<SelectControl
-					value={type}
-					options={Object.entries( availableConditions ).map( ( [id, config] ) => ({
-						label: config.label,
-						value: id
-					}) )}
-					onChange={( newType ) => {
+				<Select
+					options={typeOptions}
+					selected={selectedTypeOption}
+					variantClass="adpresso-color-accent-invert"
+					setSelected={( newOption ) => {
+						if ( !newOption ) {
+							return;
+						}
+
+						const newType = newOption.value;
 						const newTypeConfig = availableConditions[newType] || {};
 						const newDefaultOperator = Object.keys( newTypeConfig.operators || {} )[0] || '';
-
 						onUpdate( {...condition, type: newType, operator: newDefaultOperator, value: ''} );
 					}}
 				/>
 			</div>
 			<div className="adpresso-condition-part adpresso-condition-operator">
-				<SelectControl
-					key={`${condition.id}-operator-${type}`} // Force re-mount on type change
-					value={operator}
+				<Select
 					options={operatorOptions}
-					onChange={( newOperator ) => handleUpdate( 'operator', newOperator )}
+					selected={selectedOperator}
+					setSelected={( newOperator ) => handleUpdate( 'operator', newOperator ? newOperator.value : '' )}
+					variantClass="adpresso-color-accent-invert"
 				/>
 			</div>
 			<div className="adpresso-condition-part adpresso-condition-value">
-				{renderValueField()}
+				<FieldRenderer
+					key={`${condition.id}-${condition.type}`}
+					field={valueFieldConfig}
+					allMetaData={condition}
+					onDataChange={handleUpdate}
+					variantClass="adpresso-color-inactive"
+				/>
 			</div>
 			<div className="adpresso-condition-actions">
-				<Button isSmall isDestructive icon="trash" onClick={onRemove} label={__( 'Remove Condition', 'adpresso' )}/>
+				<Button variant="destructive" className="adpresso-btn adpresso-condition-close" icon={<CloseIcon width="7" height="7"/>} onClick={onRemove} title={__( 'Remove Condition', 'adpresso' )}>
+
+				</Button>
 			</div>
 		</div>
 	);
 };
 
-const ConditionGroup = ( {group, availableConditions, onUpdateGroup, onRemoveGroup, innerConnector} ) => {
+const ConditionGroup = ( {groupIndex, group, availableConditions, onUpdateGroup, onRemoveGroup, innerConnector} ) => {
 	const handleAddCondition = () => {
 		const defaultConditionType = Object.keys( availableConditions )[0] || 'user_role';
 		const defaultConfig = availableConditions[defaultConditionType] || {};
 		const defaultOperator = Object.keys( defaultConfig.operators || {'is': 'is'} )[0];
-
-		const newCondition = {
-			id:       generateUniqueId(),
-			type:     defaultConditionType,
-			operator: defaultOperator,
-			value:    ''
-		};
-
+		const newCondition = {id: generateUniqueId(), type: defaultConditionType, operator: defaultOperator, value: ''};
 		const newConditions = [...group.conditions, newCondition];
 		onUpdateGroup( {...group, conditions: newConditions} );
+
 	};
 
 	const addButtonLabel = group.conditions.length === 0
-		? __( '+ Add condition', 'adpresso' )
-		: `${__( '+ Add', 'adpresso' )} "${innerConnector}" ${__( 'condition', 'adpresso' )}`;
+		? __( 'Add condition', 'adpresso' )
+		: `${__( 'Add', 'adpresso' )} ${innerConnector} ${__( 'condition', 'adpresso' )}`;
 
 	return (
 		<div className="adpresso-condition-group">
 			<div className="adpresso-condition-group-body">
 				{group.conditions.map( ( condition, index ) => (
 					<Fragment key={condition.id || index}>
-						{index > 0 && (
-							<div className="adpresso-inner-connector">
-								<span>{innerConnector}</span>
-							</div>
-						)}
+						{index > 0 && <div className="adpresso-inner-connector"><span className="adpresso-pill">{innerConnector}</span></div>}
 						<ConditionRow
 							condition={condition}
 							availableConditions={availableConditions}
@@ -162,9 +153,14 @@ const ConditionGroup = ( {group, availableConditions, onUpdateGroup, onRemoveGro
 						/>
 					</Fragment>
 				) )}
+				{groupIndex > 0 && (
+					<div className="adpresso-condition-actions">
+						<Button variant="destructive-invert" className="adpresso-btn adpresso-condition-close" icon={<CloseIcon width="7" height="7"/>} onClick={onRemoveGroup} title={__( 'Remove Group', 'adpresso' )}/>
+					</div>
+				)}
 			</div>
 			<div className="adpresso-condition-group-footer">
-				<Button variant="secondary" onClick={handleAddCondition}>
+				<Button icon={<PlusIcon width="13" height="13"/>} variant="accent" className="adpresso-btn adpresso-btn-action" onClick={handleAddCondition}>
 					{addButtonLabel}
 				</Button>
 			</div>
@@ -172,90 +168,66 @@ const ConditionGroup = ( {group, availableConditions, onUpdateGroup, onRemoveGro
 	);
 };
 
-const ConditionBuilder = () => {
-	const {conditions: availableConditions = {}} = window.adpressoConditionBuilderData || {};
-	const hiddenInput = document.getElementById( 'adpresso-conditions-json-input' );
-
-	const [conditionTree, setConditionTree] = useState( {
-		outer_connector: 'AND',
-		groups:          [{id: generateUniqueId(), conditions: []}]
-	} );
-
-	useEffect( () => {
-		if ( hiddenInput && hiddenInput.value ) {
-			try {
-				const loadedData = JSON.parse( hiddenInput.value );
-				if ( loadedData && Array.isArray( loadedData.groups ) ) {
-					setConditionTree( loadedData );
-				}
-			} catch ( e ) {
-				console.error( 'AdPresso Condition Builder: Could not parse initial data.', e );
-			}
-		}
-	}, [] );
-
-	useEffect( () => {
-		if ( hiddenInput ) {
-			hiddenInput.value = JSON.stringify( conditionTree );
-		}
-	}, [conditionTree] );
+const ConditionBuilder = ( {value, onChange, availableConditions} ) => {
+	const conditionTree = value || {outer_connector: 'AND', groups: [{id: generateUniqueId(), conditions: []}]};
 
 	const handleAddGroup = () => {
 		const newGroup = {id: generateUniqueId(), conditions: []};
-		setConditionTree( prevTree => ({
-			...prevTree,
-			groups: [...prevTree.groups, newGroup]
-		}) );
+		onChange( {
+			...conditionTree,
+			groups: [...conditionTree.groups, newGroup]
+		} );
 	};
 
 	const outerConnector = conditionTree.outer_connector;
-	const innerConnector = outerConnector === 'AND' ? 'or' : 'and';
-	const outerConnectorText = outerConnector === 'AND' ? 'And' : 'Or';
+	const innerConnector = outerConnector === 'AND' ? __( 'OR', 'adpresso' ) : __( 'AND', 'adpresso' );
+	const outerConnectorText = outerConnector === 'AND' ? __( 'AND', 'adpresso' ) : __( 'OR', 'adpresso' );
+
+	const connectorOptions = [
+		{label: __( 'all of the following sets (AND)', 'adpresso' ), key: 'AND'},
+		{label: __( 'any of the following sets (OR)', 'adpresso' ), key: 'OR'}
+	];
+	const selectedConnector = connectorOptions.find( opt => opt.key === outerConnector );
 
 	return (
 		<div className="adpresso-condition-builder">
 			<div className="adpresso-condition-builder-header">
-				<SelectControl
-					label={__( 'Match', 'adpresso' )}
-					value={conditionTree.outer_connector}
-					options={[
-						{label: __( 'all of the following groups (and)', 'adpresso' ), value: 'AND'},
-						{label: __( 'any of the following groups (or)', 'adpresso' ), value: 'OR'}
-					]}
-					onChange={( newConnector ) => setConditionTree( {...conditionTree, outer_connector: newConnector} )}
+				<ButtonGroup
+					options={connectorOptions}
+					value={outerConnector} // Gib direkt den String 'AND' oder 'OR' weiter
+					onChange={( newConnectorKey ) => onChange( {...conditionTree, outer_connector: newConnectorKey} )}
 				/>
+				<span>{__( 'of these groups must be true:', 'adpresso' )}</span>
+				<ManualLink url="https://wpadpresso.com/docs/conditions/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=conditions&utm_content=modal" />
 			</div>
 
 			{conditionTree.groups.map( ( group, groupIndex ) => (
 				<Fragment key={group.id || groupIndex}>
-					{groupIndex > 0 && (
-						<div className="adpresso-outer-connector">
-							<span>{outerConnectorText}</span>
-						</div>
-					)}
+					{groupIndex > 0 && <div className="adpresso-outer-connector"><span className="adpresso-pill">{outerConnectorText}</span></div>}
 					<ConditionGroup
+						groupIndex={groupIndex}
 						group={group}
 						availableConditions={availableConditions}
 						innerConnector={innerConnector}
 						onUpdateGroup={( updatedGroup ) => {
 							const newGroups = [...conditionTree.groups];
 							newGroups[groupIndex] = updatedGroup;
-							setConditionTree( {...conditionTree, groups: newGroups} );
+							onChange( {...conditionTree, groups: newGroups} );
 						}}
 						onRemoveGroup={() => {
 							if ( conditionTree.groups.length <= 1 ) {
 								return;
 							}
 							const newGroups = conditionTree.groups.filter( ( _, i ) => i !== groupIndex );
-							setConditionTree( {...conditionTree, groups: newGroups} );
+							onChange( {...conditionTree, groups: newGroups} );
 						}}
 					/>
 				</Fragment>
 			) )}
 
 			<div className="adpresso-condition-builder-actions">
-				<Button variant="primary" onClick={handleAddGroup}>
-					{`+ Add "${outerConnectorText}" condition group`}
+				<Button icon={<PlusIcon width="13" height="13"/>} variant="primary" className="adpresso-btn adpresso-btn-action" onClick={handleAddGroup}>
+					{`Add ${outerConnectorText} condition set`}
 				</Button>
 			</div>
 		</div>

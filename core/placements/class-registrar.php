@@ -2,7 +2,6 @@
 
 namespace AdPresso\Placements;
 
-use WP_Post;
 use AdPresso\Constants;
 
 defined( 'ABSPATH' ) || exit;

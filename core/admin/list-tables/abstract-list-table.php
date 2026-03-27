@@ -10,6 +10,8 @@ use WP_Posts_List_Table;
 use WP_Screen;
 use AdPresso\Entities\Entity;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  *
  */

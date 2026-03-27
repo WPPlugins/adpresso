@@ -4,10 +4,12 @@ namespace AdPresso\Admin\Ajax;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
+use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 use AdPresso\Admin\Screens\SettingsPage;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,37 +19,48 @@ defined( 'ABSPATH' ) || exit;
  */
 class GlobalSearchHandler {
 
-	public const  AJAX_ACTION       = 'adpresso_global_search';
-	public const  NONCE_ACTION      = 'adpresso_global_search_nonce';
 	private const MIN_SEARCH_LENGTH = 3;
 
 	/**
 	 * Registers the AJAX action hook.
 	 */
 	public function hooks(): void {
-		add_action( 'wp_ajax_' . self::AJAX_ACTION, [ $this, 'handle_search_request' ] );
+		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
 
 	/**
-	 * Handles the search request, aggregates results, and sends a JSON response.
+	 * Register global search REST route.
+	 *
+	 * @return void
 	 */
-	public function handle_search_request(): void {
-		if ( ! check_ajax_referer( self::NONCE_ACTION, '_ajax_nonce', false ) ) {
-			wp_send_json_error( [ 'message' => 'Nonce verification failed.' ], 403 );
-		}
+	public function register_routes(): void {
+		register_rest_route( 'adpresso/v1', '/search', [
+			'methods'             => \WP_REST_Server::READABLE, // GET request
+			'callback'            => [ $this, 'handle_search_request' ],
+			'permission_callback' => function () {
+				return current_user_can( 'edit_posts' );
+			},
+			'args'                => [
+				's' => [
+					'required'          => true,
+					'type'              => 'string',
+					'sanitize_callback' => 'sanitize_text_field',
+				],
+			],
+		] );
+	}
 
-		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_send_json_error( [ 'message' => 'Insufficient permissions.' ], 403 );
-		}
-
-		$search_term = Params::post()->getString('s', '');
+	/**
+	 * Handles the search request and returns the JSON response.
+	 *
+	 * @param \WP_REST_Request $request The REST request object.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function handle_search_request( \WP_REST_Request $request ): \WP_Error|\WP_REST_Response {
+		$search_term = $request->get_param( 's' );
 
 		if ( mb_strlen( $search_term ) < self::MIN_SEARCH_LENGTH ) {
-			wp_send_json_success( [] ); // Return empty array if search term is too short
-		}
-
-		if ( empty( $search_term ) ) {
-			wp_send_json_success( [] );
+			return rest_ensure_response( [] );
 		}
 
 		$results = [];
@@ -66,7 +79,7 @@ class GlobalSearchHandler {
 
 		$results = array_slice( $unique_results, 0, 40 );
 
-		wp_send_json_success( $results );
+		return rest_ensure_response( $results );
 	}
 
 	/**
@@ -114,34 +127,40 @@ class GlobalSearchHandler {
 		$all_entities = array_merge( $ads, $groups, $placements );
 
 		foreach ( $all_entities as $entity ) {
-			$title      = $entity->get_title();
-			$type_label = '';
-			$type_slug  = '';
-			$context    = '';
-			$url        = html_entity_decode( get_edit_post_link( $entity->get_id() ) );
+			/** @var Entity $entity */
+			$title   = $entity->get_title();
+			$context = '';
 
 			if ( $entity instanceof Ad ) {
 				$type_label = __( 'Ad', 'adpresso' );
 				$type_slug  = 'ad';
+				$list_slug  = 'ads';
 				$context    = $entity->get_type_object() ? $entity->get_type_object()->get_title() : '';
 			} elseif ( $entity instanceof Group ) {
 				$type_label = __( 'Group', 'adpresso' );
 				$type_slug  = 'group';
+				$list_slug  = 'groups';
 			} elseif ( $entity instanceof Placement ) {
 				$type_label = __( 'Placement', 'adpresso' );
 				$type_slug  = 'placement';
+				$list_slug  = 'placements';
 				$context    = $entity->get_type_object() ? $entity->get_type_object()->get_title() : '';
+			} else {
+				continue;
 			}
 
+			$url               = Util::get_entity_edit_url( $list_slug, $entity->get_id() );
 			$searchable_string = $title . ' ' . $context;
 
 			if ( $this->string_contains_all_keywords( $searchable_string, $search_term ) ) {
 				$found_items[] = [
 					'title'       => $title,
+					'id'          => $entity->get_id(),
 					'type'        => $type_label,
 					'type_slug'   => $type_slug,
+					'list_slug'   => $list_slug,
 					'context'     => $context,
-					'description' => '', // Add empty description for consistent object structure
+					'description' => '',
 					'url'         => $url,
 				];
 			}
