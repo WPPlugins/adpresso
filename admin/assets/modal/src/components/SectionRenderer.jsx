@@ -32,13 +32,18 @@ const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, avai
 	useEffect( () => {
 		const cached = loadSectionState( storageKey ) || {};
 		const initial = {};
+		const isUpdate = entityData && entityData.id !== 0;
+
 		(sections || []).filter( Boolean ).forEach( sec => {
-			// Default: offen (false), außer adpresso_ad_type -> zu (true)
-			const defaultCollapsed = sec.id === 'adpresso_ad_type';
+			// Open all sections by default.
+			// Close the ad type section if we are in the update modal.
+			const defaultCollapsed = sec.id === 'adpresso_ad_type' && isUpdate;
+
 			initial[sec.id] = cached.hasOwnProperty( sec.id ) ? !!cached[sec.id] : defaultCollapsed;
 		} );
+
 		setCollapsedStates( initial );
-	}, [sections] );
+	}, [sections, entityData?.id, storageKey] );
 
 	const handleAdTypeChange = useCallback( ( fieldId, newValue, metaKey ) => {
 		onDataChange( fieldId, newValue, metaKey );

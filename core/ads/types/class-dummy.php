@@ -7,6 +7,7 @@ use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Frontend\FrontendAttributes;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\AdTypeInterface;
 
 /**
@@ -126,13 +127,19 @@ class Dummy implements AdTypeInterface {
 			return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 		}
 
-		$item_attributes = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+		$item_attributes       = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
+		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
+		if ( ! $author_can_unfiltered ) {
+			$custom_ad_code = wp_kses_post( $custom_ad_code );
+		}
 
 		$content = sprintf(
 			'<div %s>%s</div>',
 			$item_attributes,
 			$img_html
 		);
+		$content .= $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}

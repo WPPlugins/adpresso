@@ -70,13 +70,22 @@ class NativeJSONImporter extends AbstractImporter {
 			<label for="adpresso-import-file"><?php esc_html_e( 'Choose a JSON file to upload:', 'adpresso' ); ?></label>
 			<input type="file" id="adpresso-import-file" name="adpresso_import_file" accept=".json,application/json" required>
 		</p>
-		<p>
-			<label for="adpresso-import-update-existing">
-				<input type="checkbox" id="adpresso-import-update-existing" name="adpresso_import_update_existing" value="1">
-				<?php esc_html_e( 'Update existing items if an item with the same slug/name is found in the database.', 'adpresso' ); ?>
-				<span class="description"><?php esc_html_e( 'If unchecked, new items will always be created with new IDs.', 'adpresso' ); ?></span>
-			</label>
-		</p>
+		<div class="adpresso-import-toggles" style="margin-top: 20px; margin-bottom: 20px;">
+			<?php
+			$id              = 'adpresso-import-update-existing';
+			$name            = 'adpresso_import_update_existing';
+			$label           = __( 'Update existing items if an item with the same slug/name is found in the database.', 'adpresso' );
+			$value           = 0;
+			$desc            = __( 'If unchecked, new items will always be created with new IDs.', 'adpresso' );
+			$link            = '';
+			$highlighted     = false;
+			$disabled        = false;
+			$premium         = false;
+			$section_premium = false;
+
+			require ADPRESSO_ABSPATH . 'views/admin/fields/toggle.php';
+			?>
+		</div>
 		<?php
 	}
 

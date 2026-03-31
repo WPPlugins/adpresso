@@ -67,7 +67,7 @@ return array(
     'AdPresso\\Conditions\\GeneralPageTypeCondition' => $baseDir . '/core/conditions/general-pagetype.php',
     'AdPresso\\Conditions\\Interfaces\\ConditionInterface' => $baseDir . '/core/interfaces/interface-condition.php',
     'AdPresso\\Conditions\\PageTemplateCondition' => $baseDir . '/core/conditions/page-template-condition.php',
-    'AdPresso\\Conditions\\ParentPostCondition' => $baseDir . '/core/conditions/parent-post-condition.php',
+    'AdPresso\\Conditions\\ParentPageCondition' => $baseDir . '/core/conditions/parent-page-condition.php',
     'AdPresso\\Conditions\\Post_Condition' => $baseDir . '/core/conditions/post-condition.php',
     'AdPresso\\Conditions\\Post_Type_Condition' => $baseDir . '/core/conditions/post-type-condition.php',
     'AdPresso\\Constants' => $baseDir . '/includes/class-constants.php',

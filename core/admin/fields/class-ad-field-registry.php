@@ -51,7 +51,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'sanitize_type'         => 'key',
 				'label'                 => __( 'Ad Type', 'adpresso' ),
 				'description'           => __( 'Choose the type of this ad.', 'adpresso' ),
-				'default'               => 'dummy',
+				'default'               => 'html',
 				'options_callback'      => [ AdTypeRegistry::get(), 'get_all_types_for_select' ],
 				'box'                   => Ad_Type_Box::class,
 				'controls_dependencies' => true,

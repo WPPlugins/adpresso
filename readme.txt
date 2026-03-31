@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
 Tested up to: 6.9
-Stable tag: 0.9.5
+Stable tag: 0.9.6
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -74,6 +74,12 @@ If you have questions or need assistance with the free AdPresso plugin, we're he
 If you have an active AdPresso Pro license, you get a full year of premium support in addition to all updates. For dedicated and priority assistance, please reach out directly to our customer support team through your specific contact channel. Feel free to also use this channel for any pre-sale questions you may have.
 
 == Changelog ==
+
+= 0.9.6 =
+- Improvement: add custom code option to HTML5 and image ad types (Pro)
+- Improvement: refine styles, titles and Page UI
+- Fix: update list table cache after import
+- Fix: resolve rendering and UI issues
 
 = 0.9.5 =
 - Feature: Tracking (comprehensive monitoring for ad performance metrics)

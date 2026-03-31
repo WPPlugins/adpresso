@@ -242,7 +242,7 @@ class TrackingAdmin {
 			adpresso_get_capability( 'view_analytics' ),
 			'adpresso-statistics',
 			[ $this, 'render_stats_page' ],
-			5000
+			20
 		);
 	}
 

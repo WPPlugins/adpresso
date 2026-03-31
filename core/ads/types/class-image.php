@@ -231,9 +231,14 @@ class Image implements AdTypeInterface {
 
 		$img_tag = sprintf( '<img %s %s/>', $attributes, $loading_attributes );
 
-		$target    = Util::get_effective_setting( $ad, 'target_blank' ) ? '_blank' : '_self';
-		$sponsored = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
-		$nofollow  = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
+		$target                = Util::get_effective_setting( $ad, 'target_blank' ) ? '_blank' : '_self';
+		$sponsored             = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
+		$nofollow              = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
+		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
+		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
+		if ( ! $author_can_unfiltered ) {
+			$custom_ad_code = wp_kses_post( $custom_ad_code );
+		}
 
 		$content = sprintf(
 			'<a href="%s" target="%s" rel="noopener noreferrer%s%s" %s>%s</a>',
@@ -244,6 +249,7 @@ class Image implements AdTypeInterface {
 			$item_attributes,
 			$img_tag
 		);
+		$content .= $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}

@@ -27,7 +27,7 @@ use AdPresso\Conditions\Content_Age_Condition;
 use AdPresso\Conditions\DeviceCondition;
 use AdPresso\Conditions\GeneralPageTypeCondition;
 use AdPresso\Conditions\PageTemplateCondition;
-use AdPresso\Conditions\ParentPostCondition;
+use AdPresso\Conditions\ParentPageCondition;
 use AdPresso\Conditions\Post_Condition;
 use AdPresso\Conditions\Post_Type_Condition;
 use AdPresso\Core\Assets;
@@ -235,7 +235,7 @@ class Plugin {
 		$registry->register_condition( new Post_Condition() );
 		$registry->register_condition( new GeneralPageTypeCondition() );
 		$registry->register_condition( new Post_Type_Condition() );
-		$registry->register_condition( new ParentPostCondition() );
+		$registry->register_condition( new ParentPageCondition() );
 		$registry->register_condition( new PageTemplateCondition() );
 
 		$registry->register_condition( new DeviceCondition() );

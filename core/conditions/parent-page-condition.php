@@ -11,7 +11,7 @@ use AdPresso\Entities\Entity;
 /**
  * Registers and evaluates the Parent Post Condition.
  */
-class ParentPostCondition extends AbstractCondition {
+class ParentPageCondition extends AbstractCondition {
 
 	/**
 	 * Returns the unique ID (slug) of the condition.
@@ -28,7 +28,7 @@ class ParentPostCondition extends AbstractCondition {
 	 * @return string
 	 */
 	public function get_label(): string {
-		return __( 'Post / Page (Parent)', 'adpresso' );
+		return __( 'Parent Page', 'adpresso' );
 	}
 
 	/**
@@ -37,7 +37,7 @@ class ParentPostCondition extends AbstractCondition {
 	 * @return string
 	 */
 	public function get_label_detailed(): string {
-		return __( 'Post / Page (Parent) Condition', 'adpresso' );
+		return __( 'Parent Page Condition', 'adpresso' );
 	}
 
 	/**
@@ -73,13 +73,16 @@ class ParentPostCondition extends AbstractCondition {
 	}
 
 	/**
-	 * Konfiguriert das Auswahlfeld für potenzielle Eltern-Seiten im Admin UI.
-	 * Configures the select field for potential parent-pages in the admin UI.
+	 * Configures the select field for potential parent pages in the admin UI.
+	 * Filter the post-types to add other hierarchical post-types if needed.
+	 *
+	 * @param array $stored_node_data
+	 *
+	 * @return array
 	 */
 	public function get_value_config( array $stored_node_data = [] ): array {
-		//
 		/**
-		 * Filters the post types to add other hierarchical post types if needed.
+		 * Filters the post-types to add other hierarchical post-types if needed.
 		 *
 		 * By default, only get pages and posts.
 		 *
@@ -88,7 +91,7 @@ class ParentPostCondition extends AbstractCondition {
 		 * @since 1.0.0
 		 *
 		 */
-		$parent_post_types = apply_filters( 'adpresso_condition_parent_page_post_types', [ 'page', 'post' ] );
+		$parent_post_types = apply_filters( 'adpresso_condition_parent_page_post_types', [ 'page' ] );
 
 		$posts = get_posts( [
 			'post_type'              => $parent_post_types,
@@ -101,8 +104,7 @@ class ParentPostCondition extends AbstractCondition {
 			'update_post_term_cache' => false,
 		] );
 
-		$options = [];
-		// Add an option for "no parents (Top-Level)
+		$options   = [];
 		$options[] = [
 			'value' => 0,
 			'label' => __( '— No Parent (Top-Level Page) —', 'adpresso' ),
@@ -117,7 +119,7 @@ class ParentPostCondition extends AbstractCondition {
 			}
 		}
 
-		// Add already saved values, that aren't in the current list, e.g. not published anymore.
+		// Add already saved values that aren't in the current list, e.g., not published anymore.
 		$current_values = isset( $stored_node_data['value'] ) ? (array) $stored_node_data['value'] : [];
 		foreach ( $current_values as $post_id ) {
 			if ( is_numeric( $post_id ) && ! isset( $options[ $post_id ] ) ) {
@@ -203,7 +205,6 @@ class ParentPostCondition extends AbstractCondition {
 
 		// Check if there are parent IDs at all.
 		if ( empty( $selected_parent_ids ) && ! in_array( 0, $selected_parent_ids, true ) ) {
-			// Keine spezifischen Eltern ausgewählt UND "No Parent" ist nicht explizit ausgewählt
 			// No specific parent selected and "no parent" isn't selected too.
 			return true; // Condition is not restricting.
 		}

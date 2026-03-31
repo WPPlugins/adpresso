@@ -28,6 +28,8 @@ class FrontendHooks {
 
 	/**
 	 * Registers the shortcodes in WordPress.
+	 *
+	 * @return void
 	 */
 	public function hooks(): void {
 		add_shortcode( 'adpresso_ad', [ $this, 'render_ad_shortcode' ] );
@@ -188,6 +190,8 @@ class FrontendHooks {
 
 	/**
 	 * Sends the gathered virtual configs to the global JS object.
+	 *
+	 * @return void
 	 */
 	public function localize_virtual_configs(): void {
 		if ( empty( self::$virtual_js_configs ) ) {
@@ -197,7 +201,7 @@ class FrontendHooks {
 		?>
 		<script type="text/javascript" id="adpresso-virtual-configs">
 			window.adpressoData = window.adpressoData || {};
-			window.adpressoData.adpressoPlacementConfig = window.adpressoData.adpressoPlacementConfig || {};
+			window.adpressoData.placementConfig = window.adpressoData.placementConfig || {};
 
 			<?php
 			// Merge the virtual configs with the existing ones.
@@ -206,7 +210,7 @@ class FrontendHooks {
 				if ( ! isset( $config['id'] ) ) {
 					$config['id'] = $placement_id;
 				}
-				echo 'window.adpressoData.adpressoPlacementConfig[' . (int) $placement_id . '] = ' . wp_json_encode( $config ) . ';';
+				echo 'window.adpressoData.placementConfig["' . esc_js( $placement_id ) . '"] = ' . wp_json_encode( $config ) . ';' . "\n";
 			}
 			?>
 		</script>

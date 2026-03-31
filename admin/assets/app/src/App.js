@@ -184,6 +184,9 @@ function App() {
 
 	const handleTabChange = ( newTab ) => {
 		if ( newTab === currentTab ) {
+			if ( isTrashView ) {
+				handleExitTrash();
+			}
 			return;
 		}
 

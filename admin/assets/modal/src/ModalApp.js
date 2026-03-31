@@ -7,7 +7,7 @@ import ModalFooter from './components/ModalFooter';
 import SectionRenderer from './components/SectionRenderer';
 import {clearAssignmentCacheForItem} from '../../design/form-fields/AssignmentField';
 
-const useSessionStorageBoolean        = ( key, defaultValue = false ) => {
+const useSessionStorageBoolean = ( key, defaultValue = false ) => {
 	const [value, setValue] = useState( () => {
 		try {
 			const raw = window.sessionStorage.getItem( key );
@@ -33,17 +33,17 @@ const useSessionStorageBoolean        = ( key, defaultValue = false ) => {
 const ModalApp = () => {
 	// State to manage the entity being edited (e.g., { entityType: 'ads', entityId: 123 })
 	const [editingEntity, setEditingEntity] = useState( null );
-	const isNewItem                         = ! editingEntity?.entityId || editingEntity.entityId === 0;
-	const [entityCache, setEntityCache]     = useState( {} );
-	const [entityData, setEntityData]       = useState( null );
-	const [navigableIds, setNavigableIds]   = useState( [] );
-	const FULLSCREEN_KEY                    = 'adpresso_modal_fullscreen';
+	const isNewItem = !editingEntity?.entityId || editingEntity.entityId === 0;
+	const [entityCache, setEntityCache] = useState( {} );
+	const [entityData, setEntityData] = useState( null );
+	const [navigableIds, setNavigableIds] = useState( [] );
+	const FULLSCREEN_KEY = 'adpresso_modal_fullscreen';
 	const [isLoading, setIsLoading] = useState( false );
 	const assignmentFieldRef = useRef( null );
 	// State to track if there are unsaved changes
 	const [isDirty, setIsDirty] = useState( false );
 	const [navigationStack, setNavigationStack] = useState( [] );
-	const stateRefs = useRef({ isDirty, editingEntity });
+	const stateRefs = useRef( {isDirty, editingEntity} );
 
 	const handleSetDirty = useCallback( () => {
 		setIsDirty( true );
@@ -52,17 +52,17 @@ const ModalApp = () => {
 	const [isFullscreen, setIsFullscreen] = useSessionStorageBoolean( FULLSCREEN_KEY, false );
 
 	// Save the current values in refs
-	useEffect(() => {
-		stateRefs.current = { isDirty, editingEntity };
-	}, [isDirty, editingEntity]);
+	useEffect( () => {
+		stateRefs.current = {isDirty, editingEntity};
+	}, [isDirty, editingEntity] );
 
 	// Listen for modal opening triggers
 	useEffect( () => {
-		const queryParams                      = getQueryArgs( window.location.search );
+		const queryParams = getQueryArgs( window.location.search );
 		const {action, entity_type, entity_id} = queryParams;
 
 		// Only open, if we aren't already editing.
-		if ( ! editingEntity && action === 'edit' && entity_type && entity_id ) {
+		if ( !editingEntity && action === 'edit' && entity_type && entity_id ) {
 			setEditingEntity( {
 				entityType: entity_type,
 				entityId:   parseInt( entity_id, 10 )
@@ -71,7 +71,7 @@ const ModalApp = () => {
 	}, [] );
 
 	const handleNavigateBack = () => {
-		if ( isDirty && ! window.confirm( __( 'You have unsaved changes...', 'adpresso' ) ) ) {
+		if ( isDirty && !window.confirm( __( 'You have unsaved changes...', 'adpresso' ) ) ) {
 			return;
 		}
 		setIsDirty( false );
@@ -92,10 +92,10 @@ const ModalApp = () => {
 	 */
 	useEffect( () => {
 		const handleOpenModal = ( event ) => {
-			const { isDirty: currentIsDirty, editingEntity: currentEditingEntity } = stateRefs.current;
+			const {isDirty: currentIsDirty, editingEntity: currentEditingEntity} = stateRefs.current;
 			const {entityType, entityId, isInlineNavigation} = event.detail;
 			if ( entityType ) {
-				if ( isDirty && ! window.confirm( __( 'You have unsaved changes. Are you sure you want to navigate away?', 'adpresso' ) ) ) {
+				if ( isDirty && !window.confirm( __( 'You have unsaved changes. Are you sure you want to navigate away?', 'adpresso' ) ) ) {
 					return;
 				}
 				setIsDirty( false ); // reset state for the new item
@@ -124,14 +124,14 @@ const ModalApp = () => {
 	 * Effect hook to fetch entity data when `editingEntity` changes.
 	 */
 	useEffect( () => {
-		if ( ! editingEntity ) {
+		if ( !editingEntity ) {
 			setEntityData( null );
 			return;
 		}
 
 		const {entityType, entityId} = editingEntity;
 
-		if ( ! isNewItem && entityCache[entityId] ) {
+		if ( !isNewItem && entityCache[entityId] ) {
 			setEntityData( entityCache[entityId] );
 			setTimeout( () => setIsLoading( false ), 100 );
 			console.log( `Loaded entity #${entityId} from cache.` );
@@ -139,7 +139,7 @@ const ModalApp = () => {
 		}
 
 		const abortController = new AbortController();
-		const {signal}        = abortController;
+		const {signal} = abortController;
 
 		const fetchData = async () => {
 			setIsLoading( true );
@@ -156,15 +156,22 @@ const ModalApp = () => {
 
 				const data = await wp.apiFetch( {path: endpoint, signal} );
 				if ( isNewItem ) {
-					data.title = `New ${entityType}`;
+					const newTitleMapping = {
+						'ads':        __( 'New Ad', 'adpresso' ),
+						'groups':     __( 'New Group', 'adpresso' ),
+						'placements': __( 'New Placement', 'adpresso' )
+					};
+
+					// Fallback, for unknown types.
+					data.title = newTitleMapping[entityType] || __( 'New Item', 'adpresso' );
 				}
 
 				setEntityData( data );
-				if ( ! isNewItem ) {
-					setEntityCache( prevCache => ( {
+				if ( !isNewItem ) {
+					setEntityCache( prevCache => ({
 						...prevCache,
 						[entityId]: data
-					} ) );
+					}) );
 				}
 
 			} catch ( error ) {
@@ -174,7 +181,7 @@ const ModalApp = () => {
 					setEditingEntity( null );
 				}
 			} finally {
-				if ( ! signal.aborted ) {
+				if ( !signal.aborted ) {
 					setIsLoading( false );
 				}
 			}
@@ -191,7 +198,7 @@ const ModalApp = () => {
 		setIsDirty( true );
 		setEntityData( prevData => {
 
-			if ( ! prevData ) {
+			if ( !prevData ) {
 				return prevData;
 			}
 			// Create a copy of the meta_data object.
@@ -209,7 +216,7 @@ const ModalApp = () => {
 			}
 
 			if ( metaKey ) {
-				newMetaData[metaKey] = {...( newMetaData[metaKey] || {} ), [fieldId]: newValue};
+				newMetaData[metaKey] = {...(newMetaData[metaKey] || {}), [fieldId]: newValue};
 			} else {
 				newMetaData[fieldId] = newValue;
 			}
@@ -219,12 +226,12 @@ const ModalApp = () => {
 	}, [] );
 
 	const handleStatusChange = ( newStatus ) => {
-		setEntityData( prevData => ( {...prevData, status: newStatus} ) );
+		setEntityData( prevData => ({...prevData, status: newStatus}) );
 		setIsDirty( true );
 	};
 
 	const handleClone = useCallback( () => {
-		if ( isDirty && ! window.confirm( __( 'You have unsaved changes that will be lost. Are you sure you want to clone this item?', 'adpresso' ) ) ) {
+		if ( isDirty && !window.confirm( __( 'You have unsaved changes that will be lost. Are you sure you want to clone this item?', 'adpresso' ) ) ) {
 			return;
 		}
 
@@ -239,10 +246,10 @@ const ModalApp = () => {
 			  // TODO: Use global duplicate handler from App.js
 
 			  // update the cache with new data
-			  setEntityCache( prevCache => ( {
+			  setEntityCache( prevCache => ({
 				  ...prevCache,
 				  [newEntityData.id]: newEntityData
-			  } ) );
+			  }) );
 
 			  // load the modal with the new entity
 			  setEditingEntity( {entityType: entityType, entityId: newEntityData.id} );
@@ -257,17 +264,17 @@ const ModalApp = () => {
 	}, [editingEntity, isDirty] );
 
 	const handleSave = async () => {
-		if ( ! isDirty ) {
+		if ( !isDirty ) {
 			return;
 		}
 		setIsSaving( true );
 		const {entityType, entityId} = editingEntity;
-		const isNewItem              = ! entityId || entityId === 0;
+		const isNewItem = !entityId || entityId === 0;
 
 		try {
 			const assignmentChanges = assignmentFieldRef.current?.getChanges() || [];
 			// Prepare data payload from the current state
-			const payload           = {
+			const payload = {
 				title:              entityData.title,
 				status:             entityData.status || 'draft',
 				content:            entityData.content || '',
@@ -295,10 +302,10 @@ const ModalApp = () => {
 			}
 
 			const updatedEntity = response;
-			setEntityCache( prevCache => ( {
+			setEntityCache( prevCache => ({
 				...prevCache,
 				[updatedEntity.id]: updatedEntity
-			} ) );
+			}) );
 			setEntityData( updatedEntity );
 			setIsDirty( false );
 			clearAssignmentCacheForItem( updatedEntity.id );
@@ -313,7 +320,7 @@ const ModalApp = () => {
 				window.history.pushState( {path: newUrl}, '', newUrl );
 			}
 
-			const eventName    = isNewItem ? 'adpresso:entityCreated' : 'adpresso:entityUpdated';
+			const eventName = isNewItem ? 'adpresso:entityCreated' : 'adpresso:entityUpdated';
 			const eventMessage = isNewItem ? __( 'Items successfully created.', 'adpresso' ) : __( 'Items successfully updated.', 'adpresso' );
 			AdPresso.events.dispatch( eventName, {
 				bubbles: true,
@@ -339,7 +346,7 @@ const ModalApp = () => {
 	};
 
 	const handleRefresh = () => {
-		if ( isDirty && ! window.confirm( __( 'You have unsaved changes that will be lost. Are you sure you want to refresh?', 'adpresso' ) ) ) {
+		if ( isDirty && !window.confirm( __( 'You have unsaved changes that will be lost. Are you sure you want to refresh?', 'adpresso' ) ) ) {
 			return;
 		}
 		setIsDirty( false );
@@ -364,7 +371,7 @@ const ModalApp = () => {
 	};
 
 	const handleDelete = async () => {
-		if ( ! window.confirm( __( 'Are you sure you want to move this item to the trash?', 'adpresso' ) ) ) {
+		if ( !window.confirm( __( 'Are you sure you want to move this item to the trash?', 'adpresso' ) ) ) {
 			return;
 		}
 
@@ -395,18 +402,18 @@ const ModalApp = () => {
 	};
 
 	const handleTitleChange = ( newTitle ) => {
-		setEntityData( prevData => ( {...prevData, title: newTitle} ) );
+		setEntityData( prevData => ({...prevData, title: newTitle}) );
 		setIsDirty( true );
 	};
 
 	const handleNavigation = ( direction ) => {
-		if ( isDirty && ! window.confirm( __( 'You have unsaved changes. Are you sure you want to navigate away?', 'adpresso' ) ) ) {
+		if ( isDirty && !window.confirm( __( 'You have unsaved changes. Are you sure you want to navigate away?', 'adpresso' ) ) ) {
 			return;
 		}
 
 		setIsLoading( true );
 
-		const currentId    = editingEntity.entityId;
+		const currentId = editingEntity.entityId;
 		const currentIndex = navigableIds.indexOf( currentId );
 		if ( currentIndex === - 1 ) {
 			return;
@@ -421,12 +428,12 @@ const ModalApp = () => {
 
 		if ( newEntityId ) {
 			setIsDirty( false );
-			setEditingEntity( prev => ( {...prev, entityId: newEntityId} ) );
+			setEditingEntity( prev => ({...prev, entityId: newEntityId}) );
 		}
 	};
 
 	const closeModal = () => {
-		if ( isDirty && ! window.confirm( __( 'You have unsaved changes. Are you sure you want to close?', 'adpresso' ) ) ) {
+		if ( isDirty && !window.confirm( __( 'You have unsaved changes. Are you sure you want to close?', 'adpresso' ) ) ) {
 			return;
 		}
 
@@ -439,12 +446,12 @@ const ModalApp = () => {
 		AdPresso.events.dispatch( 'adpresso:modalClosed' );
 	};
 
-	const currentIndex   = navigableIds.indexOf( editingEntity?.entityId );
+	const currentIndex = navigableIds.indexOf( editingEntity?.entityId );
 	const isPrevDisabled = currentIndex <= 0;
 	const isNextDisabled = currentIndex >= navigableIds.length - 1;
 
 	// If no entity is being edited, render nothing (modal is closed).
-	if ( ! editingEntity ) {
+	if ( !editingEntity ) {
 		return null;
 	}
 

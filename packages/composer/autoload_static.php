@@ -94,7 +94,7 @@ class ComposerStaticInit_AdPresso
         'AdPresso\\Conditions\\GeneralPageTypeCondition' => __DIR__ . '/../..' . '/core/conditions/general-pagetype.php',
         'AdPresso\\Conditions\\Interfaces\\ConditionInterface' => __DIR__ . '/../..' . '/core/interfaces/interface-condition.php',
         'AdPresso\\Conditions\\PageTemplateCondition' => __DIR__ . '/../..' . '/core/conditions/page-template-condition.php',
-        'AdPresso\\Conditions\\ParentPostCondition' => __DIR__ . '/../..' . '/core/conditions/parent-post-condition.php',
+        'AdPresso\\Conditions\\ParentPageCondition' => __DIR__ . '/../..' . '/core/conditions/parent-page-condition.php',
         'AdPresso\\Conditions\\Post_Condition' => __DIR__ . '/../..' . '/core/conditions/post-condition.php',
         'AdPresso\\Conditions\\Post_Type_Condition' => __DIR__ . '/../..' . '/core/conditions/post-type-condition.php',
         'AdPresso\\Constants' => __DIR__ . '/../..' . '/includes/class-constants.php',

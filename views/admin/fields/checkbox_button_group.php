@@ -61,7 +61,7 @@ if ( is_array( $value ) && ! empty( $value ) ) {
 					class="adpresso-checkbox-input"
 					<?php checked( $is_checked ); ?>
 				>
-				<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor"><path d="M1.5 6l3.5 3.5l6.5 -6.5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor"><path d="M1.5 6l3.5 3.5l6.5 -6.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 				<span class="adpresso-button-label"><?php echo esc_html( $option_text ); ?></span>
 			</label>
 		<?php endforeach; ?>

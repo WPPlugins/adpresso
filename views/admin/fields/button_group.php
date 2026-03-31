@@ -52,7 +52,7 @@ $options = $options ?? [];
 				data-value="<?php echo esc_attr( $option['key'] ); ?>"
 				<?php echo $is_disabled ? 'disabled' : ''; ?>
 			>
-				<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor"><path d="M1.5 6l3.5 3.5l6.5 -6.5" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+				<svg width="13" height="13" viewBox="0 0 13 13" fill="none" stroke="currentColor"><path d="M1.5 6l3.5 3.5l6.5 -6.5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
 				<?php echo esc_html( $option['label'] ); ?>
 			</button>
 		<?php endforeach; ?>

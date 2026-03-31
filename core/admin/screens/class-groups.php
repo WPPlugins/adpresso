@@ -22,7 +22,7 @@ class Groups extends Screen {
 	}
 
 	public function get_order(): int {
-		return 10;
+		return 12;
 	}
 
 	public function register_screen(): void {

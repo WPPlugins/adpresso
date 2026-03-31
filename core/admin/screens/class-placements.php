@@ -21,7 +21,7 @@ class Placements extends Screen {
 	}
 
 	public function get_order(): int {
-		return 10;
+		return 14;
 	}
 
 	public function register_screen(): void {
