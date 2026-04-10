@@ -2,12 +2,8 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use WP_Post;
-use AdPresso\Admin\AbstractMetaboxHandler;
-use AdPresso\Constants;
-
 /**
- *
+ * Displays the Group grid section.
  */
 class Group_Grid_Box extends AbstractMetaboxHandler {
 
@@ -15,16 +11,8 @@ class Group_Grid_Box extends AbstractMetaboxHandler {
 		return 'adpresso_group_grid';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_group_grid';
-	}
-
 	public function get_box_title(): string {
 		return __( 'Grid options for the group', 'adpresso' );
-	}
-
-	public function get_screen(): string {
-		return Constants::POST_TYPE_GROUP;
 	}
 
 	/**

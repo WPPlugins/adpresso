@@ -65,12 +65,6 @@ class GeneralTab extends AbstractSettingsTab {
 				'controlled_by'  => '',
 				'initially_open' => true,
 			],
-			//			'revisions' => [
-			//				'title' => __( 'Revisionen', 'adpresso' ),
-			//				'description' => '',
-			//				'controlled_by' => '',
-			//				'initially_open' => true
-			//				],
 			'ad_label' => [
 				'title'          => __( 'Ad Label', 'adpresso' ),
 				'description'    => '',
@@ -91,7 +85,6 @@ class GeneralTab extends AbstractSettingsTab {
 		$wp_debug   = defined( 'WP_DEBUG' ) && WP_DEBUG === true;
 
 		$options = [
-			// Output section
 			'frontend_prefix'     => [
 				'section'     => 'output',
 				'label'       => __( 'CSS Prefix', 'adpresso' ),
@@ -101,7 +94,6 @@ class GeneralTab extends AbstractSettingsTab {
 				'required'    => true,
 				'placeholder' => Util::build_frontend_prefix(),
 			],
-			// Output section
 			'target_blank'        => [
 				'section'       => 'output',
 				'label'         => __( 'Open Ad Links in a New Tab', 'adpresso' ),
@@ -110,7 +102,6 @@ class GeneralTab extends AbstractSettingsTab {
 				'default'       => '0',
 				'description'   => __( 'Add the target="_blank" attribute to your ad links to open them in a new tab by default. You can adjust this setting for each ad separately.', 'adpresso' ),
 			],
-			// Output section
 			'add_link_attributes' => [
 				'section'       => 'output',
 				'label'         => __( 'Add Link Attributes ', 'adpresso' ),
@@ -124,7 +115,6 @@ class GeneralTab extends AbstractSettingsTab {
 					'1' => [ 'key' => 'add_nofollow', 'label' => __( 'No Follow', 'adpresso' ), 'default' => '1' ],
 				],
 			],
-			// Output section
 			'debug_mode'          => [
 				'section'       => 'admin',
 				'label'         => __( 'Debug Mode', 'adpresso' ),
@@ -133,13 +123,17 @@ class GeneralTab extends AbstractSettingsTab {
 				'sanitize_type' => 'key',
 				'default'       => $wp_debug ? '2' : '1',
 				'value'         => $wp_debug ? '2' : '1',
-				/* translators: %s is the hint, that WP_DEBUG is active */
-				'description'   => sprintf( __( '%sEnable the AdPresso debug mode and choose the desired level to reveal detailed information and errors.', 'adpresso' ), $wp_debug ? ' ' . __( '<strong>WP_DEBUG is active and therefore forcing debug level 2.</strong><br /> ', 'adpresso' ) : '' ),
-				'options'       => [
+
+				'description' => sprintf(
+				/* translators: %s is the hint that WP_DEBUG is active */
+					__( '%sEnable the AdPresso debug mode and choose the desired level to reveal detailed information and errors.', 'adpresso' ),
+					$wp_debug ? ' ' . __( '<strong>WP_DEBUG is active and therefore forcing debug level 2.</strong><br /> ', 'adpresso' ) : ''
+				),
+				'options'     => [
 					'0' => [ 'key' => '0', 'label' => __( 'Disabled', 'adpresso' ), 'disabled' => $wp_debug ],
 					'1' => [ 'key' => '1', 'label' => __( 'Level 1: Admin Bar', 'adpresso' ), 'disabled' => $wp_debug ],
 					'2' => [ 'key' => '2', 'label' => __( 'Level 2: Log and Console', 'adpresso' ) ],
-//					'3' => [ 'key' => '3', 'label' => __( 'Level 3: External Access', 'adpresso' ) ],
+					//					'3' => [ 'key' => '3', 'label' => __( 'Level 3: External Access', 'adpresso' ) ],
 				],
 			],
 			'debug_mode_user'     => [
@@ -166,7 +160,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'description'   => __( 'Disable this option if you want all ad setup data to be automatically and irreversibly removed upon uninstall.', 'adpresso' ),
 			],
 
-			'uninstall_keep_media'                       => [
+			'uninstall_keep_media'  => [
 				'section'       => 'admin',
 				'label'         => __( 'Keep Assigned Media', 'adpresso' ),
 				'type'          => 'toggle',
@@ -174,7 +168,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'default'       => '1',
 				'description'   => __( 'Disable this option if you want all supplementary ad media (images and HTML5 files) to be automatically and irreversibly removed upon uninstall.', 'adpresso' ),
 			],
-			'activate_ads'                               => [
+			'activate_ads'          => [
 				'label'         => __( 'Activate Ads', 'adpresso' ),
 				'type'          => 'toggle_list',
 				'link'          => 'https://wpadpresso.com/docs/activate-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=activate-ads&utm_content=settings-page',
@@ -247,7 +241,7 @@ class GeneralTab extends AbstractSettingsTab {
 					],
 				],
 			],
-			'enable_for_user_roles'                      => [
+			'enable_for_user_roles' => [
 				'section'       => 'disable',
 				'label'         => __( 'Show ads for specific user roles', 'adpresso' ),
 				'type'          => 'checkbox_button_group',
@@ -260,7 +254,7 @@ class GeneralTab extends AbstractSettingsTab {
 					$user_roles
 				),
 			],
-			'hide_for_ip_addresses'                      => [
+			'hide_for_ip_addresses' => [
 				'section'       => 'disable',
 				'label'         => __( 'Hide ads for IP Addresses', 'adpresso' ),
 				'type'          => 'textarea',
@@ -271,44 +265,44 @@ class GeneralTab extends AbstractSettingsTab {
 				'premium'       => true,
 			],
 			// Revision Section
-			'revision_' . Constants::POST_TYPE_AD        => [
-				'type'          => 'select',
-				'sanitize_type' => 'key',
-				'section'       => 'revisions',
-				'label'         => __( 'Revisionen für Anzeigen', 'adpresso' ),
-				'description'   => __( 'Steuert, ob und wie Revisionen für Anzeigen gespeichert werden.', 'adpresso' ),
-				'default'       => 'none',
-				'options'       => [
-					'none'  => __( 'Keine Revisionen speichern', 'adpresso' ),
-					'light' => __( 'Nur Titel und Inhalt speichern', 'adpresso' ),
-					'full'  => __( 'Alle Felder und Metadaten speichern', 'adpresso' ),
-				],
-			],
-			'revision_' . Constants::POST_TYPE_PLACEMENT => [
-				'type'          => 'select',
-				'sanitize_type' => 'key',
-				'section'       => 'revisions',
-				'label'         => __( 'Revisionen für Placements', 'adpresso' ),
-				'description'   => __( 'Steuert die Revisionen für Platzierungen.', 'adpresso' ),
-				'default'       => 'none',
-				'options'       => [
-					'none' => __( 'Keine Revisionen speichern', 'adpresso' ),
-					'full' => __( 'Alle Felder und Metadaten speichern', 'adpresso' ),
-				],
-			],
-			'revision_' . Constants::POST_TYPE_GROUP     => [
-				'type'          => 'select',
-				'sanitize_type' => 'key',
-				'section'       => 'revisions',
-				'label'         => __( 'Revisionen für Gruppen', 'adpresso' ),
-				'description'   => __( 'Steuert die Revisionen für Anzeigen-Gruppen.', 'adpresso' ),
-				'default'       => 'none',
-				'options'       => [
-					'none' => __( 'Keine Revisionen speichern', 'adpresso' ),
-					'full' => __( 'Alle Felder und Metadaten speichern', 'adpresso' ),
-				],
-			],
-			'ad_label'                                   => [
+			//			'revision_' . Constants::POST_TYPE_AD        => [
+			//				'type'          => 'select',
+			//				'sanitize_type' => 'key',
+			//				'section'       => 'revisions',
+			//				'label'         => __( 'Revisionen für Anzeigen', 'adpresso' ),
+			//				'description'   => __( 'Steuert, ob und wie Revisionen für Anzeigen gespeichert werden.', 'adpresso' ),
+			//				'default'       => 'none',
+			//				'options'       => [
+			//					'none'  => __( 'Keine Revisionen speichern', 'adpresso' ),
+			//					'light' => __( 'Nur Titel und Inhalt speichern', 'adpresso' ),
+			//					'full'  => __( 'Alle Felder und Metadaten speichern', 'adpresso' ),
+			//				],
+			//			],
+			//			'revision_' . Constants::POST_TYPE_PLACEMENT => [
+			//				'type'          => 'select',
+			//				'sanitize_type' => 'key',
+			//				'section'       => 'revisions',
+			//				'label'         => __( 'Revisionen für Placements', 'adpresso' ),
+			//				'description'   => __( 'Steuert die Revisionen für Platzierungen.', 'adpresso' ),
+			//				'default'       => 'none',
+			//				'options'       => [
+			//					'none' => __( 'Keine Revisionen speichern', 'adpresso' ),
+			//					'full' => __( 'Alle Felder und Metadaten speichern', 'adpresso' ),
+			//				],
+			//			],
+			//			'revision_' . Constants::POST_TYPE_GROUP     => [
+			//				'type'          => 'select',
+			//				'sanitize_type' => 'key',
+			//				'section'       => 'revisions',
+			//				'label'         => __( 'Revisionen für Gruppen', 'adpresso' ),
+			//				'description'   => __( 'Steuert die Revisionen für Anzeigen-Gruppen.', 'adpresso' ),
+			//				'default'       => 'none',
+			//				'options'       => [
+			//					'none' => __( 'Keine Revisionen speichern', 'adpresso' ),
+			//					'full' => __( 'Alle Felder und Metadaten speichern', 'adpresso' ),
+			//				],
+			//			],
+			'ad_label'              => [
 				'section'       => 'ad_label',
 				'label'         => __( 'Enable Caption', 'adpresso' ),
 				'type'          => 'toggle',
@@ -317,7 +311,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'description'   => __( 'Add a customizable label above your ad placements, e.g., “Advertisement.”', 'adpresso' ),
 				'link'          => 'https://wpadpresso.com/docs/ad-labels/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=ad-labels&utm_content=settings-page',
 			],
-			'ad_label_text'                              => [
+			'ad_label_text'         => [
 				'section'       => 'ad_label',
 				'label'         => __( 'Default Text', 'adpresso' ),
 				'type'          => 'text',
@@ -334,7 +328,7 @@ class GeneralTab extends AbstractSettingsTab {
 					],
 				],
 			],
-			'ad_label_allow_html'                        => [
+			'ad_label_allow_html'   => [
 				'section'       => 'ad_label',
 				'label'         => __( 'Allow HTML', 'adpresso' ),
 				'type'          => 'toggle',

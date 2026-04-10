@@ -28,7 +28,7 @@ class Footer implements PlacementTypeInterface {
 	 * @return string
 	 */
 	public function get_title(): string {
-		return __( 'Footer', 'adpresso' );
+		return __( 'Footer Code', 'adpresso' );
 	}
 
 	/**

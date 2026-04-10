@@ -39,16 +39,20 @@ final class GroupController extends AbstractEntityController {
 	public function get_items_permissions_check( WP_REST_Request $request ): bool {
 		return current_user_can( 'edit_posts' );
 	}
+
 	public function get_item_permissions_check( WP_REST_Request $request ): bool {
 		return current_user_can( 'edit_post', (int) $request['id'] );
 	}
+
 	public function create_item_permissions_check( WP_REST_Request $request ): bool {
 		$post_type_object = get_post_type_object( $this->post_type );
 		return $post_type_object ? current_user_can( $post_type_object->cap->create_posts ) : false;
 	}
+
 	public function update_item_permissions_check( WP_REST_Request $request ): bool {
 		return current_user_can( 'edit_post', (int) $request['id'] );
 	}
+
 	public function delete_item_permissions_check( WP_REST_Request $request ): bool {
 		return current_user_can( 'delete_post', (int) $request['id'] );
 	}
@@ -61,7 +65,7 @@ final class GroupController extends AbstractEntityController {
 	public function get_items( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		// Caching logic can be added here later (Transients)
 		$query_args = $this->build_query_args( $request );
-		$query = new WP_Query( $query_args );
+		$query      = new WP_Query( $query_args );
 
 		if ( ! $query->have_posts() ) {
 			return new WP_REST_Response( [], 200, [
@@ -71,23 +75,27 @@ final class GroupController extends AbstractEntityController {
 		}
 
 		$group_repository = adpresso_get_group_repository();
-		$items = [];
+		$items            = [];
 		foreach ( $query->posts as $post ) {
 			// TODO: if we set process_data flag to false, conditions won't be summarized.
 			$group = $group_repository->get( $post->ID, true );
-			if ($group) {
+			if ( $group ) {
 				$items[] = $group->prepare_for_rest_response();
 			}
 		}
 
 		return new WP_REST_Response( $items, 200, [
-			'X-WP-Total'      => (int) $query->found_posts,
-			'X-WP-TotalPages' => (int) $query->max_num_pages,
+			'X-WP-Total'      => $query->found_posts,
+			'X-WP-TotalPages' => $query->max_num_pages,
 		] );
 	}
 
 	/**
 	 * Retrieves a single group.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$group = adpresso_get_group_repository()->get( (int) $request['id'] );
@@ -99,6 +107,10 @@ final class GroupController extends AbstractEntityController {
 
 	/**
 	 * Creates a single group.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function create_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$group = new Group( null );
@@ -110,12 +122,16 @@ final class GroupController extends AbstractEntityController {
 		}
 
 		$response = new WP_REST_Response( $saved_group->prepare_for_rest_response(), 201 );
-		$response->header('Location', rest_url(sprintf('%s/%s/%d', $this->namespace, $this->rest_base, $saved_group->get_id())));
+		$response->header( 'Location', rest_url( sprintf( '%s/%s/%d', $this->namespace, $this->rest_base, $saved_group->get_id() ) ) );
 		return $response;
 	}
 
 	/**
 	 * Updates a single group.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$group = adpresso_get_group_repository()->get( (int) $request['id'] );
@@ -134,6 +150,10 @@ final class GroupController extends AbstractEntityController {
 
 	/**
 	 * Deletes a single group.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function delete_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$group = adpresso_get_group_repository()->get( (int) $request['id'] );
@@ -142,7 +162,7 @@ final class GroupController extends AbstractEntityController {
 		}
 
 		$previous_data = $group->prepare_for_rest_response();
-		$force = (bool) $request['force'];
+		$force         = (bool) $request['force'];
 
 		$result = adpresso_get_group_repository()->delete( $group, $force );
 
@@ -155,6 +175,11 @@ final class GroupController extends AbstractEntityController {
 
 	// --- Schema and Parameter methods ---
 
+	/**
+	 * Collection parameters for the Group entity.
+	 *
+	 * @return array
+	 */
 	protected function get_collection_params(): array {
 		return [
 			'page'     => [ 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ],
@@ -166,12 +191,19 @@ final class GroupController extends AbstractEntityController {
 		];
 	}
 
+	/**
+	 * Get the endpoint args for the Group entity.
+	 *
+	 * @param string $method
+	 *
+	 * @return array
+	 */
 	protected function get_endpoint_args_for_item_schema( string $method ): array {
 		return [
 			'title'     => [
-				'type' => 'string',
+				'type'              => 'string',
 				'sanitize_callback' => 'sanitize_text_field',
-				'required' => $method === WP_REST_Server::CREATABLE,
+				'required'          => $method === WP_REST_Server::CREATABLE,
 			],
 			'status'    => [ 'type' => 'string', 'enum' => [ 'publish', 'draft', 'pending', 'private' ] ],
 			'meta_data' => [ 'type' => 'object' ],

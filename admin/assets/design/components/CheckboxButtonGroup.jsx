@@ -33,12 +33,13 @@ const CheckboxButtonGroup = ( {options = [], values = {}, onChange, className = 
 				// generate an ID, if there is none, für a11y
 				const inputId = name ? `${name}_${key}` : `cb_btn_${key}_${Math.random().toString( 36 ).substr( 2, 9 )}`;
 				const labelClass = option.className || '';
+				const disabled = option.disabled || false;
 
 				return (
 					<label
 						key={key}
 						htmlFor={inputId}
-						className={`adpresso-checkbox-button ${isChecked ? 'is-checked' : ''} ${labelClass}`}
+						className={`adpresso-checkbox-button ${isChecked ? 'is-checked' : ''} ${disabled ? 'is-disabled' : ''} ${labelClass}`}
 					>
 						<input
 							type="checkbox"
@@ -49,6 +50,7 @@ const CheckboxButtonGroup = ( {options = [], values = {}, onChange, className = 
 							checked={isChecked}
 							onChange={() => handleToggle( key )}
 							value="1"
+							disabled={disabled}
 						/>
 
 						<CheckIcon width="13" height="13"/>

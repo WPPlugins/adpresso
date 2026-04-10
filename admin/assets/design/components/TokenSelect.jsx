@@ -11,7 +11,8 @@ const TokenSelect = ( {
 						  placeholder,
 						  isLoading,
 						  isSingle = false,
-	className = ''
+						  className = '',
+						  tokenClassName = ''
 					  } ) => {
 	const [isOpen, setIsOpen] = useState( false );
 	const [query, setQuery] = useState( '' );
@@ -101,7 +102,7 @@ const TokenSelect = ( {
 
 				{/* Chips rendern (nur wenn nicht Single oder wenn wir Chips in Single wollen) */}
 				{selection.map( option => (
-					<span key={option.value} className="adpresso-token-select__token">
+					<span key={option.value} className={`adpresso-token-select__token ${tokenClassName}`}>
                         {option.label}
 						<button
 							type="button"

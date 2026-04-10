@@ -1,12 +1,11 @@
 <?php
-// File: /core/rest/class-placementcontroller.php
+
 namespace AdPresso\Core\Rest;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Placement;
 use WP_Error;
 use WP_Query;
-use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -83,16 +82,20 @@ final class PlacementController extends AbstractEntityController {
 		}
 
 		return new WP_REST_Response( $items, 200, [
-			'X-WP-Total'      => (int) $query->found_posts,
-			'X-WP-TotalPages' => (int) $query->max_num_pages,
+			'X-WP-Total'      => $query->found_posts,
+			'X-WP-TotalPages' => $query->max_num_pages,
 		] );
 	}
 
 	/**
 	 * Retrieves a single placement.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$placement = adpresso_get_placement_repository()->get( (int) $request['id'] );
+		$placement = adpresso_get_placement( (int) $request['id'] );
 		if ( ! $placement ) {
 			return new WP_Error( 'rest_not_found', __( 'Placement not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}
@@ -101,6 +104,10 @@ final class PlacementController extends AbstractEntityController {
 
 	/**
 	 * Creates a single placement.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function create_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$placement = new Placement( null );
@@ -118,9 +125,13 @@ final class PlacementController extends AbstractEntityController {
 
 	/**
 	 * Updates a single placement.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$placement = adpresso_get_placement_repository()->get( (int) $request['id'] );
+		$placement = adpresso_get_placement( (int) $request['id'] );
 		if ( ! $placement ) {
 			return new WP_Error( 'rest_not_found', __( 'Placement not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}
@@ -136,9 +147,13 @@ final class PlacementController extends AbstractEntityController {
 
 	/**
 	 * Deletes a single placement.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function delete_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$placement = adpresso_get_placement_repository()->get( (int) $request['id'] );
+		$placement = adpresso_get_placement( (int) $request['id'] );
 		if ( ! $placement ) {
 			return new WP_Error( 'rest_not_found', __( 'Placement not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}
@@ -157,6 +172,11 @@ final class PlacementController extends AbstractEntityController {
 
 	// --- Schema and Parameter methods ---
 
+	/**
+	 * Get collection parameters for the Placement entity.
+	 *
+	 * @return array
+	 */
 	protected function get_collection_params(): array {
 		return [
 			'page'     => [ 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ],
@@ -168,6 +188,13 @@ final class PlacementController extends AbstractEntityController {
 		];
 	}
 
+	/**
+	 * Get the endpoint args for the Placement entity.
+	 *
+	 * @param string $method
+	 *
+	 * @return array
+	 */
 	protected function get_endpoint_args_for_item_schema( string $method ): array {
 		return [
 			'title'     => [

@@ -21,7 +21,7 @@ class DefaultGroup {
 	}
 
 	public function get_description(): string {
-		return __( 'We currently do not support multiple group types.', 'adpresso' );
+		return 'We currently do not support multiple group types.';
 	}
 
 	public function is_premium(): bool {
@@ -33,15 +33,7 @@ class DefaultGroup {
 	}
 
 	public function register_fields(): void {
-		// Keine speziellen Felder nötig.
-	}
 
-	public function requires_js_rendering(): bool {
-		return false;
-	}
-
-	public function get_frontend_config( Group $group ): array {
-		return [];
 	}
 
 	/**
@@ -71,7 +63,7 @@ class DefaultGroup {
 	}
 
 	/**
-	 * Chooses the ads to be displayed based on weight, randomness and limit.
+	 * Chooses the ads to be displayed based on weight, randomness, and limit.
 	 * Uses the Efraimidis–Spirakis algorithm for weighted random sampling.
 	 *
 	 * @param Group $group
@@ -96,7 +88,6 @@ class DefaultGroup {
 			if ( $is_random ) {
 				// --- Efraimidis–Spirakis Algorithm ---
 				// Generate uniform random number u in (0, 1)
-				// We use  mt_rand() / mt_getrandmax() for better randomness than rand()
 				$u = wp_rand() / mt_getrandmax();
 
 				// Key = u^(1/w)
@@ -141,8 +132,6 @@ class DefaultGroup {
 				// WINNER
 				$selected_ads[] = $candidate['ad'];
 
-				// Log: Ad was chosen why?
-				$status_msg = $is_random ? 'selected_lottery_win' : 'selected_priority';
 				$group->log_decision( $ad_id, 'selected', $candidate['reason'] . ' -> Selected' );
 
 				$count++;
@@ -151,7 +140,7 @@ class DefaultGroup {
 				// Number of visible ads reached, Ad is dropped.
 				$fail_status = $is_random ? 'rejected_lottery_loss' : 'rejected_low_priority';
 				$fail_msg    = $is_random ? 'Lost weighted lottery (Number of visible ads reached)' : 'Priority too low (Number of visible ads reached)';
-				// here we log exactly why it wasn't selected'.
+				// log why it wasn't selected
 				// we add the score to see how close it was to the next one.
 				$group->log_decision( $ad_id, $fail_status, $candidate['reason'] . ' -> ' . $fail_msg );
 			}
@@ -252,5 +241,4 @@ class DefaultGroup {
 			wp_add_inline_style( 'adpresso-main-frontend', safecss_filter_attr( $inline_styles ) );
 		}
 	}
-
 }

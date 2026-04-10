@@ -14,7 +14,7 @@ use AdPresso\Interfaces\AdTypeInterface;
 use Exception;
 
 /**
- * HTML ad type. Contains textarea, tinymce and Gutenberg block editor.
+ * HTML ad type. Contains textarea, tinymce, and Gutenberg block editor.
  */
 class Html implements AdTypeInterface {
 
@@ -101,7 +101,7 @@ class Html implements AdTypeInterface {
 
 		// PHP is enabled for this ad specifically and in general from the constant.
 		if ( $enable_php &&
-			 ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true )
+		     ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true )
 		) {
 			// Only allow PHP for authors that can use unfiltered HTML.
 			if ( $author_can_unfiltered ) {
@@ -217,34 +217,6 @@ class Html implements AdTypeInterface {
 	 *             capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 */
 	public function save( int $post_id, ParamsHandler $params_handler ): void {
-		$ad = adpresso_get_ad( $post_id );
-
-		// TODO: Remove this block once we decided to only go with the modal solution. There is an incompatibility with the React/REST saving.
-//		$type    = $params_handler->getKey( 'editor_type', 'text' );
-//		$ad_data = $params_handler->getUnsanitized( 'adpresso_ad' );
-//		$content = match ( $type ) {
-//			'classic' => $ad_data['content_classic'] ?? '',
-//			'gutenberg' => $ad_data['content_gutenberg'] ?? '',
-//			default => $ad_data['content_text'] ?? '',
-//		};
-//
-//		$enable_php = (bool) $ad->get_meta( 'enable_php', false );
-//		// Sanitize content if the user is not allowed to use unfiltered HTML.
-//		// Remove PHP, <script>, <iframe> tags, etc.
-//		if ( ! Util::can_user_unfiltered_html() ) {
-//			$content = wp_kses_post( $content );
-//		} elseif ( ! $enable_php || ! ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true ) ) {
-//			// Just remove the PHP tags, if the user is allowed to use unfiltered HTML and keep <script> etc. intact.
-//			$content = $this->strip_php_tags( $content );
-//		}
-//
-//		if ( trim( (string) get_post_field( 'post_content', $post_id ) ) !== $content ) {
-//			wp_update_post( [
-//				'ID'           => $post_id,
-//				'post_content' => $content,
-//			] );
-//		}
-
 		$field_registry = AdFieldRegistry::get();
 		$type_fields    = $field_registry->get_fields_for_type( $this->get_id() );
 
@@ -261,16 +233,4 @@ class Html implements AdTypeInterface {
 			}
 		}
 	}
-
-	/**
-	 * Removes PHP tags securely from a string.
-	 *
-	 * @param string $content The content to be stripped.
-	 *
-	 * @return string The content without PHP tags.
-	 */
-	private function strip_php_tags( string $content ): string {
-		return preg_replace( '/(<\?php|<\?=|<\?)(.*?)(\?>)/is', '', $content );
-	}
-
 }

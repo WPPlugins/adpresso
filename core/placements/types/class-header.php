@@ -33,7 +33,7 @@ class Header implements PlacementTypeInterface {
 	 * @return string
 	 */
 	public function get_title(): string {
-		return __( 'Header', 'adpresso' );
+		return __( 'Header Code', 'adpresso' );
 	}
 
 	/**

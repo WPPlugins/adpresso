@@ -7,9 +7,6 @@
 
 namespace AdPresso\Admin;
 
-use AdPresso\Admin\ListTables\Ad_List_Table;
-use AdPresso\Admin\ListTables\Group_List_Table;
-use AdPresso\Admin\ListTables\Placement_List_Table;
 use AdPresso\Admin\Screens\Ads;
 use AdPresso\Admin\Screens\Groups;
 use AdPresso\Admin\Screens\ListTableViewScreen;
@@ -40,23 +37,9 @@ class Admin_Menu {
 	 */
 	public function hooks(): void {
 		add_action( 'admin_menu', [ $this, 'register_screens' ], 999 );
-		add_action( 'current_screen', function( $screen ) {
-			if ( 'edit-' . Constants::POST_TYPE_AD === $screen->id ) {
-				( new Ad_List_Table() )->hooks();
-			}
-			if ( 'edit-' . Constants::POST_TYPE_PLACEMENT === $screen->id ) {
-				( new Placement_List_Table() )->hooks();
-			}
-			if ( 'edit-' . Constants::POST_TYPE_GROUP === $screen->id ) {
-				( new Group_List_Table() )->hooks();
-			}
-		} );
 		add_action( 'parent_file', [ $this, 'highlight_menu' ], 9999 );
-
 		add_action( 'submenu_file', [ $this, 'highlight_menu' ], 9999 );
-
 		add_action( 'admin_bar_menu', [ $this, 'add_new_entity_links' ], 100 );
-
 		add_filter( 'admin_footer_text', [ $this, 'admin_footer_text' ], 100 );
 	}
 
@@ -111,7 +94,7 @@ class Admin_Menu {
 		global $post_type;
 		global $plugin_page;
 
-		// Check if we are in one of our post types.
+		// Check if we are in one of our post-types.
 		if ( in_array( $post_type, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT, Constants::POST_TYPE_GROUP ], true ) ) {
 
 			// Open the main menu

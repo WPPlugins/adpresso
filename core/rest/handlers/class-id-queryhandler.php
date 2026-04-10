@@ -39,8 +39,6 @@ final class IdQueryHandler implements QueryHandlerInterface {
 		if ( ! empty( $post_ids ) ) {
 			// Use 'post__in' for querying multiple specific posts.
 			$query_args['post__in'] = $post_ids;
-			// When querying by post__in, it's often desired to keep the order.
-			// $query_args['orderby'] = 'post__in';
 		}
 
 		return $query_args;

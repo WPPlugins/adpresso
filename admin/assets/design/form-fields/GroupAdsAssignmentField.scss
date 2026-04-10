@@ -165,6 +165,18 @@
 	.adpresso-assign-panel {
 		max-height: 50vh;
 		overflow-y: scroll;
+
+		.selection-table {
+			padding-top: 0;
+		}
+
+		.adpresso-filter-popover-header {
+			position: sticky;
+			top: 0;
+			z-index: 1;
+			background-color: #eff7f9;
+			padding-top: 1em;
+		}
 	}
 
 	.adpresso-field-footer {

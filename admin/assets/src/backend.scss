@@ -507,7 +507,7 @@ p.description {
 		position: fixed;
 		bottom: 0;
 		left: calc(160px + 20px + calc(3em - 20px));
-		right: 3em;
+		right: calc(3em / $font-size-rate);
 		width: auto;
 		background-color: #fff;
 		border-top: 0.4em solid #D88200 !important;

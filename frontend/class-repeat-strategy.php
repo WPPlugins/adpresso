@@ -3,8 +3,7 @@
 namespace AdPresso\Core;
 
 /**
- * Berechnet die Injektionspunkte für sich wiederholende Inhalte.
- * Diese Klasse ist "dumm" und arbeitet nur mit Zahlen und Konfigurationen.
+ * Calculates the injection points for repeating content.
  */
 class RepeatStrategy {
 
@@ -14,12 +13,12 @@ class RepeatStrategy {
 	private int   $injected_count        = 0;
 
 	/**
-	 * Berechnet alle Indizes für die Injektion.
+	 * Calculate all injection indices.
 	 *
-	 * @param array $targets Ein Array von Zielinhalten (z.B. <p>...</p>).
-	 * @param array $config  Das 'repeat_config'-Objekt.
+	 * @param array $targets An array of target nodes (e.g. <p>...</p>).
+	 * @param array $config  The 'repeat_config'- object.
 	 *
-	 * @return array Ein Array der Indizes (Schlüssel), an denen injiziert werden soll.
+	 * @return array The array of indices on which we should inject.
 	 */
 	public function calculate_injection_indices( array $targets, array $config ): array {
 		$this->config = wp_parse_args( $config, [
@@ -53,7 +52,7 @@ class RepeatStrategy {
 
 		$indices_to_inject = [];
 		$total_targets     = count( $targets );
-		$every             = $this->get_every_value( $total_targets, $config );
+		$every             = $this->get_every_value( $total_targets, $this->config );
 
 		if ( isset( $targets[ $offset ] ) ) {
 			$indices_to_inject[] = $offset;
@@ -81,12 +80,12 @@ class RepeatStrategy {
 			}
 
 			if ( $ready_by_count && $ready_by_words ) {
-				// 4. Limit-Check
+				// Limit-Check
 				if ( $this->config['limit'] > 0 && $this->injected_count >= $this->config['limit'] ) {
 					break; // Global limit has been reached for this repetition.
 				}
 
-				// 5. INJEKTION!
+				// Injection!
 				$indices_to_inject[] = $index;
 
 				// Reset counters.
@@ -134,7 +133,6 @@ class RepeatStrategy {
 	private function get_every_value( int $total_items, $config ): int {
 		/*[adpresso_fs()->can_use_premium_code()]*/
 		if ( $config['repeat_mode'] === 'auto' ) {
-			// Die Pro-Logik für Auto-Density
 			switch ( $config['density'] ?? 'mid' ) {
 				case 'high':
 					return max( 1, (int) floor( $total_items / 6 ) );

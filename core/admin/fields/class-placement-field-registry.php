@@ -18,6 +18,7 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 	 * Registers the default fields for placements.
 	 *
 	 * @return void
+	 * @throws \Exception
 	 */
 	protected function load_default_fields(): void {
 		$show_premium_upsells = true;
@@ -81,17 +82,17 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 						'title'       => _x( 'Float', 'Layout options "Text Flow" heading', 'adpresso' ),
 						'description' => __( 'The ad is embedded into the text, allowing content to wrap around it.', 'adpresso' ),
 						'options'     => [
-							'left_float'  => [ 'title' => __( 'Float Left', 'adpresso' ) ],
-							'right_float' => [ 'title' => __( 'Float Right', 'adpresso' ) ],
+							'left_float'  => [ 'title' => __( 'Left', 'adpresso' ) ],
+							'right_float' => [ 'title' => __( 'Right', 'adpresso' ) ],
 						],
 					],
 					'block'   => [
 						'title'       => _x( 'Block', 'Layout options "Text Flow" heading', 'adpresso' ),
 						'description' => __( 'The ad stands alone. The following content starts below.', 'adpresso' ),
 						'options'     => [
-							'left_nofloat'   => [ 'title' => __( 'Block Left', 'adpresso' ) ],
-							'center_nofloat' => [ 'title' => __( 'Block Center', 'adpresso' ) ],
-							'right_nofloat'  => [ 'title' => __( 'Block Right', 'adpresso' ) ],
+							'left_nofloat'   => [ 'title' => __( 'Left', 'adpresso' ) ],
+							'center_nofloat' => [ 'title' => __( 'Center', 'adpresso' ) ],
+							'right_nofloat'  => [ 'title' => __( 'Right', 'adpresso' ) ],
 						],
 					],
 				],

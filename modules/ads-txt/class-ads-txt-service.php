@@ -16,6 +16,8 @@ class AdsTxtService {
 	public const OPTION_NAME = 'settings_ads_txt';
 
 	/**
+	 * Initialise ads.txt module.
+	 *
 	 * @return void
 	 */
 	public static function init(): void {
@@ -131,7 +133,7 @@ class AdsTxtService {
 	}
 
 	/**
-	 * Backups the real ads.txt file and switch to virtual ads.txt mode afterward.
+	 * Backs up the real ads.txt file and switch to virtual ads.txt mode afterward.
 	 *
 	 * @return void
 	 */

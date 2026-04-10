@@ -1,5 +1,7 @@
 <?php
+
 if ( ! defined( 'ABSPATH' ) ) exit;
+
 use AdPresso\Groups\GroupRepository;
 use AdPresso\Plugin;
 

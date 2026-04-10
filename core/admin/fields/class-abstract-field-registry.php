@@ -3,7 +3,7 @@
 namespace AdPresso\Fields;
 
 /**
- *
+ * Abstract class for managing and registering fields for the entities.
  */
 abstract class AbstractFieldRegistry {
 	protected static ?self $instance = null;
@@ -56,15 +56,6 @@ abstract class AbstractFieldRegistry {
 			$this->type_fields[ $type_id ] ?? [],
 			$fields
 		);
-	}
-
-	/**
-	 * Get all registered type fields.
-	 *
-	 * @return array
-	 */
-	public function get_all_type_fields(  ): array {
-		return $this->type_fields;
 	}
 
 	/**

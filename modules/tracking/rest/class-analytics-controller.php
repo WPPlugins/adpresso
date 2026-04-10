@@ -66,7 +66,10 @@ class AnalyticsController {
 	}
 
 	/**
-	 * Speichert die Standard-Ansichts-Parameter für den aktuellen Benutzer.
+	 * Saves the default view parameters for the current user.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function save_default_view( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$user_id = get_current_user_id();
@@ -79,7 +82,6 @@ class AnalyticsController {
 			return new \WP_Error( 'rest_cannot_delete', __( 'Could not delete default view.', 'adpresso' ), [ 'status' => 500 ] );
 		}
 
-		// Sanitize (Beispiel, ggf. verfeinern)
 		$sanitized_params = [];
 		foreach ( $params as $key => $value ) {
 			$sanitized_params[ sanitize_key( $key ) ] = sanitize_text_field( $value );
@@ -135,7 +137,10 @@ class AnalyticsController {
 	}
 
 	/**
-	 * Berechtigungsprüfung für den Analytics-Endpunkt.
+	 * Permission check for the analytics endpoint.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return bool|\WP_Error
 	 */
 	public function permissions_check( WP_REST_Request $request ): bool|\WP_Error {
 		if ( ! current_user_can( adpresso_get_capability( 'view_analytics' ) ) ) {
@@ -145,14 +150,16 @@ class AnalyticsController {
 	}
 
 	/**
-	 * Sammelt die aggregierten Daten für das Dashboard.
+	 * Gathers aggregated data for the dashboard.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return WP_REST_Response
 	 */
 	public function get_overview_data( WP_REST_Request $request ): WP_REST_Response {
 		global $wpdb;
 		$stats_table = $wpdb->prefix . 'adpresso_stats';
 		$posts_table = $wpdb->prefix . 'posts';
 
-		// 1. Parameter aus dem Request holen (oder Defaults setzen)
 		$range_key  = sanitize_key( $request->get_param( 'range' ) ?: 'last_30_days' );
 		$view_mode  = sanitize_key( $request->get_param( 'view_mode' ) ?: 'date' );
 		$start_date = sanitize_text_field( $request->get_param( 'start_date' ) );
@@ -181,7 +188,6 @@ class AnalyticsController {
 			'placements' => 'stats.placement_id',
 		];
 
-		$order               = ( strtoupper( $request->get_param( 'order' ) ) === 'ASC' ) ? 'ASC' : 'DESC';
 		$simple_sort_columns = [
 			'date'           => 'date',
 			'name'           => 'name',
@@ -203,7 +209,7 @@ class AnalyticsController {
                         ELSE 0
                     END';
 		} else {
-			// Fallback auf die Standard-Sortierung
+			// Fallback
 			$orderby_sql = 'impressions';
 		}
 
@@ -266,7 +272,6 @@ class AnalyticsController {
 
 		$where_string = 'WHERE ' . implode( ' AND ', $where_clauses );
 
-		// 3. SQL-Query ausführen
 		$sql =
 			"SELECT {$select_clause}
              FROM {$stats_table} as stats
@@ -290,7 +295,7 @@ class AnalyticsController {
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above.
 		$results = $wpdb->get_results( $prepared_sql, ARRAY_A );
 
-		// 3. Daten anreichern (z.B. CTR berechnen)
+		// Data enrichment (e.g., CTR calculation)
 		$data = array_map( function( $row ) {
 			$impressions    = (int) $row['impressions'];
 			$clicks         = (int) $row['clicks'];
@@ -298,9 +303,11 @@ class AnalyticsController {
 
 			$row['impressions']    = $impressions;
 			$row['clicks']         = $clicks;
-			$row['impressions_av'] = $impressions_av;
 			$row['ctr']            = ( $impressions > 0 ) ? ( $clicks / $impressions ) * 100 : 0;
-			$row['viewability']    = ( $impressions > 0 && $impressions_av > 0 ) ? ( $impressions_av / $impressions ) * 100 : 0;
+			if ( adpresso_fs()->is_premium() ) {
+				$row['impressions_av'] = $impressions_av;
+				$row['viewability']    = ( $impressions > 0 && $impressions_av > 0 ) ? ( $impressions_av / $impressions ) * 100 : 0;
+			}
 
 			return $row;
 		}, $results );
@@ -309,7 +316,10 @@ class AnalyticsController {
 	}
 
 	/**
-	 * NEU: Hilfsfunktion zur Berechnung der Datumsbereiche (in UTC/GMT).
+	 * Helper function to calculate date ranges.
+	 *
+	 * @param string $range_key
+	 * @return array
 	 */
 	private function calculate_dates_from_range( string $range_key ): array {
 		$end_date   = gmdate( 'Y-m-d' );
@@ -358,7 +368,7 @@ class AnalyticsController {
 	}
 
 	/**
-	 * Definiert die erwarteten Parameter für den Endpunkt.
+	 * Defines the expected parameters for the endpoint.
 	 */
 	public function get_collection_params(): array {
 		$params = [

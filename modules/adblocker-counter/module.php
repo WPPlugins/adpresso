@@ -9,5 +9,5 @@ ModuleManager::register( 'adblocker_counter', [
 	'label'       => 'AdBlocker Counter',
 	'loader'      => fn() => AdblockerCounterService::init(),
 	'register_ui' => [ AdBlockerCounterAdmin::class, 'get_instance' ],
-	'setting' => Constants::OPTION_PREFIX . 'settings_adblocker'
+	'setting'     => Constants::OPTION_PREFIX . 'settings_adblocker',
 ] );

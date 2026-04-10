@@ -39,7 +39,7 @@ const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeCha
 				onChange={onRangeChange}
 			/>
 			{/*[adpresso_fs()->can_use_premium_code()]*/}
-			<ProCompareUI />
+			{/*<ProCompareUI />*/}
 			{/*[/adpresso_fs()->can_use_premium_code()]*/}
 			<Select
 				options={groupingOptions}

@@ -2,7 +2,6 @@
 
 namespace AdPresso\Core\Rest\Handlers;
 
-use AdPresso\Constants;
 use AdPresso\Entities\Group;
 
 /**

@@ -195,6 +195,33 @@
 	@include color-graph-five-invert;
 }
 
+@mixin color-placement {
+	background-color: $color-primary;
+	color: white;
+}
+
+.adpresso-color-placement {
+	@include color-placement;
+}
+
+@mixin color-ad {
+	background-color: $color-text;
+	color: $color-white;
+}
+
+.adpresso-color-ad {
+	@include color-ad;
+}
+
+@mixin color-group {
+	background-color: $color-accent;
+	color: $color-white;
+}
+
+.adpresso-color-group {
+	@include color-group;
+}
+
 
 .adpresso-badge {
 	@include mixins.flex-center;

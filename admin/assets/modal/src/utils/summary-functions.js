@@ -414,6 +414,7 @@ const getPlacementPerformanceSummary = ( section, allMetaData, entityData, i18n 
 const getSchedulingSummary = ( section, allMetaData, entityData, i18n ) => {
 	const {start_date, end_date, schedule_days, start_time, end_time} = allMetaData;
 	const summaryParts = [];
+	console.log( allMetaData, entityData );
 
 	if ( !start_date && !schedule_days ) {
 		summaryParts.push(
@@ -455,7 +456,10 @@ const getSchedulingSummary = ( section, allMetaData, entityData, i18n ) => {
 	if ( schedule_days && Object.keys( schedule_days ).length > 0 ) {
 		summaryParts.push(
 			<span key="week_days" className="is-set">
-				 {__( 'Runs on', 'adpresso' )} {Object.keys( schedule_days ).join( ', ' )};
+				 {__( 'Runs on', 'adpresso' )}{' '}
+				{Object.values( schedule_days )
+				       .map( ( day ) => day ? day.charAt( 0 ).toUpperCase() + day.slice( 1 ) : '' )
+				       .join( ', ' )}
 			</span>
 		);
 	} else {

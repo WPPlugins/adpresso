@@ -1,4 +1,5 @@
 <?php
+
 namespace AdPresso\Modules\AdblockerAssetMasking;
 
 use AdPresso\Constants;
@@ -11,8 +12,7 @@ ModuleManager::register(
 	[
 		'label'       => __( 'Asset Masking', 'adpresso' ),
 		'loader'      => [ AssetMaskingService::class, 'get_instance' ],
-		// The 'register_ui' callback initializes the backend settings UI.
 		'register_ui' => [ AssetMaskingAdmin::class, 'get_instance' ],
-		'setting' => Constants::OPTION_PREFIX . 'settings_adblocker'
+		'setting'     => Constants::OPTION_PREFIX . 'settings_adblocker',
 	]
 );

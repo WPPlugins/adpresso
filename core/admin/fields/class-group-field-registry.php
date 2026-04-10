@@ -3,10 +3,8 @@
 namespace AdPresso\Fields;
 
 use AdPresso\Admin\Metaboxes\Group_Ads_Box;
-use AdPresso\Admin\Metaboxes\Group_Banner_Blindness;
 use AdPresso\Admin\Metaboxes\Group_Banner_Blindness_Box;
 use AdPresso\Admin\Metaboxes\Group_Output_Box;
-use AdPresso\Fields\AbstractFieldRegistry;
 
 /**
  * Registry for group-related fields.
@@ -50,8 +48,6 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 				'options'       => [
 					'0' => [ 'label' => __( 'Sequence', 'adpresso' ), 'key' => 'default' ],
 					'1' => [ 'label' => __( 'Grid', 'adpresso' ), 'key' => 'grid' ],
-					//					'slider'  => __( 'Slider', 'adpresso' ),
-					//					'flex'    => __( 'Column/Row', 'adpresso' ),
 				],
 				'box'           => Group_Output_Box::class,
 				'depends_on'    => [
@@ -158,39 +154,6 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 				'label' => __( 'Define how ads within this group are ordered.', 'adpresso' ),
 				'box'   => Group_Banner_Blindness_Box::class,
 			],
-			//			[
-			//				'id'            => 'refresh',
-			//				'type'          => 'checkbox',
-			//				'sanitize_type' => 'uint',
-			//				'label'         => __( 'Refresh', 'adpresso' ),
-			//				'description'   => __( 'Refresh ads on the same spot.', 'adpresso' ),
-			//				'box'           => Group_Output_Box::class,
-			//				'depends_on'    => [
-			//					[
-			//						'field_id' => 'output',
-			//						'operator' => 'is_not',
-			//						'value'    => 'slider',
-			//					],
-			//				],
-			//			],
-			//			[
-			//				'id'            => 'refresh_interval',
-			//				'type'          => 'number',
-			//				'sanitize_type' => 'uint',
-			//				'label'         => __( 'Refresh Interval', 'adpresso' ),
-			//				'description'   => __( 'Ad Refresh interval in ms', 'adpresso' ),
-			//				'box'           => Group_Output_Box::class,
-			//				'min'           => 0,
-			//				'max'           => 999999,
-			//				'default'       => 2000,
-			//				'depends_on'    => [
-			//					[
-			//						'field_id' => 'output',
-			//						'operator' => 'is_not',
-			//						'value'    => 'slider',
-			//					],
-			//				],
-			//			],
 			[
 				'id'            => 'random',
 				'type'          => 'checkbox',

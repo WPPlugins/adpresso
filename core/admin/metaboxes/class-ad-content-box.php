@@ -2,11 +2,8 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Admin\AbstractMetaboxHandler;
-use AdPresso\Constants;
-
 /**
- *
+ * Handles the "Content" section for ads.
  */
 class Ad_Content_Box extends AbstractMetaboxHandler {
 
@@ -19,22 +16,11 @@ class Ad_Content_Box extends AbstractMetaboxHandler {
 		return 'adpresso_ad_content';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_ad_content';
-	}
-
 	/**
 	 * Gets the title of the metabox.
 	 */
 	public function get_box_title(): string {
 		return __( 'Content', 'adpresso' );
-	}
-
-	/**
-	 * Get the screen(s) where this metabox should be displayed.
-	 */
-	public function get_screen(): string {
-		return Constants::POST_TYPE_AD;
 	}
 
 	/**
@@ -49,7 +35,7 @@ class Ad_Content_Box extends AbstractMetaboxHandler {
 	 *
 	 * @return bool
 	 */
-	public function receives_dependencies(  ): bool {
+	public function receives_dependencies(): bool {
 		return true;
 	}
 }

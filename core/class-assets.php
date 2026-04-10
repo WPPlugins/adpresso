@@ -3,10 +3,8 @@
 namespace AdPresso\Core;
 
 use AdPresso\Admin\Admin_Menu;
-use AdPresso\Admin\Ajax\GlobalSearchHandler;
 use AdPresso\Constants;
-use AdPresso\Fields\AdFieldsHandler;
-use AdPresso\Fields\PlacementFieldsHandler;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
 use AdPresso\Runtime;
 
@@ -104,21 +102,10 @@ final class Assets {
 	public function enqueue_admin_assets( string $hook_suffix ): void {
 		global $post;
 		// Enqueue global styles needed on all AdPresso admin pages.
-		if ( str_contains( $hook_suffix, 'adpresso' ) || $hook_suffix === 'post.php' || $hook_suffix === 'post-new.php' ) {
+		if ( Util::is_adpresso_admin_screen() ) {
 			$this->enqueue_script( 'core-events' );
-			$this->enqueue_script( 'choices' );
-			$this->enqueue_script( 'select2' );
-			$this->enqueue_script( 'accordion-fields' );
-			$this->enqueue_script( 'highlight-settings' );
-			$this->enqueue_script( 'conditional-fields' );
 			$this->enqueue_style( 'alignment' );
-			$this->enqueue_style( 'choices' );
 			wp_enqueue_style( 'wp-components' );
-			$this->enqueue_script( 'ad-metabox' );
-			$this->enqueue_script( 'placement-metabox' );
-			if ( ! empty( $post->post_type ) && in_array( $post->post_type, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT, Constants::POST_TYPE_GROUP ] ) ) {
-				$this->enqueue_style( 'cpt-edit' );
-			}
 			$this->enqueue_style( 'backend' );
 		}
 
@@ -138,6 +125,7 @@ final class Assets {
 			return;
 		}
 
+		// Enqueue assets for the list table view of the CPTs.
 		foreach ( $screens as $screen ) {
 			if ( method_exists( $screen, 'is_relevant_for' ) && $screen->is_relevant_for( $wp_screen ) ) {
 				if ( method_exists( $screen, 'enqueue_assets' ) ) {
@@ -186,21 +174,10 @@ final class Assets {
 		$this->register_asset_from_manifest( 'admin/assets/block/build/' );
 		$this->register_asset_from_manifest( 'admin/assets/condition-builder/build/' );
 		$this->register_asset_from_manifest( 'admin/assets/modal/build/', false, [ 'wp-api-fetch', 'code-editor' ] );
-		$this->register_script( 'admin-main', 'admin/assets/src/backend.js', [ 'jquery', 'wp-i18n' ] );
-		$this->register_script( 'choices', 'admin/assets/src/choices.min.js' );
-		$this->register_script( 'group-ads', 'admin/assets/src/group-ads.js', [ 'adpresso-choices' ] );
-		$this->register_script( 'conditional-fields', 'admin/assets/src/conditional-fields.js' );
-		$this->register_script( 'accordion-fields', 'admin/assets/src/accordeon-fields.js' );
-		$this->register_script( 'highlight-settings', 'admin/assets/src/highlight-settings.js' );
-		$this->register_script( 'ads-edit', 'admin/assets/src/ads-edit.js', [ 'wp-editor', 'media-editor' ] ); // media-editor for image ad type and HTML 5 ad type
-		$this->register_script( 'placement-metabox', 'admin/assets/src/placement-metabox.js' );
-		$this->register_script( 'ad-metabox', 'admin/assets/src/ad-metabox.js' );
+		$this->register_script( 'admin-main', 'admin/assets/src/backend.js' );
 
 		// --- Admin Styles ---
 		$this->register_style( 'backend', 'admin/assets/styles/build/admin-styles.css' );
-		$this->register_style( 'cpt-edit', 'admin/assets/src/cpt-edit.css' );
-		$this->register_style( 'choices', 'admin/assets/src/choices.min.css' );
-		$this->register_style( 'choices-base', 'admin/assets/src/choices-base.min.css' );
 	}
 
 	/**
@@ -208,19 +185,21 @@ final class Assets {
 	 */
 	private function enqueue_global_admin_scripts(): void {
 		wp_enqueue_script( 'adpresso-admin-main' );
-		// ... enqueue other globally needed admin scripts ...
 	}
 
 	/**
 	 * Localizes data for admin scripts.
+	 *
+	 * @return void
 	 */
 	private function localize_admin_scripts(): void {
 
 		$data = [
-			'ajaxUrl'                  => admin_url( 'admin-ajax.php' ),
-			// TODO: Remove when old UI is getting dumped.
-			'loadAdFieldsNonce'        => wp_create_nonce( AdFieldsHandler::NONCE_ACTION ),
-			'loadPlacementFieldsNonce' => wp_create_nonce( PlacementFieldsHandler::NONCE_ACTION ),
+			'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+			'dateFormat' => get_option( 'date_format' ),
+			'timeFormat' => get_option( 'time_format' ),
+			'isPro'      => adpresso_fs()->can_use_premium_code(),
+			'pricingUrl' => adpresso_fs()->get_upgrade_url(),
 		];
 
 		$data = apply_filters( 'adpresso_localize_admin_scripts', $data );

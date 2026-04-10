@@ -55,14 +55,10 @@ final class AssetMaskingAdmin {
 	 */
 	private function hooks(): void {
 		// The register_settings_ui method is called by the ModuleManager.
-		// We only need to register our AJAX handler here.
 		add_action( 'wp_ajax_' . self::REBUILD_AJAX_ACTION, [ $this, 'handle_rebuild_request' ] );
 		add_filter( 'adpresso_adblocker_tab_sections', [ $this, 'add_section' ] );
 		add_filter( 'adpresso_adblocker_tab_options', [ $this, 'add_options' ] );
 		add_action( 'admin_enqueue_scripts', function( $hook_suffix ) {
-//			if ( $hook_suffix !== 'admin_page_adpresso_settings' ) {
-//				return;
-//			}
 			$tab = Params::get()->getKey( 'tab' );
 			if ( $tab !== 'adblocker' ) {
 				return;
@@ -73,7 +69,7 @@ final class AssetMaskingAdmin {
 	}
 
 	/**
-	 * Adds section to the Adblocker tab.
+	 * Adds a section to the Adblocker tab.
 	 *
 	 * @param $sections
 	 *
@@ -111,13 +107,13 @@ final class AssetMaskingAdmin {
 			'description' => __( 'Asset Masking is not yet configured. Please rebuild the asset folder to complete the setup.', 'adpresso' ),
 			'html'        => $this->render_status_field(),
 			'section'     => 'adblocker-asset-masking',
-			'depends_on' => [
+			'depends_on'  => [
 				[
 					'field_id' => 'enable_module_' . $this->get_id(),
 					'operator' => 'is',
 					'value'    => 1,
-				]
-			]
+				],
+			],
 		];
 		$options['asset-masking-rebuild']              = [
 			'type'        => 'html-content',
@@ -125,23 +121,16 @@ final class AssetMaskingAdmin {
 			'description' => __( 'Rebuild Asset Folder', 'adpresso' ),
 			'html'        => $this->render_rebuild_button(),
 			'section'     => 'adblocker-asset-masking',
-			'depends_on' => [
+			'depends_on'  => [
 				[
 					'field_id' => 'enable_module_' . $this->get_id(),
 					'operator' => 'is',
 					'value'    => 1,
-				]
-			]
+				],
+			],
 		];
 
 		return $options;
-	}
-
-	/**
-	 * Renders the description for the settings section.
-	 */
-	public static function render_section_description(): void {
-		echo '<p>' . esc_html__( 'This tool helps prevent ad blockers from breaking your site by serving plugin assets (CSS, JS) from a randomized, disguised path within your uploads directory.', 'adpresso' ) . '</p>';
 	}
 
 	/**
@@ -240,7 +229,6 @@ final class AssetMaskingAdmin {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
 		}
 
-		// --- Core Logic ---
 		$upload_dir = wp_upload_dir();
 		if ( ! empty( $upload_dir['error'] ) ) {
 			wp_send_json_error( [ 'message' => $upload_dir['error'] ], 500 );

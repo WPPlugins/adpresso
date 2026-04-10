@@ -32,7 +32,7 @@ final class AssetMaskingService {
 	private string $uploads_base_url = '';
 
 	/**
-	 * Get singleton instance.
+	 * Get a singleton instance.
 	 * This is the entry point called by the ModuleManager's 'loader' callback.
 	 */
 	public static function get_instance(): self {

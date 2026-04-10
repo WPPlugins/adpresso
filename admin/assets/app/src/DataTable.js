@@ -8,6 +8,7 @@
  */
 import {useState, useEffect, memo, useRef} from '@wordpress/element';
 import {Spinner} from '@wordpress/components';
+import {dateI18n} from '@wordpress/date';
 import {__} from '@wordpress/i18n';
 import FilterPopover from './FilterPopover';
 import Button from '../../design/components/Button';
@@ -16,6 +17,8 @@ import TextInput from '../../design/components/TextInput';
 import '../../design/scss/_sortable_table_header.scss';
 import PremiumBadge from '../../design/partials/premium-badge';
 import CopyIcon from '../../design/icons/CopyIcon';
+
+const {dateFormat, timeFormat} = window.adpressoAdminData || {dateFormat: 'F j, Y', timeFormat: 'g:i a'};
 
 // Renders the conditions cell
 const ConditionsCell = ( {conditionsJson} ) => {
@@ -136,12 +139,12 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 			}
 
 			navigator.clipboard.writeText( textToCopy )
-					 .then( () => {
+			         .then( () => {
 						 if ( window.AdPresso?.notifications ) {
 							 window.AdPresso.notifications.addSuccess( __( 'Shortcode copied to clipboard!', 'adpresso' ) );
 						 }
 					 } )
-					 .catch( ( err ) => {
+			         .catch( ( err ) => {
 						 console.error( 'AdPresso: Failed to copy shortcode.', err );
 						 if ( window.AdPresso?.notifications ) {
 							 window.AdPresso.notifications.addError( __( 'Failed to copy shortcode.', 'adpresso' ) );
@@ -301,6 +304,28 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 							</span>
 						</span>
 					);
+				case 'date_modified':
+					if ( !value ) {
+						return '—';
+					}
+
+					try {
+						const formattedDate = dateI18n( dateFormat, value );
+						const formattedTime = dateI18n( timeFormat, value );
+
+						return (
+							<span className="adpresso-tooltip-wrapper" style={{cursor: 'help'}}>
+							   <span className="adpresso-tooltip">
+								  {formattedDate}
+							   </span>
+							   <span className="adpresso-tooltip-text">
+								  {formattedTime}
+							   </span>
+							</span>
+						);
+					} catch ( e ) {
+						return value;
+					}
 				default:
 					const defaultValue = item[col.key];
 					if ( typeof defaultValue === 'object' && defaultValue !== null ) {

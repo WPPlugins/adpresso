@@ -1,15 +1,15 @@
 <?php
 
-namespace AdPresso\Admin;
+namespace AdPresso\Admin\Metaboxes;
 
+use AdPresso\Constants;
 use AdPresso\Entities\Entity;
+use AdPresso\Fields\FieldRenderer;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
 use AdPresso\Infrastructure\Util;
 use Exception;
 use WP_Post;
-use AdPresso\Constants;
-use AdPresso\Fields\FieldRenderer;
 
 /**
  * Abstract class for handling metaboxes in the AdPresso plugin.
@@ -32,11 +32,6 @@ abstract class AbstractMetaboxHandler {
 	abstract public function get_box_title(): string;
 
 	/**
-	 * Get the screen(s) where this metabox should be displayed.
-	 */
-	abstract public function get_screen(): string|array;
-
-	/**
 	 * Get the entity type based on the entity object.
 	 */
 	abstract protected function get_entity_type( object $entity ): ?string;
@@ -51,24 +46,6 @@ abstract class AbstractMetaboxHandler {
 	}
 
 	/**
-	 * Registers the metabox with WordPress.
-	 *
-	 * @param object $context
-	 *
-	 * @return void
-	 */
-	public function register( object $context ): void {
-		add_meta_box(
-			$this->get_box_id(),
-			$this->get_box_title(),
-			[ $context, 'display' ],
-			$this->get_screen(),
-			'normal',
-			'high'
-		);
-	}
-
-	/**
 	 * Get all fields for the entity type that are relevant for this metabox.
 	 *
 	 * @param Entity $entity
@@ -77,11 +54,6 @@ abstract class AbstractMetaboxHandler {
 	 */
 	public function get_fields( Entity $entity ): array {
 		$registry   = Util::get_field_registry( $entity );
-
-//		echo '<pre>' . var_dump( $registry ) . '</pre>';
-//		ob_start();
-//		debug_print_backtrace();
-//		echo '<pre>' . print_r( str_replace( '# ', '</br>', ob_get_clean() ), 1 ) . '</pre>';exit;
 		$type_id    = $this->get_entity_type( $entity );
 		$all_fields = array_merge(
 			$registry->get_base_fields(),
@@ -164,19 +136,23 @@ abstract class AbstractMetaboxHandler {
 		$fields = $this->get_fields( $entity );
 		$queue  = $fields;
 		$fields = [];
+		$processed_ids = [];
 
 		while ( ! empty( $queue ) ) {
 			$field = array_shift( $queue );
 
 			$id = $field['id'] ?? null;
-			if ( ! $id ) {
+
+			if ( ! $id || in_array( $id, $processed_ids, true ) ) {
 				continue;
 			}
+
+			$processed_ids[] = $id;
 
 			$sanitized_value = ParamsHelper::sanitize_type_field( $field, $params_handler );
 
 			if (
-				$field['controls_dependencies'] ?? false
+				($field['controls_dependencies'] ?? false)
 												   && $sanitized_value !== null
 												   && ! is_array( $sanitized_value )
 												   && isset( $field['options'][ $sanitized_value ]['dependent_fields'] )

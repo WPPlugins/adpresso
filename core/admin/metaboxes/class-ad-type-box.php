@@ -2,11 +2,8 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Admin\AbstractMetaboxHandler;
-use AdPresso\Constants;
-
 /**
- *
+ * Handles the "Ad Type" section for ads.
  */
 class Ad_Type_Box extends AbstractMetaboxHandler {
 
@@ -19,22 +16,11 @@ class Ad_Type_Box extends AbstractMetaboxHandler {
 		return 'adpresso_ad_type';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_ad_type';
-	}
-
 	/**
 	 * Gets the title of the metabox.
 	 */
 	public function get_box_title(): string {
 		return __( 'Ad Type', 'adpresso' );
-	}
-
-	/**
-	 * Get the screen(s) where this metabox should be displayed.
-	 */
-	public function get_screen(): string {
-		return Constants::POST_TYPE_AD;
 	}
 
 	/**

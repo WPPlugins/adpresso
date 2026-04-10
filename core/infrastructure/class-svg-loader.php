@@ -44,25 +44,21 @@ class SvgLoader {
 			return '';
 		}
 
-		// Ggf. WordPress-Helfer nutzen, wenn verfügbar.
 		if ( function_exists( 'wp_normalize_path' ) ) {
 			$path = wp_normalize_path( $path );
 		}
 
-		// Sicherheit: nur .svg-Dateien zulassen.
 		if ( strtolower( pathinfo( $path, PATHINFO_EXTENSION ) ) !== 'svg' ) {
 			return '';
 		}
 
 		if ( ! file_exists( $path ) || ! is_readable( $path ) ) {
-			// Optional loggen, aber nicht nach außen brechen.
 			if ( function_exists( 'error_log' ) ) {
 				error_log( sprintf( 'Svg_Loader: SVG file not found or not readable: %s', $path ) );
 			}
 			return '';
 		}
 
-		// Cache-Key inkl. Args (falls du später Attribute manipulierst).
 		$cache_key = md5( $path . '|' . serialize( $args ) );
 
 		if ( isset( self::$cache[ $cache_key ] ) ) {
@@ -75,12 +71,10 @@ class SvgLoader {
 			return '';
 		}
 
-		// Minimal-Check: Ist es wirklich ein SVG?
 		if ( stripos( $svg, '<svg' ) === false ) {
 			return '';
 		}
 
-		// Optionale Anpassungen am <svg>-Tag
 		$svg = self::maybe_inject_attributes( $svg, $args );
 
 		self::$cache[ $cache_key ] = $svg;
@@ -97,15 +91,13 @@ class SvgLoader {
 	 * @return string
 	 */
 	private static function maybe_inject_attributes( string $svg, array $args ): string {
-		$defaults = [
+		$defaults    = [
 			'class'       => '',
 			'title'       => '',
 			'role'        => '',
 			'aria_hidden' => null, // null = nicht setzen, true/false = explizit setzen
 		];
-		$args     = array_merge( $defaults, $args );
-
-		// Attribute-String aufbauen.
+		$args        = array_merge( $defaults, $args );
 		$extra_attrs = '';
 
 		if ( $args['class'] !== '' ) {
@@ -120,7 +112,6 @@ class SvgLoader {
 			$extra_attrs .= ' aria-hidden="' . ( $args['aria_hidden'] ? 'true' : 'false' ) . '"';
 		}
 
-		// Falls weder class/role/aria gesetzt sind, brauchen wir hier nichts zu tun.
 		if ( $extra_attrs !== '' ) {
 			$svg = preg_replace(
 				'/<svg\b([^>]*)>/',
@@ -130,11 +121,9 @@ class SvgLoader {
 			);
 		}
 
-		// Optional <title> einfügen (Accessibility)
 		if ( $args['title'] !== '' ) {
 			$title = esc_html( $args['title'] );
 
-			// Falls schon ein <title> existiert, nichts tun.
 			if ( stripos( $svg, '<title' ) === false ) {
 				$svg = preg_replace(
 					'/<svg\b([^>]*)>/',

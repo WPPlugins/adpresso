@@ -88,12 +88,12 @@ class TrackingController {
 	}
 
 	/**
-	 * Robust JSON-/Body-Parser für WP REST.
-	 * Reihenfolge:
+	 * Robust JSON/body parser for WP REST.
+	 * Order:
 	 * 1) get_json_params()
-	 * 2) Roh-Body als JSON parsen
-	 * 3) Body-Params (x-www-form-urlencoded / multipart)
-	 * 4) Querystring im Roh-Body (parse_str)
+	 * 2) Parse raw body as JSON
+	 * 3) Body parameters (x-www-form-urlencoded / multipart)
+	 * 4) Query string in raw body (parse_str)
 	 *
 	 * @param WP_REST_Request $request
 	 *
@@ -140,5 +140,4 @@ class TrackingController {
 
 		return [];
 	}
-
 }

@@ -1,5 +1,5 @@
 <?php
-// File: /core/rest/handlers/class-queryhandlerregistry.php
+
 namespace AdPresso\Core\Rest\Handlers;
 
 /**
@@ -44,6 +44,7 @@ final class QueryHandlerRegistry {
 	 * Registers a new query handler.
 	 *
 	 * @param QueryHandlerInterface $handler The handler instance to add.
+	 *
 	 * @return void
 	 */
 	public function register( QueryHandlerInterface $handler ): void {
@@ -53,8 +54,9 @@ final class QueryHandlerRegistry {
 	/**
 	 * Finds the first registered handler that supports the given key and entity type.
 	 *
-	 * @param string $key The filter or orderby key from the REST request.
+	 * @param string $key         The filter or orderby key from the REST request.
 	 * @param string $entity_type The entity type being queried.
+	 *
 	 * @return QueryHandlerInterface|null The matching handler, or null if none is found.
 	 */
 	public function find( string $key, string $entity_type ): ?QueryHandlerInterface {

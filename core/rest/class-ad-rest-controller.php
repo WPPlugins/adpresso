@@ -81,7 +81,6 @@ final class AdController extends AbstractEntityController {
 	 * @throws Exception
 	 */
 	public function get_items( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		// We can add caching here later if needed (e.g., transients)
 		$query_args = $this->build_query_args( $request );
 		$query      = new WP_Query( $query_args );
 
@@ -118,7 +117,7 @@ final class AdController extends AbstractEntityController {
 	 * @throws Exception
 	 */
 	public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$ad = adpresso_get_ad_repository()->get( (int) $request['id'] );
+		$ad = adpresso_get_ad( (int) $request['id'] );
 		if ( ! $ad ) {
 			return new WP_Error( 'rest_not_found', __( 'Ad not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}
@@ -158,7 +157,7 @@ final class AdController extends AbstractEntityController {
 	 * @throws Exception
 	 */
 	public function update_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$ad = adpresso_get_ad_repository()->get( (int) $request['id'] );
+		$ad = adpresso_get_ad( (int) $request['id'] );
 		if ( ! $ad ) {
 			return new WP_Error( 'rest_not_found', __( 'Ad not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}
@@ -225,7 +224,7 @@ final class AdController extends AbstractEntityController {
 	 * @throws Exception
 	 */
 	public function delete_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
-		$ad = adpresso_get_ad_repository()->get( (int) $request['id'] );
+		$ad = adpresso_get_ad( (int) $request['id'] );
 		if ( ! $ad ) {
 			return new WP_Error( 'rest_not_found', __( 'Ad not found.', 'adpresso' ), [ 'status' => 404 ] );
 		}

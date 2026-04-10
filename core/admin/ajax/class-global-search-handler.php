@@ -8,8 +8,10 @@ use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 use AdPresso\Admin\Screens\SettingsPage;
-use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Util;
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Response;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -29,15 +31,15 @@ class GlobalSearchHandler {
 	}
 
 	/**
-	 * Register global search REST route.
+	 * Register the global search REST route.
 	 *
 	 * @return void
 	 */
 	public function register_routes(): void {
 		register_rest_route( 'adpresso/v1', '/search', [
-			'methods'             => \WP_REST_Server::READABLE, // GET request
+			'methods'             => \WP_REST_Server::READABLE,
 			'callback'            => [ $this, 'handle_search_request' ],
-			'permission_callback' => function () {
+			'permission_callback' => function() {
 				return current_user_can( 'edit_posts' );
 			},
 			'args'                => [
@@ -53,10 +55,11 @@ class GlobalSearchHandler {
 	/**
 	 * Handles the search request and returns the JSON response.
 	 *
-	 * @param \WP_REST_Request $request The REST request object.
-	 * @return \WP_REST_Response|\WP_Error
+	 * @param WP_REST_Request $request The REST request object.
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
-	public function handle_search_request( \WP_REST_Request $request ): \WP_Error|\WP_REST_Response {
+	public function handle_search_request( WP_REST_Request $request ): WP_Error|WP_REST_Response {
 		$search_term = $request->get_param( 's' );
 
 		if ( mb_strlen( $search_term ) < self::MIN_SEARCH_LENGTH ) {

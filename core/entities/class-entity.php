@@ -2,9 +2,10 @@
 
 namespace AdPresso\Entities;
 
-use AdPresso\Admin\Metabox_Ad;
-use AdPresso\Admin\Metabox_Group;
-use AdPresso\Admin\Metabox_Placement;
+use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
+use AdPresso\Admin\Group_Metaboxes_Orchestrator;
+use AdPresso\Admin\Metaboxes\AbstractMetaboxHandler;
+use AdPresso\Admin\Placement_Metaboxes_Orchestrator;
 use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Conditions\ConditionEvaluator;
 use AdPresso\Conditions\ConditionHelper;
@@ -282,7 +283,7 @@ abstract class Entity {
 	}
 
 	/**
-	 * Prepares the backend data for this entity, so it's ready to get process in its specific entity class.
+	 * Prepares the backend data for this entity, so it's ready to get processed in its specific entity class.
 	 *
 	 * @param array $context_info
 	 *
@@ -324,7 +325,7 @@ abstract class Entity {
 			'content'         => $this->post->post_content,
 			'readable_status' => get_post_status_object( $this->post->post_status )->label ?? $this->post->post_status,
 			'status'          => $this->post->post_status,
-			'date_modified'   => mysql2date( 'Y/m/d', $this->post->post_modified ),
+			'date_modified'   => mysql2date( 'Y-m-d\TH:i:s', $this->post->post_modified ),
 			'author'          => get_the_author_meta( 'display_name', $this->post->post_author ),
 			'edit_link'       => html_entity_decode( get_edit_post_link( $this->get_id(), 'raw' ) ),
 		];
@@ -429,8 +430,7 @@ abstract class Entity {
 		];
 
 		/**
-		 * Filtert die Quick-Links für eine Entität in der REST-Antwort.
-		 * Filters the quick-links for an entity in the REST respond.
+		 * Filters the quick-links for an entity in the REST response.
 		 *
 		 * @param array  $links The array with the link definitions.
 		 * @param Entity $this  The current entity object.
@@ -448,16 +448,17 @@ abstract class Entity {
 		$sections = [];
 
 		if ( $this instanceof Ad ) {
-			$orchestrator = new Metabox_Ad();
+			$orchestrator = new Ad_Metaboxes_Orchestrator();
 		} elseif ( $this instanceof Group ) {
-			$orchestrator = new Metabox_Group();
+			$orchestrator = new Group_Metaboxes_Orchestrator();
 		} elseif ( $this instanceof Placement ) {
-			$orchestrator = new Metabox_Placement();
+			$orchestrator = new Placement_Metaboxes_Orchestrator();
 		} else {
 			return [];
 		}
 
 		foreach ( $orchestrator->get_metabox_classes() as $metabox_class ) {
+			/** @var AbstractMetaboxHandler $metabox */
 			$metabox    = new $metabox_class();
 			$sections[] = [
 				'id'                    => $metabox->get_box_id(),

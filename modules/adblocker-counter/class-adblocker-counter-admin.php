@@ -46,7 +46,7 @@ class AdBlockerCounterAdmin {
 	}
 
 	/**
-	 * Adds section to the Adblocker tab.
+	 * Adds a section to the Adblocker tab.
 	 *
 	 * @param $sections
 	 *

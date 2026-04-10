@@ -4,9 +4,7 @@ namespace AdPresso\Entities;
 
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
 use AdPresso\Infrastructure\SvgLoader;
-use AdPresso\Plugin;
 use Exception;
-use WP_Post;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Conditions\Condition_Registry;
@@ -67,6 +65,8 @@ class Group extends Entity {
 	 * This is the core logic for the group entity in the pipeline.
 	 *
 	 * @param array $context_info The current request context (optional).
+	 *
+	 * @throws Exception
 	 */
 	public function processBackendData( array $context_info = [] ): void {
 		$this->reset_debug_log();
@@ -169,14 +169,15 @@ class Group extends Entity {
 	}
 
 	/**
-	 * Helper für den Debugger. Liefert die Liste aller Kandidaten mit Status.
-	 * Kombiniert das Gruppen-Log mit den Logs der Child-Ads.
+	 * Helper for the debugger. Returns a list of candidates with status.
+	 * Combines the group log with the child ad logs.
 	 *
 	 * @return array
+	 * @throws Exception
 	 */
 	public function get_debug_candidates_info(): array {
 		$info    = [];
-		$raw_ads = $this->get_raw_ad_data(); // Alle zugeordneten Ads (auch ungültige)
+		$raw_ads = $this->get_raw_ad_data(); // All assigned ads (even invalid ones)
 		$ad_repo = adpresso_get_ad_repository();
 
 		foreach ( array_keys( $raw_ads ) as $ad_id ) {
@@ -185,27 +186,21 @@ class Group extends Entity {
 				continue;
 			}
 
-			// 1. Entscheidung der Gruppe abrufen
+			// Get the group decision for this ad.
 			$group_decision = $this->get_decision_for( $ad_id );
 
-			// 2. Entscheidung der Ad selbst abrufen (falls vorhanden)
-			// Da wir in Ad auch den Trait nutzen, können wir get_decision_for($ad_id) aufrufen?
-			// Nein, die Ad loggt ihre eigene ID unter ihrer eigenen ID.
-			// Also: $ad_log = $ad->get_decision_for($ad_id);
+			// Get the decision for the child ad itself.
 			// ACHTUNG: processBackendData muss gelaufen sein!
 			$ad_internal_log = method_exists( $ad, 'get_decision_for' )
 				? $ad->get_decision_for( $ad->get_id() )
 				: null;
 
-			// Logik zusammenführen:
-			// Wenn die Gruppe sagt "invalid", dann schauen wir in die Ad, warum.
 			$status = $group_decision['status'] ?? 'unknown';
 			$reason = $group_decision['reason'] ?? '';
 
 			if ( $status === 'rejected_invalid' && $ad_internal_log ) {
-				// Wir überschreiben den generischen Grund "Child Ad failed..."
-				// mit dem echten Grund aus der Ad (z.B. "Not scheduled").
-				$status = $ad_internal_log['status']; // z.B. 'rejected_schedule'
+				// Override the generic reason with the specific reason from the ad.
+				$status = $ad_internal_log['status']; // e.g. 'rejected_schedule'
 				$reason = $ad_internal_log['reason'];
 			}
 

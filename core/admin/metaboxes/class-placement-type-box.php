@@ -2,13 +2,12 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Admin\AbstractMetaboxHandler;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\ParamsHandler;
 use Exception;
 
 /**
- *
+ * Displays the placement type section.
  */
 class Placement_Type_Box extends AbstractMetaboxHandler {
 
@@ -18,16 +17,8 @@ class Placement_Type_Box extends AbstractMetaboxHandler {
 		return 'adpresso_placement_type';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_placement_type';
-	}
-
 	public function get_box_title(): string {
 		return __( 'Placement Type', 'adpresso' );
-	}
-
-	public function get_screen(): string {
-		return Constants::POST_TYPE_PLACEMENT;
 	}
 
 	/**
@@ -76,9 +67,9 @@ class Placement_Type_Box extends AbstractMetaboxHandler {
 			return;
 		}
 		$is_saving = true;
+
 		// Save the generic meta fields.
 		parent::save( $post_id, $params_handler );
-		$is_saving = false;
 
 		$selected_item = $params_handler->getId( 'placement_item_id' );
 		if ( $selected_item > 0 ) {
@@ -86,5 +77,6 @@ class Placement_Type_Box extends AbstractMetaboxHandler {
 		} else {
 			delete_post_meta( $post_id, Constants::META_PREFIX . 'placement_item_id' );
 		}
+		$is_saving = false;
 	}
 }

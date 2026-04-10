@@ -116,11 +116,20 @@ window.AdPresso = window.AdPresso || {};
 					return;
 				}
 
-				const targetUrl = e.target.closest( 'a' )?.href || '';
+				// Only count clicks on real clickable targets inside the ad.
+				const clickableTarget = e.target.closest( 'a, button' );
+				const hasIframe = !! adWrapper.querySelector( 'iframe' );
+
+				// No real clickable target clicked, and this is not an iframe ad.
+				if ( !clickableTarget && ! hasIframe ) {
+					return;
+				}
+
+				const targetUrl = clickableTarget?.href || '';
 				processAdClick( adWrapper, targetUrl );
 
 				// Send batch when leaving site.
-				if ( e.target.closest( 'a' )?.target !== '_blank' ) {
+				if ( clickableTarget?.target !== '_blank' ) {
 					sendBatch();
 				}
 			} );

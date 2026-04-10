@@ -1,7 +1,7 @@
-(function( AdPresso, initialNotices ) {
-	"use strict";
+(function ( AdPresso, initialNotices ) {
+	'use strict';
 
-	if (!AdPresso) {
+	if ( !AdPresso ) {
 		return;
 	}
 
@@ -27,12 +27,12 @@
 		 * @param {string} htmlContent the content.
 		 * @param {string} type        the type of notification.
 		 */
-		addItem: (htmlContent, type) => {
-			if (notification.busy) {
-				queue.push({
-					fn: notification.addItem,
-					args: [htmlContent, type],
-				});
+		addItem: ( htmlContent, type ) => {
+			if ( notification.busy ) {
+				queue.push( {
+					fn:   notification.addItem,
+					args: [htmlContent, type]
+				} );
 				return;
 			}
 
@@ -40,33 +40,33 @@
 
 			const types = ['error', 'info', 'success'];
 
-			if (!types.includes(type)) {
+			if ( !types.includes( type ) ) {
 				type = 'info';
 			}
 
-			const item = document.createElement('div');
-			item.className = `flyoutasd item item-${type}`;
-			item.innerHTML = template.replace('__MSG__', htmlContent);
-			innerWrapper.append(item);
+			const item = document.createElement( 'div' );
+			item.className = `flyout item item-${type}`;
+			item.innerHTML = template.replace( '__MSG__', htmlContent );
+			innerWrapper.append( item );
 			item.style.left = 'auto';
 
 			const anim = new Animation(
 				new KeyframeEffect(
 					item,
-					[{ right: `${-item.clientWidth - 30}px` }, { right: 0 }],
+					[{right: `${- item.clientWidth - 30}px`}, {right: 0}],
 					{
-						duration: SLIDE_DURATION,
-						easing: 'ease-in-out',
-						iterations: 1,
+						duration:   SLIDE_DURATION,
+						easing:     'ease-in-out',
+						iterations: 1
 					}
 				)
 			);
 
 			anim.onfinish = () => {
 				notification.unlockPositions();
-				if ('error' !== type) {
+				if ( 'error' !== type ) {
 					// Non-error types last only 5 seconds.
-					setTimeout(() => notification.dismiss(item), 5000);
+					setTimeout( () => notification.dismiss( item ), 5000 );
 				}
 				notification.busy = false;
 				notification.checkQueue();
@@ -79,9 +79,9 @@
 		 * Go back to relative positioning
 		 */
 		unlockPositions: () => {
-			innerWrapper.querySelectorAll('.item').forEach((item) => {
+			innerWrapper.querySelectorAll( '.item' ).forEach( ( item ) => {
 				item.style = 'position:relative;left:0;top:0;margin:0;right:auto;';
-			});
+			} );
 		},
 
 		/**
@@ -89,24 +89,24 @@
 		 */
 		lockPositions: () => {
 			const itemsOffsets = [],
-				items = innerWrapper.querySelectorAll('.item');
-			items.forEach((item) => {
-				itemsOffsets.push(item.offsetTop);
-			});
-			items.forEach((el, index) => {
+				items = innerWrapper.querySelectorAll( '.item' );
+			items.forEach( ( item ) => {
+				itemsOffsets.push( item.offsetTop );
+			} );
+			items.forEach( ( el, index ) => {
 				el.style = `position:absolute;top:${itemsOffsets[index]}px;right:0;`;
-			});
+			} );
 		},
 
 		/**
 		 * If there's something queued, run the function one at a time
 		 */
 		checkQueue: () => {
-			if (!queue.length) {
+			if ( !queue.length ) {
 				return;
 			}
 			const fn = queue.shift();
-			fn.fn.apply(null, fn.args);
+			fn.fn.apply( null, fn.args );
 		},
 
 		/**
@@ -114,29 +114,29 @@
 		 *
 		 * @param {Node} item the notification.
 		 */
-		dismiss: (item) => {
-			if (notification.busy) {
-				queue.push({
-					fn: notification.dismiss,
-					args: [item],
-				});
+		dismiss: ( item ) => {
+			if ( notification.busy ) {
+				queue.push( {
+					fn:   notification.dismiss,
+					args: [item]
+				} );
 				return;
 			}
 
 			notification.busy = true;
 
-			if (!document.contains(item)) {
+			if ( !document.contains( item ) ) {
 				// The notification isn't in the DOM anymore (multiple clicks on the same icon).
 				notification.busy = false;
 				notification.checkQueue();
 				return;
 			}
 
-			// Collect all items that are below the one that is meing removed, then move them upward later.
-			const otherItems = [...innerWrapper.querySelectorAll('.item')].filter(
-				(elem) => {
+			// Collect all items that are below the one that is being removed, then move them upward later.
+			const otherItems = [...innerWrapper.querySelectorAll( '.item' )].filter(
+				( elem ) => {
 					return (
-						!elem.isEqualNode(item) && elem.offsetTop > item.offsetTop
+						!elem.isEqualNode( item ) && elem.offsetTop > item.offsetTop
 					);
 				}
 			);
@@ -148,19 +148,19 @@
 					item,
 					[
 						{
-							right: `-${item.querySelector('.item-inner').clientWidth + 60}px`,
-						},
+							right: `-${item.querySelector( '.item-inner' ).clientWidth + 60}px`
+						}
 					],
 					{
-						duration: SLIDE_DURATION,
-						easing: 'ease-in-out',
+						duration:   SLIDE_DURATION,
+						easing:     'ease-in-out',
 						iterations: 1,
-						fill: 'forwards',
+						fill:       'forwards'
 					}
 				)
 			);
 			anim.onfinish = () => {
-				if (otherItems.length) {
+				if ( otherItems.length ) {
 					notification.moveOtherItems(
 						item.clientHeight,
 						otherItems,
@@ -168,7 +168,7 @@
 						item
 					);
 				} else {
-					notification.endOfDismiss(item);
+					notification.endOfDismiss( item );
 				}
 			};
 			anim.play();
@@ -179,7 +179,7 @@
 		 *
 		 * @param {Node} item the dismissed item
 		 */
-		endOfDismiss: (item) => {
+		endOfDismiss: ( item ) => {
 			item.remove();
 			notification.unlockPositions();
 			notification.busy = false;
@@ -194,80 +194,70 @@
 		 * @param {Function} complete     on complete callback.
 		 * @param {Array}    completeArgs arguments of the callback.
 		 */
-		moveOtherItems: (height, items, complete, completeArgs) => {
+		moveOtherItems: ( height, items, complete, completeArgs ) => {
 			let completed = 0;
-			const animate = (items, index) => {
+			const animate = ( items, index ) => {
 				const anim = new Animation(
 					new KeyframeEffect(
 						items[index],
-						[{ marginTop: `-${height}px` }],
+						[{marginTop: `-${height}px`}],
 						{
-							duration: 200,
-							easing: 'ease-in-out',
-							iterations: 1,
+							duration:   200,
+							easing:     'ease-in-out',
+							iterations: 1
 						}
 					)
 				);
-				// anim.onfinish = () => {
-				// 	if ('function' !== typeof complete) {
-				// 		return;
-				// 	}
-				// 	completed++;
-				// 	if (items.length === completed) {
-				// 		complete.call(null, completeArgs);
-				// 	}
-				// };
-				// anim.play();
 			};
 
-			items.forEach((elem, index) => {
-				animate(items, index);
-			});
-		},
+			items.forEach( ( elem, index ) => {
+				animate( items, index );
+			} );
+		}
 	};
 
 	/**
-	 * Öffentliche API-Funktionen
+	 * Public API.
 	 */
 	const publicApi = {
-		addError: (htmlContent) => notification.addItem(htmlContent, 'error'),
-		addInfo: (htmlContent) => notification.addItem(htmlContent, 'info'),
-		addSuccess: (htmlContent) => notification.addItem(htmlContent, 'success'),
+		addError:   ( htmlContent ) => notification.addItem( htmlContent, 'error' ),
+		addInfo:    ( htmlContent ) => notification.addItem( htmlContent, 'info' ),
+		addSuccess: ( htmlContent ) => notification.addItem( htmlContent, 'success' )
 	};
 
 	AdPresso.notifications = publicApi;
 
 	/**
-	 * Initialisiert den Notification-Container und bindet Klick-Events
+	 * Initialises the notification container and binds click events
 	 */
 	function init() {
-		wrapper = document.createElement('div');
-		wrapper.id = 'adpresso-notifications-flyout'; // Eigene ID
-		innerWrapper = document.createElement('div');
-		wrapper.append(innerWrapper);
-		document.getElementById('wpwrap').append(wrapper);
+		wrapper = document.createElement( 'div' );
+		wrapper.id = 'adpresso-notifications-flyout';
+		innerWrapper = document.createElement( 'div' );
+		wrapper.append( innerWrapper );
+		document.getElementById( 'wpwrap' ).append( wrapper );
 
-		wrapper.addEventListener('click', (event) => {
-			const dismissButton = event.target.closest('.dismiss');
-			if (dismissButton) {
-				notification.dismiss(dismissButton.closest('.item'));
+		wrapper.addEventListener( 'click', ( event ) => {
+			const dismissButton = event.target.closest( '.dismiss' );
+			if ( dismissButton ) {
+				notification.dismiss( dismissButton.closest( '.item' ) );
 			}
-		});
+		} );
 
-		// Rendere die initialen Flyout-Notices
-		if (initialNotices) {
-			Object.values(initialNotices).forEach(notice => {
-				publicApi[notice.type === 'error' ? 'addError' : (notice.type === 'success' ? 'addSuccess' : 'addInfo')](notice.message);
-			});
+		// Renders the initial flyout notices
+		if ( initialNotices ) {
+			Object.values( initialNotices ).forEach( notice => {
+				publicApi[notice.type === 'error' ? 'addError' : (notice.type === 'success' ? 'addSuccess' : 'addInfo')]( notice.message );
+			} );
 		}
 	}
 
 	/**
-	 * NEU: Handler für persistente WP Admin Notices (Dismiss-Logik)
+	 * Handler for persistent WP Admin Notices (Dismiss logic)
 	 */
 	function initDismissHandlers() {
-		document.body.addEventListener('click', (e) => {
-			const button = e.target.closest('.adpresso-dismiss-button');
+		document.body.addEventListener( 'click', ( e ) => {
+			const button = e.target.closest( '.adpresso-dismiss-button' );
 			if ( !button || !config ) {
 				return;
 			}
@@ -275,32 +265,34 @@
 
 			const slug = button.dataset.slug;
 			const nonce = button.dataset.nonce;
-			const noticeContainer = button.closest('.adpresso-notice');
+			const noticeContainer = button.closest( '.adpresso-notice' );
 
-			// Blende die Notice sofort optimistisch aus
-			if (noticeContainer) {
+			// Hides the notice immediately, optimistically
+			if ( noticeContainer ) {
 				noticeContainer.style.display = 'none';
 			}
 
-			// Sende die AJAX-Anfrage an das Backend
-			fetch(config.ajax_url, {
-				method: 'POST',
+			// Send the AJAX call
+			fetch( config.ajax_url, {
+				method:  'POST',
 				headers: {
-					'Content-Type': 'application/x-www-form-urlencoded',
+					'Content-Type': 'application/x-www-form-urlencoded'
 				},
-				body: `action=${config.action}&slug=${slug}&nonce=${nonce}`
-			})
-				.catch(err => {
-					// Bei Fehler wieder einblenden
-					if (noticeContainer) noticeContainer.style.display = 'block';
-					console.error('AdPresso: Failed to dismiss notice.', err);
-				});
-		});
+				body:    `action=${config.action}&slug=${slug}&nonce=${nonce}`
+			} )
+				.catch( err => {
+					// Show again when there is an error
+					if ( noticeContainer ) {
+						noticeContainer.style.display = 'block';
+					}
+					console.error( 'AdPresso: Failed to dismiss notice.', err );
+				} );
+		} );
 	}
 
-	document.addEventListener('DOMContentLoaded', () => {
+	document.addEventListener( 'DOMContentLoaded', () => {
 		init();
 		initDismissHandlers();
-	});
+	} );
 
 })( window.AdPresso, window.adpressoInitialNotices, window.adpressoNoticeConfig );

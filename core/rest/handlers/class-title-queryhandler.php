@@ -17,7 +17,6 @@ final class TitleQueryHandler implements QueryHandlerInterface {
 	 * @return bool
 	 */
 	public function supports( string $key, string $entity_type ): bool {
-		// Meldet sich für den 'title'-Filter an
 		return $key === 'title';
 	}
 

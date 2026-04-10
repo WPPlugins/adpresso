@@ -128,6 +128,17 @@
 
 		.adpresso-analytics-metrictoggles {
 			margin-bottom: 1em;
+			display: flex;
+			align-items: center;
+			width: 100%;
+
+			.adpresso-checkbox-group-buttons {
+				width: auto;
+			}
+
+			.adpresso-premium-label {
+				font-size: $font-size;
+			}
 		}
 	}
 
@@ -167,13 +178,17 @@
 
 .adpresso-analytics-chart-container,
 .adpresso-analytics-table-container {
-	position: relative; // Wichtig für das Overlay
+	position: relative;
+
+	.adpresso-data-table {
+		font-size: $font-size;
+	}
 }
 
 .adpresso-analytics-overlay {
 	position: absolute;
-	inset: 0; // Füllt den gesamten Container
-	background-color: rgba(255, 255, 255, 0.75); // Halbtransparentes Overlay
+	inset: 0; // Fills the whole container
+	background-color: rgba(255, 255, 255, 0.75);
 	z-index: 10;
 
 	// Zentriert den Spinner
@@ -182,7 +197,6 @@
 	justify-content: center;
 
 	.components-spinner {
-		// Macht den Spinner etwas größer als den Standard
 		width: 36px;
 		height: 36px;
 	}

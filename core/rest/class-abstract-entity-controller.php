@@ -69,7 +69,6 @@ abstract class AbstractEntityController {
 	 * Registers the default handlers for core filtering and sorting capabilities.
 	 */
 	private function register_default_handlers(): void {
-		// --- Filter Handlers ---
 		$this->query_handler_registry->register( new Handlers\PostStatusQueryHandler() );
 		$this->query_handler_registry->register( new Handlers\AuthorQueryHandler() );
 		$this->query_handler_registry->register( new Handlers\IdQueryHandler() );
@@ -159,7 +158,6 @@ abstract class AbstractEntityController {
 	}
 
 	// --- Methods to be implemented by child classes ---
-
 	abstract public function get_items( WP_REST_Request $request ): WP_REST_Response|WP_Error;
 
 	abstract public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error;
@@ -183,8 +181,6 @@ abstract class AbstractEntityController {
 	abstract protected function get_collection_params(): array;
 
 	abstract protected function get_endpoint_args_for_item_schema( string $method ): array;
-
-	// --- Helper methods (can be used by children) ---
 
 	/**
 	 * Get the context parameters.
@@ -214,7 +210,6 @@ abstract class AbstractEntityController {
 		$params      = $request->get_params();
 		$entity_type = $this->rest_base; // e.g., 'ads', 'groups'
 
-		// Start with basic arguments
 		$args = [
 			'post_type'      => $this->post_type,
 			'post_status'    => 'any',
@@ -256,6 +251,10 @@ abstract class AbstractEntityController {
 
 	/**
 	 * Returns the UI schema and default values for creating a new item.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function get_item_schema_data( WP_REST_Request $request ): WP_REST_Response|\WP_Error {
 		$entity_type_slug = $request->get_param( 'entity_type' );
@@ -282,6 +281,10 @@ abstract class AbstractEntityController {
 
 	/**
 	 * Helper to create an empty entity instance based on slug.
+	 *
+	 * @param string $slug
+	 *
+	 * @return Entity|null
 	 */
 	private function create_empty_entity( string $slug ): ?Entity {
 		return match ( $slug ) {

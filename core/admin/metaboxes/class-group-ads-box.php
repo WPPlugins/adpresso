@@ -2,12 +2,11 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Admin\AbstractMetaboxHandler;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\ParamsHandler;
 
 /**
- *
+ * Handles the "Assignment" section for groups.
  */
 class Group_Ads_Box extends AbstractMetaboxHandler {
 
@@ -17,16 +16,8 @@ class Group_Ads_Box extends AbstractMetaboxHandler {
 		return 'adpresso_group_ads';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_group_ads';
-	}
-
 	public function get_box_title(): string {
 		return __( 'Assignment', 'adpresso' );
-	}
-
-	public function get_screen(): string {
-		return Constants::POST_TYPE_GROUP;
 	}
 
 	/**

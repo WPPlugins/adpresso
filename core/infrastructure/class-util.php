@@ -168,9 +168,9 @@ final class Util {
 		}
 
 		return match ( $post->post_type ) {
-			Constants::POST_TYPE_AD => adpresso_get_ad_repository()->get( $post->ID, $process_data ),
+			Constants::POST_TYPE_AD => adpresso_get_ad( $post->ID, $process_data ),
 			Constants::POST_TYPE_GROUP => adpresso_get_group_repository()->get( $post->ID, $process_data ),
-			Constants::POST_TYPE_PLACEMENT => adpresso_get_placement_repository()->get( $post->ID, $process_data ),
+			Constants::POST_TYPE_PLACEMENT => adpresso_get_placement( $post->ID, $process_data ),
 			default => null,
 		};
 	}
@@ -206,9 +206,7 @@ final class Util {
 	 */
 	public static function get_entity_edit_url( string $list_slug, int $entity_id, string $tab = '' ): string {
 		$list_table_page = 'adpresso-list-tables';
-
-		// Basis: admin.php
-		$base = admin_url( 'admin.php' );
+		$base            = admin_url( 'admin.php' );
 
 		$args = [
 			'page'        => $list_table_page,
@@ -277,12 +275,12 @@ final class Util {
 	 * 15000 -> 15,0k
 	 * 1200000 -> 1,2M
 	 *
-	 * @param float|int $number
-	 * @param int       $precision
+	 * @param float|int|string $number
+	 * @param int              $precision
 	 *
 	 * @return string
 	 */
-	public static function format_number_short_localized( float|int $number, int $precision = 1 ): string {
+	public static function format_number_short_localized( float|int|string $number, int $precision = 1 ): string {
 
 		if ( ! \is_numeric( $number ) ) {
 			return '0';
@@ -347,6 +345,29 @@ final class Util {
 		}
 
 		return number_format_i18n( $rounded, 1 );
+	}
+
+	/**
+	 * Formats a given date string or timestamp to the WordPress site's default format.
+	 *
+	 * @param int|string $date         The date string (e.g. 'Y-m-d H:i:s') or timestamp.
+	 * @param bool       $include_time Whether to include the time format.
+	 *
+	 * @return string
+	 */
+	public static function format_date_localized( int|string $date, bool $include_time = false ): string {
+		if ( empty( $date ) ) {
+			return '';
+		}
+
+		$timestamp = is_numeric( $date ) ? (int) $date : strtotime( $date );
+
+		$format = get_option( 'date_format' );
+		if ( $include_time ) {
+			$format .= ' ' . get_option( 'time_format' );
+		}
+
+		return wp_date( $format, $timestamp );
 	}
 
 	/**

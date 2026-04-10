@@ -78,8 +78,8 @@ final class Settings {
 	}
 
 	/**
-	 * Baut die $map-Eigenschaft neu auf und speichert sie in der Datenbank.
-	 * Dies wird aufgerufen, wenn Einstellungen im Admin-Bereich gespeichert werden.
+	 * Builds the $map property and saves it to the database.
+	 * Will be called when settings are saved in the admin area.
 	 */
 	public function regenerate_map_cache(): void {
 		$this->map     = [];
@@ -181,11 +181,11 @@ final class Settings {
 	 * Updates a standalone WordPress option with built-in sanitization.
 	 * Prefixes the option name with the plugin's constant.
 	 *
-	 * @param string          $option_name The name of the WordPress option.
-	 * @param mixed           $raw_value   The raw, untrusted value to be saved.
-	 * @param callable|string $sanitizer   Optional. A specific sanitization function or callable.
-	 *                                     Defaults to 'sanitize_text_field'.
-	 *                                     Examples: 'absint', 'sanitize_email', [MyClass::class, 'my_sanitizer'].
+	 * @param string               $option_name The name of the WordPress option.
+	 * @param mixed                $raw_value   The raw, untrusted value to be saved.
+	 * @param callable|string|null $sanitizer   Optional. A specific sanitization function or callable.
+	 *                                          Defaults to 'sanitize_text_field'.
+	 *                                          Examples: 'absint', 'sanitize_email', [MyClass::class, 'my_sanitizer'].
 	 *
 	 * @return bool True if the value was updated, false otherwise.
 	 */
@@ -197,12 +197,12 @@ final class Settings {
 		$instance    = self::get_instance();
 		$option_name = Constants::OPTION_PREFIX . $option_name;
 
-		// Default: sichere, rekursive Sanitization für Arrays + Mixed
+		// Default: save, recursive sanitization for arrays + mixed
 		$default_sanitizer = static function( $value ) use ( &$default_sanitizer ) {
 			if ( is_array( $value ) ) {
 				$out = [];
 				foreach ( $value as $k => $v ) {
-					// Keys absichern (Options-Keys sind Strings; keine Sonderzeichen eskalieren lassen)
+					// Sanitize keys
 					$safe_key = is_string( $k ) ? sanitize_key( $k ) : (string) $k;
 
 					$out[ $safe_key ] = $default_sanitizer( $v );
@@ -211,26 +211,24 @@ final class Settings {
 				return $out;
 			}
 
-			// Booleans/Ints sinnvoll erhalten
+			// Keep Booleans/Ints
 			if ( is_bool( $value ) ) {
-				return $value ? 1 : 0; // WP-Settings oft als 0/1
+				return $value ? 1 : 0; // WP-Settings often as 0/1
 			}
 
 			if ( is_int( $value ) ) {
 				return $value;
 			}
 
-			// Float eher vermeiden, aber falls doch:
 			if ( is_float( $value ) ) {
 				return $value;
 			}
 
-			// Null -> leere Zeichenkette oder null (je nach Geschmack)
 			if ( $value === null ) {
 				return '';
 			}
 
-			// Alles andere (String, etc.)
+			// All other strings
 			return sanitize_text_field( (string) $value );
 		};
 
@@ -238,23 +236,19 @@ final class Settings {
 			? ( is_callable( $sanitizer ) ? $sanitizer : 'sanitize_text_field' )
 			: $default_sanitizer;
 
-		// Sanitizen
+		// Sanitize
 		$sanitized_value = is_callable( $sanitizer_to_use )
 			? call_user_func( $sanitizer_to_use, $raw_value )
 			: $default_sanitizer( $raw_value );
 
-		// Aktuellen Wert holen
 		$old_value = get_option( $option_name, null );
 
-		// Vergleich robust machen:
-		// maybe_serialize sorgt dafür, dass Array/Scalar vergleichbar sind, ohne DB-Writes zu triggern
 		if ( maybe_serialize( $old_value ) === maybe_serialize( $sanitized_value ) ) {
 			$instance->cache[ $option_name ] = $sanitized_value;
 
 			return true;
 		}
 
-		// update_option kann Arrays speichern (WP serialisiert selbst)
 		$success = update_option( $option_name, $sanitized_value );
 
 		if ( $success ) {

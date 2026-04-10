@@ -2,14 +2,20 @@
 
 namespace AdPresso\Modules\Tracking;
 
-use AdPresso\Constants;
-
 defined( 'ABSPATH' ) || exit;
 
+/**
+ * Stats manager.
+ */
 class StatsManager {
 
 	private static ?self $instance = null;
 
+	/**
+	 * Get singleton.
+	 *
+	 * @return self
+	 */
 	public static function get_instance(): self {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
@@ -18,32 +24,32 @@ class StatsManager {
 	}
 
 	/**
-	 * Verarbeitet einen Batch von Tracking-Events aus der REST-API.
+	 * Handles a batch of tracking events from the REST API.
 	 *
 	 * @param array $events Ein Array von Event-Objekten.
+	 *
 	 * @return bool True bei Erfolg.
 	 */
 	public function record_batch( array $events ): bool {
 		global $wpdb;
 
-		$stats_table = $wpdb->prefix . 'adpresso_stats';
+		$stats_table      = $wpdb->prefix . 'adpresso_stats';
 		$clicks_log_table = $wpdb->prefix . 'adpresso_clicks_log';
 
-		// 1. Gruppiere die Events, um die Anzahl der DB-Abfragen zu minimieren
+		// Group the events, to minimize the number of DB queries
 		$grouped_stats = [];
 
 		foreach ( $events as $event ) {
-			// Validiere die Basis-Daten für jedes Event
+			// Validate the basic data for each event
 			$placement_id = absint( $event['placementId'] ?? 0 );
 			$group_id     = absint( $event['groupId'] ?? 0 );
 			$ad_id        = absint( $event['adId'] ?? 0 );
 			$event_type   = sanitize_key( $event['type'] ?? '' );
 
 			if ( ! $ad_id ) {
-				continue; // Ungültiges Event überspringen
+				continue;
 			}
 
-			// Erstelle einen einzigartigen Schlüssel für die Gruppierung
 			$key = "{$placement_id}-{$group_id}-{$ad_id}";
 
 			if ( ! isset( $grouped_stats[ $key ] ) ) {
@@ -57,7 +63,7 @@ class StatsManager {
 				];
 			}
 
-			// Inkrementiere die Zähler basierend auf dem Event-Typ
+			// Increment the counter.
 			switch ( $event_type ) {
 				case 'impression':
 					$grouped_stats[ $key ]['impressions']++;
@@ -67,8 +73,8 @@ class StatsManager {
 					break;
 				case 'click':
 					$grouped_stats[ $key ]['clicks']++;
-					// PRO-Feature: Detaillierten Klick-Log schreiben
 					if ( adpresso_fs()->is_premium() ) {
+						// Write a detailed click log entry
 						$this->log_click_details( $event, $clicks_log_table );
 					}
 					break;
@@ -76,13 +82,11 @@ class StatsManager {
 		}
 
 		if ( empty( $grouped_stats ) ) {
-			die("hier");
-			return true; // Nichts zu tun
+			return true;
 		}
 
-		// 2. Baue eine einzige, hocheffiziente Query
-		$date_utc = current_time( 'mysql', true );
-		$date_only = substr($date_utc, 0, 10);
+		$date_utc  = current_time( 'mysql', true );
+		$date_only = substr( $date_utc, 0, 10 );
 
 		$values = [];
 		foreach ( $grouped_stats as $stat ) {
@@ -112,15 +116,15 @@ class StatsManager {
 	}
 
 	/**
-	 * (Pro-Feature) Speichert detaillierte Informationen zu einem Klick.
+	 * Saves detailed click log entry
 	 *
-	 * @param array $event Das Klick-Event.
-	 * @param string $table_name Der Name der Log-Tabelle.
+	 * @param array  $event      The clicke vent.
+	 * @param string $table_name Name of the log table.
 	 */
 	private function log_click_details( array $event, string $table_name ): void {
 		global $wpdb;
 
-		// Anonymisiere die IP-Adresse vor dem Hashen (GDPR-freundlich)
+		// Anonymize the IP address before hashing (GDPR-friendly)
 		$ip = wp_privacy_anonymize_ip( $_SERVER['REMOTE_ADDR'] ?? '' );
 
 		$wpdb->insert(

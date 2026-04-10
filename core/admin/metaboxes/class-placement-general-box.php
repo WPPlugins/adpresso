@@ -2,11 +2,8 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Admin\AbstractMetaboxHandler;
-use AdPresso\Constants;
-
 /**
- *
+ * The placement item assignment box.
  */
 class Placement_General_Box extends AbstractMetaboxHandler {
 
@@ -16,16 +13,8 @@ class Placement_General_Box extends AbstractMetaboxHandler {
 		return 'adpresso_placement_general';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_placement_general';
-	}
-
 	public function get_box_title(): string {
-		return __( 'General Settings', 'adpresso' );
-	}
-
-	public function get_screen(): string {
-		return Constants::POST_TYPE_PLACEMENT;
+		return __( 'Assignments', 'adpresso' );
 	}
 
 	protected function get_entity_type( object $entity ): ?string {

@@ -33,6 +33,8 @@ class RuntimeDebugger {
 	/**
 	 * Adds the necessary hooks to WordPress to enable debugging.
 	 * Enables the debug mode only for users with the correct capabilities.
+	 *
+	 * @return void
 	 */
 	public static function hooks(): void {
 		if ( ! self::is_active( 1 ) || ! self::debug_mode_active_for_user() ) {
@@ -110,6 +112,8 @@ class RuntimeDebugger {
 
 	/**
 	 * Resets the request-specific logs.
+	 *
+	 * @return void
 	 */
 	public static function reset_logs(): void {
 		self::$debug_log                   = [];
@@ -118,6 +122,10 @@ class RuntimeDebugger {
 
 	/**
 	 * Returns whether the debugger is active for the current request.
+	 *
+	 * @param int $required_level The minimum required debug level.
+	 *
+	 * @return bool
 	 */
 	public static function is_active( int $required_level = 1 ): bool {
 		if ( self::$level === 0 && ! did_action( 'wp' ) ) {
@@ -141,7 +149,7 @@ class RuntimeDebugger {
 		// Generate the UID: real ID or virtual ID fallback
 		$uid = $placement_id ?: $placement->get_uid();
 
-		// Placement Execution Layer
+		// Placement Execution Layer with default values.
 		$snapshot = [
 			'uid'       => (string) $uid,
 			'db_id'     => $placement_id, // The real DB ID (0 for virtual)
@@ -152,10 +160,10 @@ class RuntimeDebugger {
 				'type'  => $placement->get_type(),
 			],
 			'execution' => [
-				'status'      => 'success', // Default
-				'trigger'     => 'ssr',     // Default
-				'output_mode' => 'ssr',        // Default
-				'hook_fired'  => true,      // Default
+				'status'      => 'success',
+				'trigger'     => 'ssr',
+				'output_mode' => 'ssr',
+				'hook_fired'  => true,
 				'skip_reason' => method_exists( $placement, 'get_skip_reason' ) ? $placement->get_skip_reason() : null,
 				'checks'      => $placement->backend_checks ?? [],
 			],
@@ -187,6 +195,7 @@ class RuntimeDebugger {
 			// Decision Logic Layer (via Trait)
 			// We check if the method exists (through the trait)
 			if ( method_exists( $item, 'get_debug_candidates_info' ) ) {
+				/** @var Group $item */
 				$payload['group_logic'] = [
 					'candidates' => $item->get_debug_candidates_info(),
 				];
@@ -200,6 +209,11 @@ class RuntimeDebugger {
 
 	/**
 	 * Adds a new log entry for a placement.
+	 *
+	 * @param int|string $key  The placement ID or UID.
+	 * @param array      $data The data to add to the log entry.
+	 *
+	 * @return void
 	 */
 	public static function add_log_entry( int|string $key, array $data ): void {
 		if ( ! self::is_active( 1 ) ) {
@@ -223,6 +237,11 @@ class RuntimeDebugger {
 
 	/**
 	 * Updates an existing log entry for a placement.
+	 *
+	 * @param int|string $key           The placement ID or UID.
+	 * @param array      $data_to_merge The data to merge into the existing log entry.
+	 *
+	 * @return void
 	 */
 	public static function update_log_entry( int|string $key, array $data_to_merge ): void {
 		if ( ! self::is_active( 1 ) ) {
@@ -266,6 +285,10 @@ class RuntimeDebugger {
 
 	/**
 	 * Marks that a placement's output hook has been triggered.
+	 *
+	 * @param int|string $key The placement ID or UID.
+	 *
+	 * @return void
 	 */
 	public static function mark_output_triggered( int|string $key ): void {
 		if ( ! self::is_active( 1 ) ) {
@@ -307,6 +330,8 @@ class RuntimeDebugger {
 
 	/**
 	 * Gather all debug data for frontend JS.
+	 *
+	 * @return array
 	 */
 	public static function get_js_data(): array {
 		if ( ! self::is_active( 1 ) ) {
@@ -321,6 +346,8 @@ class RuntimeDebugger {
 
 	/**
 	 * Enqueue the necessary scripts and styles for debugging.
+	 *
+	 * @return void
 	 */
 	public static function enqueue_assets(): void {
 		if ( ! self::is_active( 1 ) || is_admin() ) {
@@ -332,7 +359,11 @@ class RuntimeDebugger {
 	}
 
 	/**
-	 * Adds the debug specific body class.
+	 * Adds the debug-specific body class.
+	 *
+	 * @param array $classes The existing body classes.
+	 *
+	 * @return array
 	 */
 	public static function add_debug_body_class( array $classes ): array {
 		if ( self::is_active( 1 ) ) {
@@ -343,6 +374,10 @@ class RuntimeDebugger {
 
 	/**
 	 * Creates the basic structure for the debug menu in the admin bar.
+	 *
+	 * @param WP_Admin_Bar $wp_admin_bar
+	 *
+	 * @return void
 	 */
 	public static function setup_admin_bar_debug_nodes( WP_Admin_Bar $wp_admin_bar ): void {
 

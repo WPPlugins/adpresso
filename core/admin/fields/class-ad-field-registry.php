@@ -23,9 +23,9 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 	 */
 	protected function load_default_fields(): void {
 		$target_blank         = (bool) Settings::get_setting( 'target_blank' );
+		$link_attributes      = Settings::get_setting( 'add_link_attributes', [] );
 		$add_sponsored        = (bool) ( $link_attributes['add_sponsored'] ?? false );
 		$add_nofollow         = (bool) ( $link_attributes['add_nofollow'] ?? false );
-		$link_attributes      = Settings::get_setting( 'add_link_attributes', [] );
 		$current_user_id      = get_current_user_id();
 		$users                = get_users( [
 			'capability' => 'edit_posts',

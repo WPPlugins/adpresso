@@ -7,7 +7,7 @@ import TokenSelect from '../components/TokenSelect';
 
 const {restUrl, apiNonce} = window.adpressoAdminData || {};
 
-const TokenSelectField = ( {field, value, onChange, variantClass} ) => {
+const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName} ) => {
 	const isValueEmpty = value === undefined || value === null || value === '';
 
 	useEffect(() => {
@@ -113,6 +113,7 @@ const TokenSelectField = ( {field, value, onChange, variantClass} ) => {
 				isLoading={isLoading}
 				isSingle={field.isSingle}
 				className={variantClass}
+				tokenClassName={tokenClassName}
 			/>
 		</FieldControl>
 	);

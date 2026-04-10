@@ -2,11 +2,10 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Infrastructure\Params;
-use AdPresso\Infrastructure\ParamsHandler;
-use WP_Post;
-use AdPresso\Admin\AbstractMetaboxHandler;
 use AdPresso\Constants;
+use AdPresso\Infrastructure\ParamsHandler;
+use Exception;
+use WP_Post;
 
 /**
  * Layout box for ads and placements that handles spacing and positioning.
@@ -21,16 +20,8 @@ class Layout_Box extends AbstractMetaboxHandler {
 		return 'adpresso_layout';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_layout';
-	}
-
 	public function get_box_title(): string {
 		return __( 'Layout', 'adpresso' );
-	}
-
-	public function get_screen(): array {
-		return [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT ];
 	}
 
 	protected function get_entity_type( object $entity ): ?string {
@@ -39,6 +30,10 @@ class Layout_Box extends AbstractMetaboxHandler {
 
 	/**
 	 * Prepares the data for the spacing view.
+	 *
+	 * @param array $layout_settings The layout settings for the ad or placement.
+	 *
+	 * @return array The data for the spacing view.
 	 */
 	private function get_spacing_view_data( array $layout_settings ): array {
 		$position    = $layout_settings['position'] ?? 'none';
@@ -58,6 +53,8 @@ class Layout_Box extends AbstractMetaboxHandler {
 
 	/**
 	 * Defines the positioning options for placements.
+	 *
+	 * @return array
 	 */
 	private function get_positioning_options_config(): array {
 		return [
@@ -85,6 +82,11 @@ class Layout_Box extends AbstractMetaboxHandler {
 
 	/**
 	 * Displays the layout box content.
+	 *
+	 * @param WP_Post $post The post object.
+	 * @param array   $box  The metabox array.
+	 *
+	 * @return void
 	 */
 	public function display( WP_Post $post, array $box ): void {
 		parent::display( $post, $box );
@@ -117,6 +119,7 @@ class Layout_Box extends AbstractMetaboxHandler {
 	 *
 	 * @param int $post_id The ID of the post being saved.
 	 *
+	 * @throws Exception
 	 * @internal This method should not be called directly. Security checks (nonce verification,
 	 *           capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 *
@@ -140,20 +143,20 @@ class Layout_Box extends AbstractMetaboxHandler {
 
 		// Save spacings for ads and placements.
 		if ( in_array( $current_post_type, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT ] ) ) {
-			$margins = $data['margin'] ?? [];
-			$margin_handler = new ParamsHandler($margins);
+			$margins                   = $data['margin'] ?? [];
+			$margin_handler            = new ParamsHandler( $margins );
 			$layout_settings['margin'] = [
-				'top'    => $margin_handler->getId('top'),
-				'right'  => $margin_handler->getId('right'),
-				'bottom' => $margin_handler->getId('bottom'),
-				'left'   => $margin_handler->getId('left'),
+				'top'    => $margin_handler->getId( 'top' ),
+				'right'  => $margin_handler->getId( 'right' ),
+				'bottom' => $margin_handler->getId( 'bottom' ),
+				'left'   => $margin_handler->getId( 'left' ),
 			];
 		}
 
 		// Save positioning for placements only.
 		if ( $current_post_type === Constants::POST_TYPE_PLACEMENT ) {
-			$data_handler = new ParamsHandler($data);
-			$position = $data_handler->getKey('position', 'none');
+			$data_handler      = new ParamsHandler( $data );
+			$position          = $data_handler->getKey( 'position', 'none' );
 			$allowed_positions = array_keys( $this->get_positioning_options_config()['default']['options'] ?? [] );
 			$allowed_positions = array_merge( $allowed_positions, array_keys( $this->get_positioning_options_config()['float']['options'] ?? [] ) );
 			$allowed_positions = array_merge( $allowed_positions, array_keys( $this->get_positioning_options_config()['block']['options'] ?? [] ) );

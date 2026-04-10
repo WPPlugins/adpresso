@@ -2,16 +2,16 @@
 
 namespace AdPresso;
 
+use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Admin\Admin_Menu;
 use AdPresso\Admin\AdminNotices;
 use AdPresso\Admin\Ajax\GlobalSearchHandler;
-use AdPresso\Admin\Ajax\Html5UploadHandler;
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
+use AdPresso\Admin\Group_Metaboxes_Orchestrator;
 use AdPresso\Admin\MediaIntegration;
-use AdPresso\Admin\Metabox_Ad;
-use AdPresso\Admin\Metabox_Group;
-use AdPresso\Admin\Metabox_Placement;
+use AdPresso\Admin\Placement_Metaboxes_Orchestrator;
 use AdPresso\Admin\Screens\SettingsPage;
+use AdPresso\Admin\Settings\Tabs\AdblockerTab;
 use AdPresso\Admin\Settings\Tabs\FallbackTab;
 use AdPresso\Admin\Settings\Tabs\GeneralTab;
 use AdPresso\Ads\AdRepository;
@@ -41,10 +41,8 @@ use AdPresso\Core\Rest\GroupController;
 use AdPresso\Core\Rest\PlacementController;
 use AdPresso\Core\Tools\ImportExportManager;
 use AdPresso\Fields\AdFieldRegistry;
-use AdPresso\Fields\AdFieldsHandler;
 use AdPresso\Fields\GroupFieldRegistry;
 use AdPresso\Fields\PlacementFieldRegistry;
-use AdPresso\Fields\PlacementFieldsHandler;
 use AdPresso\Frontend\Adminbar_Handler;
 use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Frontend\Injector;
@@ -53,8 +51,6 @@ use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Groups\Registrar;
 use AdPresso\Groups\Types\DefaultGroup;
 use AdPresso\Infrastructure\Settings;
-use AdPresso\Install\Installer;
-use AdPresso\Modules\AdblockerCounter\AdblockerTab;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Notifications\Conditionals_Debug;
 use AdPresso\Notifications\Environments_Debug;
@@ -74,7 +70,7 @@ use ReflectionException;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Main starter point of plugin.
+ * Main starter point of the plugin.
  */
 class Plugin {
 
@@ -174,20 +170,13 @@ class Plugin {
 	protected function load_admin_integration(): void {
 		// Admin functionality
 		$this->hook( Admin_Menu::class, true );
-		$this->hook( Metabox_Placement::class );
-		$this->hook( Metabox_Group::class );
-		$this->hook( Metabox_Ad::class );
-		$this->hook( PlacementFieldsHandler::class );
-		$this->hook( AdFieldsHandler::class );
-		$this->hook( Html5UploadHandler::class );
+		$this->hook( Placement_Metaboxes_Orchestrator::class );
+		$this->hook( Group_Metaboxes_Orchestrator::class );
+		$this->hook( Ad_Metaboxes_Orchestrator::class );
 		$this->hook( MediaIntegration::class );
 		$this->hook( ImportExportManager::class, true );
 		$this->hook( AdminNotices::class );
 		$this->hook( NotificationManager::class );
-
-		add_action( 'admin_footer', function() {
-			require_once ADPRESSO_ABSPATH . 'views/admin/modal.php';
-		} );
 	}
 
 	/**

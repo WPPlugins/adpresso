@@ -10,8 +10,8 @@ import {
 	Legend
 } from 'chart.js';
 import {__} from '@wordpress/i18n';
+import {dateI18n} from '@wordpress/date';
 
-// Registriere die Chart.js-Komponenten
 ChartJS.register(
 	CategoryScale,
 	LinearScale,
@@ -63,10 +63,21 @@ const METRIC_STYLES = {
 	}
 };
 
+const {dateFormat} = window.adpressoAnalyticsData || {dateFormat: 'F j, Y'};
+
 const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
-	// TODO: Show premium columns only if premium is enabled.
 	const datasets = [];
-	const labels = chartData.map( item => item.date );
+	const labels = chartData.map( item => {
+		if ( !item.date ) {
+			return '-';
+		}
+
+		try {
+			return dateI18n( dateFormat, `${item.date}T12:00:00` );
+		} catch ( e ) {
+			return item.date;
+		}
+	} );
 
 	visibleMetrics.forEach( key => {
 		if ( !METRIC_STYLES[key] ) {

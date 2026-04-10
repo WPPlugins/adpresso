@@ -25,7 +25,7 @@ class Registrar {
 	}
 
 	/**
-	 * Register the post type with all of his settings.
+	 * Register the post-type with all of his settings.
 	 *
 	 * @return void
 	 */

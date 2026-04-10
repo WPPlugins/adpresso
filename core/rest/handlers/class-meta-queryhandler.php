@@ -1,8 +1,6 @@
 <?php
-// File: /core/rest/handlers/class-metaqueryhandler.php
-namespace AdPresso\Core\Rest\Handlers;
 
-use AdPresso\Constants;
+namespace AdPresso\Core\Rest\Handlers;
 
 /**
  * Class MetaQueryHandler
@@ -55,14 +53,12 @@ final class MetaQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
-		// 1. Finde den Filter-Schlüssel (z.B. 'type') durch den Vergleich des Wertes.
-		// Wir durchsuchen $query_args['filters'] (z.B. ['type' => ['dummy']])
-		// und suchen nach dem Schlüssel, dessen Wert unserem $value (['dummy']) entspricht.
+		// 1. Find the filter key (e.g., ‘type’) by comparing the value.
+		// We iterate through $query_args[‘filters’] (e.g., [‘type’ => [‘dummy’])
+		// and look for the key whose value matches our $value ([‘dummy’]).
 		$filter_key = null;
 		if ( ! empty( $query_args['filters'] ) && is_array( $query_args['filters'] ) ) {
 			foreach ( $query_args['filters'] as $key => $val ) {
-				// Wir vergleichen den Wert, den wir erhalten haben ($value)
-				// mit dem Wert in der Filter-Payload ($val).
 				if ( $val === $value ) {
 					$filter_key = $key;
 					break;
@@ -71,26 +67,22 @@ final class MetaQueryHandler implements QueryHandlerInterface {
 		}
 
 		if ( ! $filter_key ) {
-			// Konnte den Schlüssel nicht finden.
+			// Couldn't find a matching filter key.'
 			return $query_args;
 		}
 
-		// 2. Hole den Datenbank-Meta-Key (z.B. 'adpresso_ad_type') aus der Map.
+		// Fetch the database meta key from the map based on the filter key.
 		$meta_key = $this->map[ $entity_type ][ $filter_key ] ?? null;
 		if ( ! $meta_key ) {
 			return $query_args;
 		}
 
-
-		// 3. Sanitize the value(s) - wir verwenden $value, das wir als Argument erhalten haben.
 		$sanitized_values = is_array( $value )
 			? array_map( 'sanitize_text_field', $value )
 			: sanitize_text_field( $value );
 
-		// 4. Bestimme den Operator
 		$compare_operator = is_array( $sanitized_values ) ? 'IN' : '=';
 
-		// 5. Baue die meta_query
 		if ( ! isset( $query_args['meta_query'] ) ) {
 			$query_args['meta_query'] = [];
 		}

@@ -26,7 +26,7 @@ abstract class Screen {
 	abstract public function get_id(): string;
 
 	/**
-	 * Register screen in the WordPress admin area.
+	 * Register a screen in the WordPress admin area.
 	 */
 	abstract public function register_screen(): void;
 

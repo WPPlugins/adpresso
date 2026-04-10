@@ -18,17 +18,16 @@ class BulkActionsController {
 	protected string $namespace = 'adpresso/v1';
 
 	/**
-	 * Registriert die WordPress-Hooks.
+	 * Registers the WP hooks.
 	 */
 	public function hooks(): void {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
 
 	/**
-	 * Registriert die Bulk-Routen für alle CPTs.
+	 * Registers the bulk routes for all CPTs.
 	 */
 	public function register_routes(): void {
-		// Hole die REST-Basis-Slugs für deine Post-Typen
 		$post_types = [
 			'ads'        => Constants::POST_TYPE_AD,
 			'groups'     => Constants::POST_TYPE_GROUP,
@@ -68,7 +67,6 @@ class BulkActionsController {
 						'entity_type' => [
 							'required'          => true,
 							'validate_callback' => function( $param ) use ( $post_types ) {
-								// Prüfen, ob der Slug (z.B. 'ads') gültig ist
 								return array_key_exists( $param, $post_types );
 							},
 						],
@@ -79,8 +77,11 @@ class BulkActionsController {
 	}
 
 	/**
-	 * Allgemeine Berechtigungsprüfung für Bulk-Aktionen.
-	 * Dein React-Code sendet den 'wp_rest'-Nonce.
+	 * General permission check for all bulk actions.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return bool|\WP_Error
 	 */
 	public function permissions_check( WP_REST_Request $request ): bool|\WP_Error {
 		$nonce = $request->get_header( 'X-WP-Nonce' );
@@ -93,8 +94,6 @@ class BulkActionsController {
 			);
 		}
 
-		// Wir prüfen die Berechtigung für *jedes einzelne Item* im Callback,
-		// aber ein Basis-Check ist hier sinnvoll.
 		if ( ! current_user_can( 'edit_posts' ) ) {
 			return new \WP_Error(
 				'rest_forbidden_capability',
@@ -107,7 +106,11 @@ class BulkActionsController {
 	}
 
 	/**
-	 * Callback-Funktion zum Verschieben mehrerer Items in den Papierkorb.
+	 * Callback function to move multiple items to the trash.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response
 	 */
 	public function bulk_trash_items( WP_REST_Request $request ): WP_REST_Response {
 		$ids = $request->get_param( 'ids' );
@@ -132,18 +135,19 @@ class BulkActionsController {
 			return new WP_REST_Response( [ 'success' => false, 'failed' => $failed_ids, 'message' => 'Could not trash items. Permission denied or error.' ], 403 );
 		}
 
-		// Erfolgreiche Antwort. Dein React-Code erwartet kein
-		// spezielles Datenobjekt, sondern nur einen 200 OK Status.
 		return new WP_REST_Response( [ 'success' => true, 'trashed' => $trashed_ids, 'failed' => $failed_ids ], 200 );
 	}
 
 	/**
-	 * NEU: Callback zum dauerhaften Leeren des Papierkorbs für einen Typ.
+	 * Callback function to permanently empty the trash for a specific entity type.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response|\WP_Error
 	 */
 	public function empty_trash( WP_REST_Request $request ): WP_REST_Response|\WP_Error {
 		$entity_type_slug = $request->get_param( 'entity_type' );
 
-		// Mapping Array (Wiederverwendung oder zentral auslagern)
 		$post_types = [
 			'ads'        => Constants::POST_TYPE_AD,
 			'groups'     => Constants::POST_TYPE_GROUP,
@@ -155,12 +159,11 @@ class BulkActionsController {
 			return new \WP_Error( 'rest_invalid_type', 'Invalid entity type.', [ 'status' => 404 ] );
 		}
 
-		// 1. Alle Posts im Trash suchen
 		$query = new WP_Query( [
 			'post_type'      => $post_type,
 			'post_status'    => 'trash',
-			'posts_per_page' => -1,   // Alles holen
-			'fields'         => 'ids', // Nur IDs für Performance
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
 		] );
 
 		if ( empty( $query->posts ) ) {
@@ -171,11 +174,8 @@ class BulkActionsController {
 		$pt_obj     = get_post_type_object( $post_type );
 		$delete_cap = $pt_obj->cap->delete_post ?? 'delete_post';
 
-		// 2. Löschen (Force Delete = true)
 		foreach ( $query->posts as $post_id ) {
-			// WICHTIG: Manuelle Prüfung für jeden Post, da User evtl. nicht alles löschen darf
 			if ( current_user_can( $delete_cap, $post_id ) ) {
-				// true = Endgültig löschen (bypass trash)
 				wp_delete_post( $post_id, true );
 				$count++;
 			}

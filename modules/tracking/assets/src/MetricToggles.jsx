@@ -1,49 +1,51 @@
-import { __ } from '@wordpress/i18n';
-// Toggle wird nicht mehr gebraucht, kann raus
+import {__} from '@wordpress/i18n';
 import CheckboxButtonGroup from '../../../../admin/assets/design/components/CheckboxButtonGroup';
-import { useMemo } from '@wordpress/element';
+import {useMemo} from '@wordpress/element';
+import useProDataFetching from '../../../../pro/admin/assets/tracking/src/useProDataFetching';
+import PremiumBadge from '../../../../admin/assets/design/partials/premium-badge';
+
+const rawData = window.adpressoAnalyticsData || {};
+const isPro = rawData.isPro === '1';
 
 const METRIC_DEFINITIONS = [
-	{ key: 'impressions', label: __('Impressions', 'adpresso'), className: 'adpresso-color-graph-one' },
-	{ key: 'clicks', label: __('Clicks', 'adpresso'), className: 'adpresso-color-graph-two' },
-	{ key: 'ctr', label: __('CTR (%)', 'adpresso'), className: 'adpresso-color-graph-three' },
-	{ key: 'viewability', label: __('Active View Rate (%)', 'adpresso'), className: 'adpresso-color-graph-four', isPro: true },
-	{ key: 'impressions_av', label: __('Active View Impressions', 'adpresso'), className: 'adpresso-color-graph-five', isPro: true },
+	{key: 'impressions', label: __( 'Impressions', 'adpresso' ), className: 'adpresso-color-graph-one'},
+	{key: 'clicks', label: __( 'Clicks', 'adpresso' ), className: 'adpresso-color-graph-two'},
+	{key: 'ctr', label: __( 'CTR (%)', 'adpresso' ), className: 'adpresso-color-graph-three'},
+	{key: 'viewability', label: __( 'Active View Rate (%)', 'adpresso' ), className: 'adpresso-color-graph-four', disabled: !isPro},
+	{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' ), className: 'adpresso-color-graph-five', disabled: !isPro}
 ];
 
-// TODO: Handle Premium toggles.
-const MetricToggles = ({ visibleMetrics, onMetricsChange }) => {
-	const isPro = window.adpressoAnalyticsData?.isPro || false;
+const MetricToggles = ( {visibleMetrics, onMetricsChange} ) => {
 
 	// 1. Options vorbereiten:
 	// Wir filtern PRO raus und mappen 'key' zu 'value', da die Komponente 'value' erwartet
-	const groupOptions = useMemo(() => {
+	const groupOptions = useMemo( () => {
 		return METRIC_DEFINITIONS
-			.filter(metric => !metric.isPro || isPro)
-			.map(metric => ({
-				label: metric.label,
-				value: metric.key,
+			// .filter(metric => !metric.disabled || isPro)
+			.map( metric => ({
+				label:     metric.label,
+				value:     metric.key,
 				className: metric.className,
-				isPro: metric.isPro
-			}));
-	}, [isPro]);
+				disabled:  metric.disabled
+			}) );
+	}, [isPro] );
 
 	// 2. Values vorbereiten (Array -> Objekt):
 	// ['impressions', 'clicks']  ===>  { impressions: true, clicks: true }
-	const groupValues = useMemo(() => {
-		return visibleMetrics.reduce((acc, key) => ({
+	const groupValues = useMemo( () => {
+		return visibleMetrics.reduce( ( acc, key ) => ({
 			...acc,
 			[key]: true // oder '1', je nachdem wie strikt deine Komponente ist
-		}), {});
-	}, [visibleMetrics]);
+		}), {} );
+	}, [visibleMetrics] );
 
 	// 3. Handler (Objekt -> Array):
 	// { impressions: true, clicks: false } ===> ['impressions']
-	const handleGroupChange = (newValuesObj) => {
+	const handleGroupChange = ( newValuesObj ) => {
 		// Wir nehmen nur die Keys, die 'truthy' sind
-		const newMetricsArray = Object.keys(newValuesObj).filter(key => newValuesObj[key]);
+		const newMetricsArray = Object.keys( newValuesObj ).filter( key => newValuesObj[key] );
 
-		onMetricsChange(newMetricsArray);
+		onMetricsChange( newMetricsArray );
 	};
 
 	return (
@@ -52,10 +54,9 @@ const MetricToggles = ({ visibleMetrics, onMetricsChange }) => {
 				name="metric_selection"
 				options={groupOptions}
 				values={groupValues}
-				// Die Komponente gibt normalerweise (newValues, name) oder nur newValues zurück
-				// Wir gehen davon aus, sie gibt das aktualisierte Werte-Objekt zurück
 				onChange={handleGroupChange}
 			/>
+			{!isPro && <PremiumBadge/>}
 		</div>
 	);
 };

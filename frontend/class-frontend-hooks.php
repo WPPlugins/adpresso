@@ -88,7 +88,7 @@ class FrontendHooks {
 			return '';
 		}
 
-		$placement = adpresso_get_placement_repository()->get( $placement_id );
+		$placement = adpresso_get_placement( $placement_id );
 		if ( ! $placement ) {
 			return '';
 		}

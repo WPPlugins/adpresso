@@ -2,7 +2,6 @@
 
 namespace AdPresso\Modules;
 
-use AdPresso\Notifications\Notification_Center;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\RuntimeDebugger;
 

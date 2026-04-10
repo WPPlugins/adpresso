@@ -16,14 +16,14 @@ class GeneralController {
 	protected string $namespace = 'adpresso/v1';
 
 	/**
-	 * Registriert die WordPress-Hooks.
+	 * Registers the WP hooks.
 	 */
 	public function hooks(): void {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
 
 	/**
-	 * Registriert die Bulk-Routen für alle CPTs.
+	 * Registers the bulk routes for all CPTs.
 	 */
 	public function register_routes(): void {
 		register_rest_route( 'adpresso/v1', '/counts', [
@@ -38,13 +38,13 @@ class GeneralController {
 	}
 
 	/**
+	 * Get the counts of all CPTs.
+	 *
 	 * @return WP_REST_Response
 	 */
 	public function get_counts(): WP_REST_Response {
 		$counts = [];
-
-		// Mapping deiner Tabs zu Post Types
-		$types = [
+		$types  = [
 			'ads'        => Constants::POST_TYPE_AD,
 			'groups'     => Constants::POST_TYPE_GROUP,
 			'placements' => Constants::POST_TYPE_PLACEMENT,
@@ -52,7 +52,7 @@ class GeneralController {
 
 		foreach ( $types as $tab_key => $post_type ) {
 			$post_type_counts = wp_count_posts( $post_type );
-			// Total berechnen (Publish + Draft + Pending + Private + Future)
+			// Calculate total (Publish + Draft + Pending + Private + Future)
 			$total = (int) $post_type_counts->publish + (int) $post_type_counts->draft + (int) $post_type_counts->pending + (int) $post_type_counts->private + (int) $post_type_counts->future;
 
 			$counts[ $tab_key ] = [

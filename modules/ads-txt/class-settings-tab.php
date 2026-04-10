@@ -44,8 +44,6 @@ class SettingsTab extends AbstractSettingsTab {
 	/**
 	 * All ads.txt settings.
 	 *
-	 * Muss als `key => [section => string, label => string, type => string, ...]` aufgebaut sein.
-	 *
 	 * @return array
 	 */
 	protected function define_options(): array {
@@ -59,7 +57,6 @@ class SettingsTab extends AbstractSettingsTab {
 			'sanitize_type' => 'uint',
 			'highlighted'   => true,
 			'description'   => __( 'Manage the ads.txt file that lists the authorized sellers for your ad inventory.', 'adpresso' ),
-			//			'description'   => __( '', 'adpresso' ),
 		];
 
 		if ( ModuleManager::is_active( 'ads_txt' ) ) {
@@ -67,7 +64,7 @@ class SettingsTab extends AbstractSettingsTab {
 				'section'    => 'ads_txt_main',
 				'label'      => __( 'Ads.txt Source', 'adpresso' ),
 				'type'       => 'button_group',
-				'html_class'    => 'adpresso-color-dark',
+				'html_class' => 'adpresso-color-dark',
 				'default'    => 'virtual',
 				'options'    => [
 					'physical' => [ 'key' => 'physical', 'label' => __( 'Physical file in the root directory', 'adpresso' ) ],

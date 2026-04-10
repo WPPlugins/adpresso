@@ -2,7 +2,7 @@
 
 namespace AdPresso\Placements;
 
-use AdPresso\Admin\Metabox_Placement;
+use AdPresso\Admin\Placement_Metaboxes_Orchestrator;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\RuntimeDebugger;
@@ -298,7 +298,7 @@ class PlacementRepository {
 		$meta_data = $params->getArray( 'meta_data', 'sanitize_text_field', [] );
 
 		if ( ! empty( $meta_data ) ) {
-			$metabox_orchestrator = new Metabox_Placement();
+			$metabox_orchestrator = new Placement_Metaboxes_Orchestrator();
 			$metabox_orchestrator->process_save( $post_id, $meta_data );
 		}
 

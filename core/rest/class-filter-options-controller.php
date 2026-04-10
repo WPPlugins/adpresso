@@ -5,7 +5,6 @@ namespace AdPresso\Core\Rest;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
-use WP_User_Query;
 
 defined( 'ABSPATH' ) || exit;
 

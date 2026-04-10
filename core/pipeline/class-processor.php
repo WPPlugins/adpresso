@@ -111,7 +111,7 @@ class AdPipelineProcessor {
 		}
 
 		// Prepares the final output structure.
-		$dom_injected_types = [ 'content', 'above_title' ];
+		$dom_injected_types = [ 'content' ];
 		$dom_injected_types = apply_filters( 'adpresso_dom_injectable_types', $dom_injected_types );
 
 		$output_data = [

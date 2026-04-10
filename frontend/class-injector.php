@@ -145,7 +145,7 @@ class Injector {
 			$target_nodes = $xpath->query( $query );
 
 			if ( ! $target_nodes instanceof \DOMNodeList || $target_nodes->length === 0 ) {
-				// TODO: Implement JS-Mover fallback for AboveTitle HERE
+				// TODO: Implement a message for the user that no target elements were found.
 				continue;
 			}
 

@@ -186,6 +186,7 @@ class SettingsPage extends Screen {
 			return $b->get_order() <=> $a->get_order();
 		} );
 		foreach ( $tabs as $tab ) {
+			/* @var SettingsTabInterface $tab */
 			if ( method_exists( $tab, 'register_settings' ) ) {
 				$tab->register_settings();
 			}
@@ -289,20 +290,19 @@ class SettingsPage extends Screen {
 	 * @return void
 	 */
 	public function render_settings_field( array $args ): void {
-		$key           = $args['key'];
-		$tab_id        = $args['tab_id'];
-		$option_config = $args['option_config'];
-		$option_name   = Constants::META_PREFIX . 'settings_' . $tab_id;
-		$value         = $option_config['value'] ?? Settings::get_setting( $key, $option_config['default'] ?? null );
+		$key            = $args['key'];
+		$tab_id         = $args['tab_id'];
+		$option_config  = $args['option_config'];
+		$option_name    = Constants::META_PREFIX . 'settings_' . $tab_id;
+		$value          = $option_config['value'] ?? Settings::get_setting( $key, $option_config['default'] ?? null );
+		$section_config = [];
 
 		// check if enabled/disabled
-		$is_disabled = false;
 		if ( ! empty( $option_config['section'] ) ) {
 			$section_config = $this->get_tab( $tab_id )?->get_sections()[ $option_config['section'] ] ?? null;
 
 			if ( ! empty( $section_config['controlled_by'] ) ) {
 				$master_value = $all_current_tab_values[ $section_config['controlled_by'] ] ?? null;
-				$is_disabled  = empty( $master_value );
 			}
 		}
 

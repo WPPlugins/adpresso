@@ -1,5 +1,5 @@
 <?php
-// File: /core/rest/handlers/class-sortqueryhandler.php
+
 namespace AdPresso\Core\Rest\Handlers;
 
 /**
@@ -18,6 +18,7 @@ final class SortQueryHandler implements QueryHandlerInterface {
 
 	/**
 	 * Constructor.
+	 *
 	 * @param array $map The mapping of supported orderby keys.
 	 */
 	public function __construct( array $map ) {
@@ -38,13 +39,14 @@ final class SortQueryHandler implements QueryHandlerInterface {
 	/**
 	 * Applies the 'orderby' and 'order' arguments to the WP_Query args.
 	 *
-	 * @param array  $query_args The current array of WP_Query arguments.
-	 * @param mixed  $value The 'orderby' value from the REST request (e.g., 'title').
+	 * @param array  $query_args  The current array of WP_Query arguments.
+	 * @param mixed  $value       The 'orderby' value from the REST request (e.g., 'title').
 	 * @param string $entity_type The entity type being queried.
+	 *
 	 * @return array The modified array of WP_Query arguments.
 	 */
 	public function apply( array $query_args, mixed $value, string $entity_type ): array {
-		$orderby_key = sanitize_key( (string) $value );
+		$orderby_key   = sanitize_key( (string) $value );
 		$mapped_config = $this->map[ $orderby_key ] ?? null;
 
 		if ( ! $mapped_config ) {
@@ -52,32 +54,14 @@ final class SortQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
-		// Fall 1: Sortierung nach einem Meta-Feld
+		// Case 1: Sort by a meta field
 		if ( is_array( $mapped_config ) && isset( $mapped_config['meta_key'] ) ) {
-
-			// Trick, um einen LEFT JOIN zu erzwingen und Filtern zu verhindern:
-			// Füge eine meta_query mit OR hinzu, die immer alle Posts zurückgibt.
-//			$query_args['meta_query']['relation'] = 'OR';
-//			$query_args['meta_query'][] = [
-//				'key'     => $mapped_config['meta_key'],
-//				'compare' => 'EXISTS',
-//			];
-//			$query_args['meta_query'][] = [
-//				'key'     => $mapped_config['meta_key'],
-//				'compare' => 'NOT EXISTS',
-//			];
-
-			// Jetzt können wir sicher nach dem meta_key sortieren.
-			// Posts ohne den Key werden (als NULL) korrekt mitsortiert.
 			$query_args['meta_key'] = $mapped_config['meta_key'];
-			$query_args['orderby']  = $mapped_config['orderby'] ?? 'meta_value'; // z.B. 'meta_value' oder 'meta_value_num'
-
+			$query_args['orderby']  = $mapped_config['orderby'] ?? 'meta_value';
 		} else {
-			// Fall 2: Einfache Sortierung (nach Titel, Datum etc.)
+			// Case 2: Simple sort by title, date, etc.
 			$query_args['orderby'] = $mapped_config;
 		}
-
-//		echo '<pre>' . var_dump( $query_args ) . '</pre>';exit( 1 );
 
 		return $query_args;
 	}

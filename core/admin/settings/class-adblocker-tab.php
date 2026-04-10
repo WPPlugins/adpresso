@@ -1,8 +1,6 @@
 <?php
 
-namespace AdPresso\Modules\AdblockerCounter;
-
-use AdPresso\Admin\Settings\Tabs\AbstractSettingsTab;
+namespace AdPresso\Admin\Settings\Tabs;
 
 /**
  * Adblocker tab for the AdBlocker modules.

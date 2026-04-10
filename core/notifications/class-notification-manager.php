@@ -3,6 +3,7 @@
 namespace AdPresso\Notifications;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\Util;
 use WP_Admin_Bar;
 
 defined( 'ABSPATH' ) || exit;
@@ -106,7 +107,7 @@ class NotificationManager {
 			$show_on_this_page = false;
 			if ( $notice->context === 'all' ) {
 				$show_on_this_page = true;
-			} elseif ( $notice->context === 'adpresso' && str_starts_with( $current_screen->id, 'adpresso' ) ) {
+			} elseif ( $notice->context === 'adpresso' && Util::is_adpresso_admin_screen() ) {
 				$show_on_this_page = true;
 			} elseif ( $notice->context === $current_screen->id ) {
 				$show_on_this_page = true;

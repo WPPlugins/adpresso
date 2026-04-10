@@ -418,6 +418,12 @@
 	&:focus-within {
 		box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
 	}
+
+	&.is-disabled {
+		cursor: not-allowed;
+		border-color: $color-icon;
+		color: $color-icon;
+	}
 }
 
 .adpresso-field-control.is-premium {

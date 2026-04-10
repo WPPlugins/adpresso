@@ -2,11 +2,8 @@
 
 namespace AdPresso\Admin\Metaboxes;
 
-use AdPresso\Admin\AbstractMetaboxHandler;
-use AdPresso\Constants;
-
 /**
- *
+ * Handles the "Rotation Mode" section for groups.
  */
 class Group_Banner_Blindness_Box extends AbstractMetaboxHandler {
 
@@ -16,16 +13,8 @@ class Group_Banner_Blindness_Box extends AbstractMetaboxHandler {
 		return 'adpresso_group_banner_blindness';
 	}
 
-	public static function get_box_id_static(): string {
-		return 'adpresso_group_banner_blindness';
-	}
-
 	public function get_box_title(): string {
 		return __( 'Rotation Mode', 'adpresso' );
-	}
-
-	public function get_screen(): string {
-		return Constants::POST_TYPE_GROUP;
 	}
 
 	/**

@@ -1,4 +1,5 @@
 <?php
+
 namespace AdPresso\Core\Rest\Handlers;
 
 use AdPresso\Constants;
@@ -15,8 +16,9 @@ final class ConditionsQueryHandler implements QueryHandlerInterface {
 	/**
 	 * This handler is responsible for the 'conditions' filter key.
 	 *
-	 * @param string $key The filter key from the REST request.
+	 * @param string $key         The filter key from the REST request.
 	 * @param string $entity_type The entity type being queried.
+	 *
 	 * @return bool
 	 */
 	public function supports( string $key, string $entity_type ): bool {
@@ -30,6 +32,7 @@ final class ConditionsQueryHandler implements QueryHandlerInterface {
 	 * @param array  $query_args  The current array of WP_Query arguments.
 	 * @param mixed  $value       The value (array of condition types) from the REST request.
 	 * @param string $entity_type The entity type being queried.
+	 *
 	 * @return array The modified array of WP_Query arguments.
 	 */
 	public function apply( array $query_args, mixed $value, string $entity_type ): array {
@@ -45,15 +48,13 @@ final class ConditionsQueryHandler implements QueryHandlerInterface {
 			$query_args['meta_query'] = [ 'relation' => 'AND' ];
 		}
 
-		// Wir brauchen eine 'OR'-Beziehung, falls nach mehreren Bedingungstypen
-		// gefiltert wird (z.B. "Author" ODER "Page Type").
+		// OR if filtering for more than one condition
 		$condition_query = [ 'relation' => 'OR' ];
 
 		foreach ( $sanitized_values as $condition_type ) {
-			if ( empty( $condition_type ) ) continue;
-
-			// Wir müssen nach dem exakten JSON-Fragment suchen,
-			// um Falsch-Positive (z.B. in einem 'value'-Feld) zu vermeiden.
+			if ( empty( $condition_type ) ) {
+				continue;
+			}
 			$condition_query[] = [
 				'key'     => Constants::META_PREFIX . 'conditions_tree',
 				'value'   => '"type":"' . esc_sql( $condition_type ) . '"',
@@ -61,7 +62,6 @@ final class ConditionsQueryHandler implements QueryHandlerInterface {
 			];
 		}
 
-		// Füge die (potenzielle) OR-Abfrage zur Haupt-AND-Abfrage hinzu
 		if ( count( $condition_query ) > 1 ) {
 			$query_args['meta_query'][] = $condition_query;
 		}

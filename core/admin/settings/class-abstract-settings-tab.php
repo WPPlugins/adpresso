@@ -9,7 +9,7 @@ use AdPresso\Settings\SettingsTabInterface;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Abstrakte Basis für Settings-Tabs.
+ * Abstract Class for Settings-Tabs.
  */
 abstract class AbstractSettingsTab implements SettingsTabInterface {
 
@@ -30,6 +30,8 @@ abstract class AbstractSettingsTab implements SettingsTabInterface {
 	abstract public function get_sections(): array;
 
 	/**
+	 * Whether the tab has a submitable form.
+	 *
 	 * @return bool
 	 */
 	public function has_form(): bool {
@@ -86,6 +88,7 @@ abstract class AbstractSettingsTab implements SettingsTabInterface {
 	 * @param $options
 	 *
 	 * @return array
+	 * @internal Is used as a callback for 'register_setting' on the settings page.
 	 */
 	public function sanitize_settings( $options ): array {
 		if ( ! is_array( $options ) ) {

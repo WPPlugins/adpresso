@@ -3,10 +3,11 @@ import ButtonGroup from '../../../design/components/ButtonGroup';
 import {__} from '@wordpress/i18n';
 import PremiumBadge from '../../../design/partials/premium-badge';
 
+const { isPro } = window.adpressoAdminData || {};
+
 const ModalFooter = ( {entityData, onSave, onDelete, onStatusChange, onClone, isDirty, isSaving, isNewItem} ) => {
-	// TODO: Get real values for premium and disabled.
-	const premium = false;
-	const disabled = false;
+	const premium = isPro;
+	const disabled = ! isPro;
 	const {status} = entityData;
 	const saveLabel = isSaving
 		? __( 'Saving...', 'adpresso' )
@@ -31,7 +32,7 @@ const ModalFooter = ( {entityData, onSave, onDelete, onStatusChange, onClone, is
 		onStatusChange( newStatus );
 	};
 
-	const variant = premium ? 'premium' : 'secondary-invert';
+	const variant = ! premium ? 'premium' : 'secondary-invert';
 	const button = <Button variant={variant} onClick={onClone} disabled={disabled} className="adpresso-btn adpresso-btn-action">
 		{__( 'Clone', 'adpresso' )}
 	</Button>;
@@ -39,7 +40,7 @@ const ModalFooter = ( {entityData, onSave, onDelete, onStatusChange, onClone, is
 	return (
 		<div className="adpresso-modal-footer">
 			<div className="adpresso-footer-left">
-				{premium ? (
+				{!premium ? (
 					<>
 						{button}
 						<PremiumBadge/>

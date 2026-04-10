@@ -2,7 +2,7 @@
 
 namespace AdPresso\Ads;
 
-use AdPresso\Admin\Metabox_Ad;
+use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\Util;
 use AdPresso\RuntimeDebugger;
@@ -230,7 +230,7 @@ class AdRepository {
 		$meta_data = $params->getArray( 'meta_data' );
 
 		if ( ! empty( $meta_data ) ) {
-			$metabox_orchestrator = new Metabox_Ad();
+			$metabox_orchestrator = new Ad_Metaboxes_Orchestrator();
 			$metabox_orchestrator->process_save( $post_id, $meta_data );
 		}
 

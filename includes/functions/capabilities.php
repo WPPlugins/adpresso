@@ -1,29 +1,30 @@
 <?php
-if ( ! defined( 'ABSPATH' ) ) exit;
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
 /**
- * Holt die erforderliche WordPress-Capability für eine bestimmte AdPresso-Aktion.
+ * Retrieves the required WordPress capability for a specific AdPresso action.
+ * This function serves as the central, filterable entry point for all permission checks.
+ * The Pro plugin can hook into this function to implement granular permissions.
  *
- * Diese Funktion ist der zentrale, filterbare Anlaufpunkt für alle Berechtigungsprüfungen.
- * Das Pro-Plugin kann sich hier einhaken, um granulare Rechte zu implementieren.
+ * @param string $action The action to be checked (e.g., ‘edit_placement’, ‘view_analytics’).
  *
- * @param string $action Die Aktion, die geprüft werden soll (z.B. 'edit_placement', 'view_analytics').
- * @return string Die WordPress-Capability (z.B. 'manage_options' oder 'adpresso_edit_placement').
+ * @return string The WordPress capability (e.g., ‘manage_options’ or ‘adpresso_edit_placement’).
  */
 function adpresso_get_capability( string $action = 'manage_settings' ): string {
 
-	// Definiere hier die Standard-Berechtigungen für das Free-Plugin
 	switch ( $action ) {
-		// Aktionen, die typischerweise ein Redakteur darf
+		// Actions that an editor is typically allowed to perform
 		case 'edit_ad':
 		case 'edit_group':
 		case 'edit_placement':
 		case 'delete_ad':
 		case 'delete_group':
 		case 'delete_placement':
-			$default_cap = 'edit_posts'; // Standard-Fallback für CPTs
+			$default_cap = 'edit_posts'; // Default-Fallback for CPTs
 			break;
 
-		// Aktionen, die nur ein Administrator darf
+		// Actions that only an administrator is allowed to perform
 		case 'view_analytics':
 		case 'manage_settings':
 		case 'run_import':
@@ -34,10 +35,10 @@ function adpresso_get_capability( string $action = 'manage_settings' ): string {
 	}
 
 	/**
-	 * Filtert die erforderliche Capability für eine AdPresso-Aktion.
+	 * Filters the required capability for an AdPresso action.
 	 *
-	 * @param string $default_cap Die Standard-Capability (z.B. 'manage_options').
-	 * @param string $action      Die Aktion, die geprüft wird (z.B. 'edit_placement').
+	 * @param string $default_cap The standard capability (e.g., ‘manage_options’).
+	 * @param string $action      The action being checked (e.g., ‘edit_placement’).
 	 */
 
 	return apply_filters( 'adpresso_get_capability', $default_cap, $action );

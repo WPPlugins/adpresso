@@ -2,12 +2,10 @@
 
 namespace AdPresso\Admin\Screens;
 
-use AdPresso\Admin\Ajax\GlobalSearchHandler;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Constants;
 use AdPresso\Core\Assets;
-use AdPresso\Infrastructure\Params;
 use AdPresso\Placements\PlacementTypeRegistry;
 use AdPresso\Plugin;
 
@@ -137,6 +135,10 @@ class ListTableViewScreen extends Screen {
 				'uiConfig'      => $this->get_list_table_ui_config(),
 				'logoUrl'       => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
 				//				'upgradeUrl' => function_exists('adpresso_fs') ? adpresso_fs()->get_upgrade_url() : 'https://wpadpresso.com/pricing',
+				'dateFormat'    => get_option( 'date_format' ),
+				'timeFormat'    => get_option( 'time_format' ),
+				'isPro'         => adpresso_fs()->can_use_premium_code(),
+				'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
 				'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
 			]
 		);
@@ -147,21 +149,6 @@ class ListTableViewScreen extends Screen {
 		}
 		wp_enqueue_script( 'adpresso-modal' );
 		wp_enqueue_style( 'adpresso-modal' );
-
-//		wp_enqueue_script(
-//			'adpresso-react-modal',
-//			ADPRESSO_BASE_URL . 'admin/assets/modal/build/index.js',
-//			array_merge($script_asset['dependencies'], [ $script_handle ]),
-//			$script_asset['version'],
-//			true
-//		);
-//
-//		wp_enqueue_style(
-//			'adpresso-react-modal',
-//			ADPRESSO_BASE_URL . 'admin/assets/modal/build/index.css',
-//			['wp-components'],
-//			$script_asset['version']
-//		);
 	}
 
 	/**

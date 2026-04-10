@@ -5,7 +5,7 @@ namespace AdPresso\Notifications;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Debugging class for adding conditionals & context of the current environment.
+ * Debugging class for adding conditionals and context of the current environment.
  */
 class Conditionals_Debug {
 
@@ -19,7 +19,6 @@ class Conditionals_Debug {
 			return;
 		}
 
-		// Hauptmenü-Eintrag
 		NotificationManager::get()->register(
 			'adpresso-conditional-root',
 			'Conditionals',

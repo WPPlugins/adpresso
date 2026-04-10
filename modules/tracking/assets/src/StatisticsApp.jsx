@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback, createContext, useContext, useRef} from '@wordpress/element';
+import {useState, useEffect, useCallback, createContext, useContext, useRef, useMemo} from '@wordpress/element';
 import {Spinner} from '@wordpress/components';
 import ChartRenderer from './ChartRenderer';
 import {addQueryArgs, getQueryArgs} from '@wordpress/url';
@@ -8,7 +8,6 @@ import './StatisticsApp.scss';
 import {__} from '@wordpress/i18n';
 import DrilldownStatus from './DrilldownStatus';
 
-/*[adpresso_fs()->can_use_premium_code()]*/
 import useProDataFetching from '../../../../pro/admin/assets/tracking/src/useProDataFetching';
 import AppHeader from '../../../../admin/assets/header/src/AppHeader';
 import TokenSelectField from '../../../../admin/assets/design/form-fields/TokenSelectField';
@@ -16,7 +15,6 @@ import MetricToggles from './MetricToggles';
 import Button from '../../../../admin/assets/design/components/Button';
 import CloseIcon from '../../../../admin/assets/design/icons/CloseIcon';
 import TabNav from '../../../../admin/assets/design/components/TabNav';
-/*[adpresso_fs()->can_use_premium_code()]*/
 
 const proComponents = window.adpresso?.proComponents || [];
 const AnalyticsContext = createContext( null );
@@ -25,7 +23,9 @@ if ( typeof window !== 'undefined' ) {
 	window.adpresso = window.adpresso || {};
 	window.adpresso.useAnalyticsContext = useAnalyticsContext;
 }
-const {restUrl, apiNonce, defaultView, logoUrl} = window.adpressoAnalyticsData || {};
+const rawData = window.adpressoAnalyticsData || {};
+const isPro = rawData.isPro === '1';
+const {restUrl, apiNonce, defaultView, logoUrl} = rawData;
 const {applyFilters} = (window.adpresso && window.adpresso.hooks) || {applyFilters: ( name, val ) => val};
 
 /**
@@ -127,7 +127,7 @@ const StatisticsApp = () => {
 	const [filters, setFilters] = useState( initialState.filters );
 	const [savedDefaultView, setSavedDefaultView] = useState( defaultView || null );
 
-	const contextValue = {
+	const contextValue = useMemo( () => ({
 		dateRange,
 		customStartDate,
 		customEndDate,
@@ -138,7 +138,7 @@ const StatisticsApp = () => {
 		setCompareMode,
 		apiNonce,
 		restUrl
-	};
+	}), [dateRange, customStartDate, customEndDate, filters, grouping, viewMode, compareMode, apiNonce, restUrl] );
 	const chartPayload = {dateRange, filters, grouping, setChartData, setCompareData, setIsChartLoading, customStartDate, customEndDate, ...contextValue};
 	const tablePayload = {dateRange, viewMode, filters, grouping, sorting, setTableData, setCompareData, setIsTableLoading, customStartDate, customEndDate, ...contextValue};
 
@@ -170,13 +170,12 @@ const StatisticsApp = () => {
 		}
 	};
 
-	// TODO: Handle premium columns
 	const availableColumns = [
 		{key: 'impressions', label: __( 'Rendered Impressions', 'adpresso' )},
-		{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' )},
 		{key: 'clicks', label: __( 'Clicks', 'adpresso' )},
 		{key: 'ctr', label: __( 'CTR (%)', 'adpresso' )},
-		{key: 'viewability', label: __( 'Active View Rate (%)', 'adpresso' )}
+		{key: 'viewability', label: __( 'Active View Rate (%)', 'adpresso' ), disabled: !isPro},
+		{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' ), disabled: !isPro},
 	];
 
 	// 2. Initial State: Set everything to true.
@@ -185,7 +184,7 @@ const StatisticsApp = () => {
 		impressions_av: false,
 		clicks:         true,
 		ctr:            true,
-		viewability:    true
+		viewability:    isPro
 	} );
 
 	// Check sticky state.
@@ -226,9 +225,9 @@ const StatisticsApp = () => {
 
 	}, [isChartLoading, isTableLoading] );
 
-	/*[adpresso_fs()->can_use_premium_code()]*/
-	useProDataFetching( chartPayload, tablePayload );
-	/*[/adpresso_fs()->can_use_premium_code()]*/
+	if ( isPro ) {
+		useProDataFetching( chartPayload, tablePayload );
+	}
 
 	// Effect to write the state back in the URL.
 	useEffect( () => {
@@ -243,7 +242,7 @@ const StatisticsApp = () => {
 			orderby:   sorting.orderBy,
 			order:     sorting.order,
 
-			// Add filters then they aren't empty.
+			// Add filters when they aren't empty.
 			filter_ads:        filters.ads.length ? filters.ads.join( ',' ) : undefined,
 			filter_groups:     filters.groups.length ? filters.groups.join( ',' ) : undefined,
 			filter_placements: filters.placements.length ? filters.placements.join( ',' ) : undefined
@@ -262,7 +261,6 @@ const StatisticsApp = () => {
 		  .catch( error => console.error( 'Failed to load filter options:', error ) );
 	}, [] );
 
-	/*[adpresso_fs()->is_not_premium()]*/
 	// Loading effect for the chart.
 	useEffect( () => {
 		const defaultChartLogic = () => {
@@ -275,6 +273,10 @@ const StatisticsApp = () => {
 				orderby:   'date',
 				order:     'asc'
 			};
+
+			if ( compareMode ) {
+				queryArgs.compare = compareMode;
+			}
 
 			// Add Custom Dates
 			if ( dateRange === 'custom' && customStartDate && customEndDate ) {
@@ -295,7 +297,10 @@ const StatisticsApp = () => {
 			const endpoint = addQueryArgs( `adpresso/v1/analytics/overview`, queryArgs );
 			wp.apiFetch( {path: endpoint, headers: {'X-WP-Nonce': apiNonce}} )
 			  .then( data => {
-				  setChartData( data );
+				  setChartData( data || data.main );
+				  if ( data.compare ) {
+					  setCompareData( data.compare );
+				  }
 			  } )
 			  .catch( error => {
 				  console.error( 'Failed to load analytics data:', error );
@@ -363,7 +368,6 @@ const StatisticsApp = () => {
 		}
 
 	}, [dateRange, viewMode, filters, sorting, customStartDate, customEndDate, grouping] );
-	/*[adpresso_fs()->is_not_premium()]*/
 
 	const handleSaveView = useCallback( () => {
 		const currentParams = buildCurrentParams( dateRange, grouping, viewMode, sorting, filters );
@@ -446,10 +450,6 @@ const StatisticsApp = () => {
 		}
 	};
 
-	if ( isChartLoading && isTableLoading && tableData.length === 0 ) {
-		return <Spinner/>;
-	}
-
 	const viewModeOptions = [
 		{key: 'date', label: __( 'List by Date', 'adpresso' )},
 		{key: 'ads', label: __( 'By Ad', 'adpresso' )},
@@ -459,21 +459,22 @@ const StatisticsApp = () => {
 
 	const currentParams = buildCurrentParams( dateRange, grouping, viewMode, sorting, filters );
 	const isDefaultView = areObjectsEqual( currentParams, savedDefaultView );
-	const adFilterField = {
+	const adFilterField = useMemo( () => ({
 		id:          'ads',
 		placeholder: __( 'Filter by Ads...', 'adpresso' ),
 		options:     filterOptions.ads
-	};
-	const groupFilterField = {
+	}), [filterOptions.ads] );
+	const groupFilterField = useMemo( () => ({
 		id:          'groups',
 		placeholder: __( 'Filter by Groups...', 'adpresso' ),
 		options:     filterOptions.groups
-	};
-	const placementFilterField = {
+	}), [filterOptions.groups] );
+	const placementFilterField = useMemo( () => ({
 		id:          'placements',
 		placeholder: __( 'Filter by Placements...', 'adpresso' ),
 		options:     filterOptions.placements
-	};
+	}), [filterOptions.placements] );
+
 	const handleFilterChange = ( filterKey, newValues ) => {
 		setFilters( prevFilters => ({
 			...prevFilters,
@@ -499,6 +500,10 @@ const StatisticsApp = () => {
 			setFilters( resetState );
 		}
 	};
+
+	if ( isChartLoading && isTableLoading && tableData.length === 0 ) {
+		return <Spinner/>;
+	}
 
 	const rangeParamForView = (dateRange === 'custom')
 		? {key: 'custom', start: customStartDate, end: customEndDate}
@@ -546,29 +551,32 @@ const StatisticsApp = () => {
 				<div ref={sentinelRef} style={{height: '1px', marginTop: '-1px', visibility: 'hidden'}}/>
 				<div className="adpresso-analytics-entity-filters" ref={filterBarRef}>
 					<TokenSelectField
-						key={`ads-select-${filterOptions.ads?.length || 0}`}
+						key={filterOptions.ads.length > 0 ? 'ads-loaded' : 'ads-loading'}
 						field={adFilterField}
 						value={filters.ads}
 						onChange={handleFilterChange}
+						tokenClassName="adpresso-color-ad"
 					/>
 					<TokenSelectField
-						key={`groups-select-${filterOptions.groups?.length || 0}`}
+						key={filterOptions.groups.length > 0 ? 'groups-loaded' : 'groups-loading'}
 						field={groupFilterField}
 						value={filters.groups}
 						onChange={handleFilterChange}
+						tokenClassName="adpresso-color-group"
 					/>
 					<TokenSelectField
-						key={`placements-select-${filterOptions.placements?.length || 0}`}
+						key={filterOptions.placements.length > 0 ? 'placements-loaded' : 'placements-loading'}
 						field={placementFilterField}
 						value={filters.placements}
 						onChange={handleFilterChange}
+						tokenClassName="adpresso-color-placement"
 					/>
 					<Button variant="destructive"
-							className="adpresso-btn adpresso-close "
-							icon={<CloseIcon width="9" height="9"/>}
-							onClick={handleResetFilters}
-							title={__( 'Reset filters', 'adpresso' )}
-							disabled={!hasActiveFilters}
+					        className="adpresso-btn adpresso-close "
+					        icon={<CloseIcon width="8" height="8"/>}
+					        onClick={handleResetFilters}
+					        title={__( 'Reset filters', 'adpresso' )}
+					        disabled={!hasActiveFilters}
 					/>
 				</div>
 				<div className="adpresso-analytics-dashboard">
@@ -595,13 +603,13 @@ const StatisticsApp = () => {
 								value={viewMode}
 								onChange={setViewMode}
 							/>
-							<DrilldownStatus
-								filters={filters}
-								filterOptions={filterOptions}
-								onFiltersChange={setFilters}
-								previousState={previousState}
-								onGoBack={handleGoBack}
-							/>
+							{/*<DrilldownStatus*/}
+							{/*	filters={filters}*/}
+							{/*	filterOptions={filterOptions}*/}
+							{/*	onFiltersChange={setFilters}*/}
+							{/*	previousState={previousState}*/}
+							{/*	onGoBack={handleGoBack}*/}
+							{/*/>*/}
 							{isTableLoading && (
 								<div className="adpresso-analytics-overlay">
 									<Spinner/>
@@ -615,6 +623,7 @@ const StatisticsApp = () => {
 								onSort={setSorting}
 								onDrilldown={handleDrilldown}
 								visibleColumns={visibleColumns}
+								isPro={isPro}
 							/>
 						</div>
 					</div>

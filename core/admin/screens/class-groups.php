@@ -2,20 +2,12 @@
 
 namespace AdPresso\Admin\Screens;
 
-
-use AdPresso\Constants;
-use AdPresso\Core\Assets;
-use AdPresso\Plugin;
-use WP_Screen;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Groups Screen & subpages.
+ * Registers the Groups menu item and redirects it to the List Table page.
  */
 class Groups extends Screen {
-
-	protected ?string $associated_post_type = Constants::POST_TYPE_GROUP;
 
 	public function get_id(): string {
 		return 'groups';
@@ -28,49 +20,17 @@ class Groups extends Screen {
 	public function register_screen(): void {
 		global $submenu;
 
-		// Der Slug deines Hauptmenüs (AdPresso)
+		// Slug of the main menu and the existing list view page
 		$parent_slug = 'adpresso';
+		$base_slug   = 'adpresso-list-tables';
 
-		// Der Slug deiner existierenden "List View" Seite (die die Logik enthält)
-		$base_slug = 'adpresso-list-tables';
-
-		// Stelle sicher, dass der Parent existiert, bevor wir was hinzufügen
+		// Make sure the parent exists
 		if ( isset( $submenu[ $parent_slug ] ) ) {
-
-			// --- ADS ---
-			// Hinzufügen zum globalen Array.
-			// Format: [Titel, Capability, URL]
 			$submenu[ $parent_slug ][] = [
 				__( 'Groups', 'adpresso' ),
 				'manage_options',
 				'admin.php?page=' . $base_slug . '&tab=groups',
 			];
-		}
-
-//		add_submenu_page(
-//			Constants::ADPRESSO_SLUG,
-//			__( 'Groups', 'adpresso' ),
-//			__( 'Groups', 'adpresso' ),
-//			'edit_posts',
-//			'admin.php?page=adpresso-list-tables&tab=groups'
-//		);
-	}
-
-	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {
-		if ( ! $current_screen ) {
-			return;
-		}
-
-		/* @var Assets $assets_manager */
-		$assets_manager = Plugin::get()->globals[Assets::class] ?? null;
-		if ( ! $assets_manager ) {
-			return;
-		}
-
-		if ( $current_screen->base === 'post' ) {
-			$assets_manager->enqueue_script( 'group-ads' );
-		} elseif ( $current_screen->base === 'edit' ) {
-			$assets_manager->enqueue_script( 'group-ads' );
 		}
 	}
 }

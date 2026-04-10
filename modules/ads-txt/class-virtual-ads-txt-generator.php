@@ -37,7 +37,6 @@ class VirtualAdsTxtGenerator {
 			$lines = array_merge( $lines, $custom_lines );
 		}
 
-		// Duplikate entfernen
 		$lines = array_unique( $lines );
 
 		return implode( "\n", $lines );

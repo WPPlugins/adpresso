@@ -12,7 +12,7 @@ use AdPresso\Entities\Group;
 class GroupFactory {
 
 	/**
-	 *  Load an Ad from ID or WP_Post object.
+	 *  Load an Ad from an ID or WP_Post object.
 	 *
 	 * @param int|WP_Post|null $source
 	 *

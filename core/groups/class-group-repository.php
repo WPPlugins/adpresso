@@ -2,10 +2,9 @@
 
 namespace AdPresso\Groups;
 
-use AdPresso\Admin\Metabox_Group;
+use AdPresso\Admin\Group_Metaboxes_Orchestrator;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\RuntimeDebugger;
-use WP_Query;
 use AdPresso\Constants;
 use AdPresso\Factories\GroupFactory;
 use AdPresso\Entities\Group;
@@ -148,7 +147,7 @@ class GroupRepository {
 
 		if ( ! empty( $meta_data ) ) {
 			// Instantiate the orchestrator for groups.
-			$metabox_orchestrator = new Metabox_Group();
+			$metabox_orchestrator = new Group_Metaboxes_Orchestrator();
 
 			// Call the public save methods on the orchestrators.
 			if ( method_exists( $metabox_orchestrator, 'process_save' ) ) {

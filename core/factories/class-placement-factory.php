@@ -12,7 +12,7 @@ use AdPresso\Entities\Placement;
 class PlacementFactory {
 
 	/**
-	 * Load a Placement from ID or WP_Post object.
+	 * Load a Placement from an ID or WP_Post object.
 	 *
 	 * @param int|WP_Post|null $source
 	 *

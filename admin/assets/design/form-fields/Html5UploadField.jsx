@@ -1,27 +1,25 @@
 import {useState, useRef} from '@wordpress/element';
 import {__} from '@wordpress/i18n';
-import Button from '../components/Button'; // Deine Button Komponente
+import Button from '../components/Button';
 import '../scss/_html5_upload.scss';
 
 const Html5UploadField = ( {field, value, onChange} ) => {
 	const [isUploading, setIsUploading] = useState( false );
-	const [errorMsg, setErrorMsg]       = useState( '' );
-	const fileInputRef                  = useRef( null );
-
-	// Globale WP Variablen holen
-	const restUrl  = window.adpressoAdminData?.restUrl || window.adpresso?.restUrl || '/wp-json/';
+	const [errorMsg, setErrorMsg] = useState( '' );
+	const fileInputRef = useRef( null );
+	const restUrl = window.adpressoAdminData?.restUrl || window.adpresso?.restUrl || '/wp-json/';
 	const apiNonce = window.adpressoAdminData?.apiNonce || window.adpresso?.apiNonce || '';
 
 	const handleFileChange = ( event ) => {
 		const file = event.target.files[0];
-		if ( ! file ) {
+		if ( !file ) {
 			return;
 		}
 
-		// Validierung auf ZIP
-		if ( file.type !== 'application/zip' && file.type !== 'application/x-zip-compressed' && ! file.name.endsWith( '.zip' ) ) {
+		// Validate the zip file.
+		if ( file.type !== 'application/zip' && file.type !== 'application/x-zip-compressed' && !file.name.endsWith( '.zip' ) ) {
 			setErrorMsg( __( 'Please upload a valid ZIP file.', 'adpresso' ) );
-			// Fehler nach 3 Sekunden ausblenden
+			// Show an error message for 3 seconds.
 			setTimeout( () => setErrorMsg( '' ), 3000 );
 			return;
 		}
@@ -45,15 +43,15 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 			body:    formData
 		} )
 			.then( response => {
-				if ( ! response.ok ) {
+				if ( !response.ok ) {
 					throw new Error( 'Upload failed' );
 				}
 				return response.json();
 			} )
 			.then( media => {
-				// Wir speichern die URL. Falls du die ID brauchst, nimm media.id
+				// We save the URL, if we need the ID, we should take media.id
 				onChange( field.id, media.source_url );
-				// Input resetten
+				// Reset the input field.
 				if ( fileInputRef.current ) {
 					fileInputRef.current.value = '';
 				}
@@ -68,7 +66,7 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 	};
 
 	const getFileName = ( url ) => {
-		if ( ! url ) {
+		if ( !url ) {
 			return '';
 		}
 		return url.split( '/' ).pop();
@@ -76,7 +74,7 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 
 	return (
 		<div className="adpresso-html5-upload-wrapper">
-			{/* Hidden Input für HTML5 Upload */}
+			{/* Hidden Input for HTML5 Upload */}
 			<input
 				type="file"
 				accept=".zip,application/zip,application/x-zip-compressed"
@@ -85,17 +83,16 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 				onChange={handleFileChange}
 			/>
 
-			{/* PREVIEW AREA (Konsistent zu ImageUploadField) */}
 			<div className="adpresso-html5-preview">
 				{isUploading && <span className="spinner is-active" style={{float: 'none', margin: 'auto'}}></span>}
 
-				{! isUploading && value ? (
+				{!isUploading && value ? (
 					<div className="adpresso-file-display">
 						<span className="dashicons dashicons-media-archive adpresso-file-icon"></span>
 						<span className="adpresso-file-name">{getFileName( value )}</span>
 					</div>
 				) : (
-					! isUploading && (
+					!isUploading && (
 						<div className="adpresso-image-placeholder">
 							{errorMsg ? <span style={{color: '#d63638'}}>{errorMsg}</span> : __( 'No ZIP file selected', 'adpresso' )}
 						</div>
@@ -103,7 +100,6 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 				)}
 			</div>
 
-			{/* ACTION BUTTONS (Konsistent zu ImageUploadField) */}
 			<div className="adpresso-html5-actions">
 				<Button
 					variant="primary"
@@ -118,7 +114,7 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 					<Button
 						variant="destructive"
 						className="adpresso-btn adpresso-btn-action"
-						isDestructive // Falls dein Button das braucht
+						isDestructive
 						onClick={() => onChange( field.id, '' )}
 						disabled={isUploading}
 					>

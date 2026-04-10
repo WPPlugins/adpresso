@@ -42,18 +42,13 @@ final class DateQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
-		// 1. Normalisiere den Input. React sendet oft ein Array, auch wenn es nur ein Range ist.
-		// Wir nehmen den ersten Eintrag, da wir (aktuell) nur eine Range unterstützen.
 		$range = is_array( $value ) && isset( $value[0] ) ? $value[0] : $value;
 
-		// Sicherheitscheck: Ist es ein gültiges Range-Objekt?
+		// Check if the range is valid
 		if ( ! is_array( $range ) || empty( $range['start'] ) || empty( $range['end'] ) ) {
 			return $query_args;
 		}
 
-		// 2. Bestimme die Spalte (post_date oder post_modified)
-		// Wir finden den Schlüssel, indem wir schauen, welcher Key in $query_args['filters']
-		// zu diesem Wert passt (ähnlich wie im MetaQueryHandler Fix).
 		$filter_key = null;
 		if ( ! empty( $query_args['filters'] ) ) {
 			foreach ( $query_args['filters'] as $k => $v ) {
@@ -66,8 +61,6 @@ final class DateQueryHandler implements QueryHandlerInterface {
 
 		$column = $this->column_map[ $filter_key ] ?? 'post_date';
 
-		// 3. Baue die date_query
-		// WP_Query date_query Dokumentation: https://developer.wordpress.org/reference/classes/wp_query/#date-parameters
 		$date_query = [
 			'column'    => $column,
 			'after'     => sanitize_text_field( $range['start'] ) . ' 00:00:00',
@@ -75,7 +68,6 @@ final class DateQueryHandler implements QueryHandlerInterface {
 			'inclusive' => true,
 		];
 
-		// 4. Füge zur bestehenden date_query hinzu (falls vorhanden)
 		if ( ! isset( $query_args['date_query'] ) ) {
 			$query_args['date_query'] = [];
 		}

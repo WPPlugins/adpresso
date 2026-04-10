@@ -267,11 +267,12 @@ class TrackingAdmin {
 			'apiNonce'    => wp_create_nonce( 'wp_rest' ),
 			'defaultView' => is_array( $default_view ) ? $default_view : null,
 			'logoUrl'     => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
+			'dateFormat'  => get_option( 'date_format' ),
+			'timeFormat'  => get_option( 'time_format' ),
+			'isPro'         => adpresso_fs()->can_use_premium_code(),
+			'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
+			'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
 		];
-
-		if ( adpresso_fs()->is_premium() ) {
-			$localise_array['isPro'] = true;
-		}
 
 		wp_localize_script( 'adpresso-analytics-app', 'adpressoAnalyticsData', $localise_array );
 

@@ -3,7 +3,6 @@
 namespace AdPresso\Fields;
 
 use AdPresso\Infrastructure\Settings;
-use AdPresso\Infrastructure\Util;
 
 /**
  * Renders all fields in the admin area.
@@ -32,13 +31,14 @@ class FieldRenderer {
 		if ( is_callable( $html ) ) {
 			$html = call_user_func( $html );
 		}
-//		$options = $field['options'] ?? [];
+
 		$options = [];
 		if ( ! empty( $field['options'] ) ) {
 			$options = $field['options'];
 		} elseif ( ! empty( $field['options_callback'] ) && is_callable( $field['options_callback'] ) ) {
 			$options = call_user_func( $field['options_callback'] );
 		}
+
 		$html_id         = $field['html_id'] ?? '';
 		$html_class      = $field['html_class'] ?? '';
 		$label           = $field['label'] ?? '';

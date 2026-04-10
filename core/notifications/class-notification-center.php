@@ -34,7 +34,11 @@ class Notification_Center {
 	}
 
 	/**
-	 * Registriert oder aktualisiert eine persistente Nachricht in der DB.
+	 * Registers or updates a persistent notification in the database.
+	 *
+	 * @param array $data
+	 *
+	 * @return void
 	 */
 	public function register( array $data ): void {
 		if ( empty( $data['slug'] ) || empty( $data['message'] ) ) {
@@ -43,7 +47,7 @@ class Notification_Center {
 
 		$user_id = $data['user_id'] ? absint( $data['user_id'] ) : null;
 
-		// Prüfe, ob genau diese Slug/User-Kombination existiert
+		// Check if the slug/user combination already exists
 		$query = $user_id
 			? $this->db->prepare( "SELECT id FROM `{$this->table}` WHERE slug = %s AND user_id = %d", $data['slug'], $user_id )
 			: $this->db->prepare( "SELECT id FROM `{$this->table}` WHERE slug = %s AND user_id IS NULL", $data['slug'] );
@@ -59,22 +63,25 @@ class Notification_Center {
 			'dismissible'     => intval( $data['dismissible'] ),
 			'user_id'         => $user_id,
 			'context'         => sanitize_key( $data['context'] ),
-			'status'          => 'active', // Setze den Status immer zurück auf 'active'
-			'dismissed_until' => null, // Setze die Dismiss-Zeit zurück
+			'status'          => 'active',
+			'dismissed_until' => null,
 		];
 
 		if ( $exists_id ) {
-			// Aktualisiere die bestehende Nachricht
 			$this->db->update( $this->table, $db_data, [ 'id' => $exists_id ] );
 		} else {
-			// Füge sie neu ein
 			$db_data['created_at'] = current_time( 'mysql' );
 			$this->db->insert( $this->table, $db_data );
 		}
 	}
 
 	/**
-	 * Holt alle aktiven (nicht verworfenen) Notices für einen User UND Standort.
+	 * Fetch all active (undismissed) notices for a user and location.
+	 *
+	 * @param string $location
+	 * @param int    $user_id
+	 *
+	 * @return array
 	 */
 	public function get_active_notices_by_location( string $location, int $user_id ): array {
 		$sql = $this->db->prepare(
@@ -89,6 +96,13 @@ class Notification_Center {
 		return $this->db->get_results( $sql );
 	}
 
+	/**
+	 * Get all dashboard notifications for a user.
+	 *
+	 * @param int|null $user_id
+	 *
+	 * @return array
+	 */
 	public function get_dashboard_notifications( ?int $user_id = null ): array {
 		$user_id = $user_id ?? get_current_user_id();
 
