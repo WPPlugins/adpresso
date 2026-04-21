@@ -8,6 +8,7 @@ use AdPresso\RuntimeDebugger;
 use AdPresso\Constants;
 use AdPresso\Factories\GroupFactory;
 use AdPresso\Entities\Group;
+use WP_Query;
 
 /**
  * Group repository class.
@@ -284,7 +285,7 @@ class GroupRepository {
 			],
 		];
 
-		$query     = new \WP_Query( $query_args );
+		$query     = new WP_Query( $query_args );
 		$group_ids = $query->posts;
 
 		if ( empty( $group_ids ) ) {

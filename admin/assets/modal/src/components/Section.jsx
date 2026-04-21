@@ -63,6 +63,7 @@ const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, av
 				entityData={entityData}
 				onSetDirty={onSetDirty}
 				fields={fields}
+				variantClass={field.class}
 			/>
 		));
 	};

@@ -51,13 +51,6 @@ class GeneralPageTypeCondition extends AbstractCondition {
 		return __( 'General Pages', 'adpresso' );
 	}
 
-	/**
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'General Pages condition', 'adpresso' );
-	}
-
 	public function get_group(): string {
 		return __( 'Meta', 'adpresso' );
 	}

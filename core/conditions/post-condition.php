@@ -20,13 +20,6 @@ class Post_Condition extends AbstractCondition {
 		return __( 'Post / Page', 'adpresso' );
 	}
 
-	/**
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'Post / Page condition', 'adpresso' );
-	}
-
 	public function get_group(): string {
 		return __( 'Content', 'adpresso' );
 	}

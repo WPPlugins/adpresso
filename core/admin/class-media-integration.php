@@ -100,8 +100,8 @@ class MediaIntegration {
 			$fields['adpresso_used_for_ad'] = [
 				'label' => __( 'AdPresso Usage', 'adpresso' ),
 				'input' => 'html',
-				'html'  => '<span class="dashicons dashicons-yes-alt" style="color:#46b450;"></span> ' . __( 'Used in AdPresso', 'adpresso' ),
-				'helps' => __( 'This attachment is currently used in one or more AdPresso items (Ads, Placements, etc.).', 'adpresso' ),
+				'html'  => '<span class="dashicons dashicons-yes-alt" style="color:#46b450;"></span> ' . 'Used in AdPresso',
+				'helps' => 'This attachment is currently used in one or more AdPresso items (Ads, Placements, etc.).',
 			];
 		}
 		return $fields;
@@ -118,10 +118,10 @@ class MediaIntegration {
 
 		$selected = Params::get()->getKey( 'adpresso_filter' );
 
-		echo '<label for="adpresso-filter" class="screen-reader-text">' . esc_html__( 'Filter by AdPresso usage', 'adpresso' ) . '</label>';
+		echo '<label for="adpresso-filter" class="screen-reader-text">' . esc_html( 'Filter by AdPresso usage' ) . '</label>';
 		echo '<select name="adpresso_filter" id="adpresso-filter">';
-		echo '<option value="">' . esc_html__( 'All Media', 'adpresso' ) . '</option>';
-		echo '<option value="adpresso_used"' . selected( $selected, 'adpresso_used', false ) . '>' . esc_html__( 'Used in AdPresso', 'adpresso' ) . '</option>';
+		echo '<option value="">' . 'All Media' . '</option>';
+		echo '<option value="adpresso_used"' . selected( $selected, 'adpresso_used', false ) . '>' . esc_html( 'Used in AdPresso' ) . '</option>';
 		echo '</select>';
 	}
 

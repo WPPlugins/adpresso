@@ -7,12 +7,12 @@
 	// --- Control (Input + Chips Wrapper) ---
 	&__control {
 		display: flex;
-		flex-wrap: wrap; // Das ist der Schlüssel! Chips brechen um.
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 0.5em;
 		padding: 0.5em 1em;
 		min-height: 4em;
-		border: 0.12em solid #757575;
+		border: 0.12em solid $color-text-grey;
 		border-radius: 0.4em;
 		cursor: text;
 		transition: border-color 0.2s ease, box-shadow 0.2s ease;
@@ -23,7 +23,7 @@
 		}
 
 		&:hover {
-			border-color: #1e1e1e;
+			border-color: $color-text-active;
 		}
 	}
 
@@ -67,8 +67,8 @@
 
 	// --- Input Field ---
 	&__input {
-		flex: 1; // Nimmt den restlichen Platz in der Zeile ein
-		min-width: 60px; // Verhindert, dass es zu klein wird
+		flex: 1;
+		min-width: 60px;
 		border: none !important;
 		box-shadow: none !important;
 		padding: 4px 0 !important;
@@ -82,22 +82,23 @@
 		}
 	}
 
-	// --- Single Value (Text statt Chip) ---
+	// --- Single Value ---
 	&__single-value {
 		flex: 1;
-		color: #1e1e1e;
+		color: $color-text;
 		margin-left: 2px;
 	}
 
 	&__clear {
-		// Style für das "X" bei Single Select
 		float: right;
 		background: none;
 		border: none;
-		color: #999;
+		color: $color-text-grey;
 		cursor: pointer;
 		font-size: 18px;
-		&:hover { color: #d63638; }
+		&:hover {
+			color: $color-text-active;
+		}
 	}
 
 	// --- Dropdown Menu ---
@@ -108,14 +109,13 @@
 		width: 100%;
 		max-height: 500px;
 		overflow-y: auto;
-		background: #fff;
-		border: 1px solid #ccc;
+		background: $color-white;
+		border: 1px solid $color-border;
 		border-top: none;
 		border-radius: 0 0 4px 4px;
 		box-shadow: 0 4px 6px rgba(0,0,0,0.1);
 		z-index: 1000;
 		margin: 0;
-		padding: 4px 0;
 		list-style: none;
 	}
 
@@ -124,12 +124,11 @@
 		cursor: pointer;
 
 		&:hover {
-			background-color: #f0f0f0; // Hover-Effekt
+			background-color: $color-divider;
 			color: $color-primary;
 		}
 	}
 
-	// --- Gruppierung ---
 	&__group {
 		padding: 0;
 	}
@@ -137,15 +136,14 @@
 	&__group-label {
 		padding: 8px 12px;
 		font-weight: 600;
-		color: #555;
+		color: $color-text-active;
 		font-size: 12px;
 		text-transform: uppercase;
-		background-color: #f9f9f9;
-		border-bottom: 1px solid #eee;
-		border-top: 1px solid #eee;
+		background-color: $color-divider;
+		border-bottom: 1px solid $color-divider;
+		border-top: 1px solid $color-divider;
 	}
 
-	// Erste Gruppe braucht keinen Border oben
 	&__group:first-child &__group-label {
 		border-top: none;
 	}
@@ -159,7 +157,7 @@
 	.is-loading, .is-empty {
 		padding: 12px;
 		text-align: center;
-		color: #757575;
+		color: $color-text-grey;
 		font-style: italic;
 	}
 }

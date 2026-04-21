@@ -12,6 +12,7 @@ use AdPresso\Infrastructure\Util;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
+use WP_REST_Server;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -37,7 +38,7 @@ class GlobalSearchHandler {
 	 */
 	public function register_routes(): void {
 		register_rest_route( 'adpresso/v1', '/search', [
-			'methods'             => \WP_REST_Server::READABLE,
+			'methods'             => WP_REST_Server::READABLE,
 			'callback'            => [ $this, 'handle_search_request' ],
 			'permission_callback' => function() {
 				return current_user_can( 'edit_posts' );

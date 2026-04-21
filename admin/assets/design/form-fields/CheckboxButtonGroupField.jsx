@@ -8,11 +8,11 @@ import CheckboxButtonGroup from '../components/CheckboxButtonGroup';
  * * Expected Value Format: An object/associative array where keys exist if checked.
  * e.g. { "administrator": "1", "editor": "1" }
  */
-const CheckboxButtonGroupField = ({ field, value, onChange }) => {
+const CheckboxButtonGroupField = ( {field, value, onChange} ) => {
 
-	const rawValues = (value && Object.keys(value).length > 0) ? value : field.default;
-	const currentValues = Array.isArray(rawValues)
-		? Object.fromEntries(rawValues.map(k => [k, '1']))
+	const rawValues = (value && Object.keys( value ).length > 0) ? value : field.default;
+	const currentValues = Array.isArray( rawValues )
+		? Object.fromEntries( rawValues.map( k => [k, '1'] ) )
 		: (rawValues || {});
 
 	return (
@@ -26,7 +26,7 @@ const CheckboxButtonGroupField = ({ field, value, onChange }) => {
 			<CheckboxButtonGroup
 				options={field.options}
 				values={currentValues}
-				onChange={(newValues) => onChange(field.id, newValues)}
+				onChange={( newValues ) => onChange( field.id, newValues )}
 				name={field.id}
 			/>
 		</FieldControl>

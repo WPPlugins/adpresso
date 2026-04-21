@@ -2,6 +2,7 @@
 
 namespace AdPresso\Core\Rest\Handlers;
 
+use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
 
 /**
@@ -72,7 +73,7 @@ final class UsedInQueryHandler implements QueryHandlerInterface {
 				if ( $placement ) {
 					$item = $placement->get_item();
 
-					if ( $item instanceof \AdPresso\Entities\Ad ) {
+					if ( $item instanceof Ad ) {
 						$ad_ids_to_include[] = $item->get_id();
 					} elseif ( $item instanceof Group ) {
 						$ad_ids = array_keys( $item->get_raw_ad_data() );

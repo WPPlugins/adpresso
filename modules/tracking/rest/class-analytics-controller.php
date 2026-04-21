@@ -4,6 +4,7 @@ namespace AdPresso\Modules\Tracking;
 
 use AdPresso\Constants;
 use WP_Error;
+use WP_Query;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -79,7 +80,7 @@ class AnalyticsController {
 			if ( delete_user_meta( $user_id, 'adpresso_stats_default_view' ) ) {
 				return new WP_REST_Response( [ 'success' => true, 'action' => 'deleted' ], 200 );
 			}
-			return new \WP_Error( 'rest_cannot_delete', __( 'Could not delete default view.', 'adpresso' ), [ 'status' => 500 ] );
+			return new WP_Error( 'rest_cannot_delete', __( 'Could not delete default view.', 'adpresso' ), [ 'status' => 500 ] );
 		}
 
 		$sanitized_params = [];
@@ -107,7 +108,7 @@ class AnalyticsController {
 			'fields'         => 'ids',
 		];
 
-		$query = new \WP_Query( $query_args );
+		$query = new WP_Query( $query_args );
 
 		$options = [
 			'ads'        => [],
@@ -140,11 +141,12 @@ class AnalyticsController {
 	 * Permission check for the analytics endpoint.
 	 *
 	 * @param WP_REST_Request $request
-	 * @return bool|\WP_Error
+	 *
+	 * @return bool|WP_Error
 	 */
-	public function permissions_check( WP_REST_Request $request ): bool|\WP_Error {
+	public function permissions_check( WP_REST_Request $request ): bool|WP_Error {
 		if ( ! current_user_can( adpresso_get_capability( 'view_analytics' ) ) ) {
-			return new \WP_Error( 'rest_forbidden', __( 'You do not have permissions to view this data.', 'adpresso' ), [ 'status' => 403 ] );
+			return new WP_Error( 'rest_forbidden', 'You do not have permissions to view this data.', [ 'status' => 403 ] );
 		}
 		return true;
 	}
@@ -203,7 +205,7 @@ class AnalyticsController {
                         WHEN SUM(stats.impressions) > 0 THEN (SUM(stats.clicks) / SUM(stats.impressions))
                         ELSE 0
                     END';
-		} elseif ( $orderby === 'viewability' && function_exists( 'adpresso_is_pro' ) && adpresso_is_pro() ) {
+		} elseif ( $orderby === 'viewability' && adpresso_fs()->is_premium() ) {
 			$orderby_sql = 'CASE
                         WHEN SUM(stats.impressions) > 0 THEN (SUM(stats.impressions_av) / SUM(stats.impressions))
                         ELSE 0
@@ -238,7 +240,7 @@ class AnalyticsController {
                           SUM(stats.clicks) as clicks,
                           SUM(stats.impressions_av) as impressions_av';
 		$join_clause     = '';
-		$group_by_clause = '';
+		$group_by_format = '';
 		$order_by_clause = sprintf( 'ORDER BY %s %s', $orderby_sql, $order );
 
 		switch ( $view_mode ) {
@@ -295,6 +297,53 @@ class AnalyticsController {
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above.
 		$results = $wpdb->get_results( $prepared_sql, ARRAY_A );
 
+		if ( $view_mode === 'date' && ! empty( $start_date ) && ! empty( $end_date ) ) {
+
+			// Rebuild results for faster access.
+			$results_by_date = [];
+			foreach ( $results as $row ) {
+				$results_by_date[ $row['date'] ] = $row;
+			}
+
+			$results = [];
+
+			// Create a new clean timeline by the group_by parameter
+			$start = new \DateTime( $start_date );
+			$end   = new \DateTime( $end_date );
+			$end->modify( '+1 day' ); // DatePeriod excludes the last day by default
+
+			$interval_string = match ( $group_by ) {
+				'week'  => 'P1W',
+				'month' => 'P1M',
+				'year'  => 'P1Y',
+				default => 'P1D',
+			};
+			$interval = new \DateInterval( $interval_string );
+			$period   = new \DatePeriod( $start, $interval, $end );
+
+			// Fill spaces with nulls
+			foreach ( $period as $dt ) {
+				$date_key = match ( $group_by ) {
+					'week'  => $dt->format( 'Y-W' ),
+					'month' => $dt->format( 'Y-m' ),
+					'year'  => $dt->format( 'Y' ),
+					default => $dt->format( 'Y-m-d' ),
+				};
+
+				if ( isset( $results_by_date[ $date_key ] ) ) {
+					$results[] = $results_by_date[ $date_key ];
+				} else {
+					// Add a dummy entry for empty days.
+					$results[] = [
+						'date'           => $date_key,
+						'impressions'    => 0,
+						'clicks'         => 0,
+						'impressions_av' => 0,
+					];
+				}
+			}
+		}
+
 		// Data enrichment (e.g., CTR calculation)
 		$data = array_map( function( $row ) {
 			$impressions    = (int) $row['impressions'];
@@ -323,7 +372,6 @@ class AnalyticsController {
 	 */
 	private function calculate_dates_from_range( string $range_key ): array {
 		$end_date   = gmdate( 'Y-m-d' );
-		$start_date = '';
 
 		switch ( $range_key ) {
 			case 'today':
@@ -373,41 +421,41 @@ class AnalyticsController {
 	public function get_collection_params(): array {
 		$params = [
 			'range'      => [
-				'description' => __( 'Date range preset key.', 'adpresso' ),
+				'description' => 'Date range preset key.',
 				'type'        => 'string',
 				'enum'        => [ 'custom', 'today', 'yesterday', 'last_7_days', 'this_month', 'last_month', 'this_quarter', 'this_year', 'last_12_months', 'last_30_days', 'ytd' ],
 				'default'     => 'last_30_days',
 			],
 			'view_mode'  => [
-				'description' => __( 'Group data by entity type.', 'adpresso' ),
+				'description' => 'Group data by entity type.',
 				'type'        => 'string',
 				'enum'        => [ 'date', 'ads', 'groups', 'placements' ],
 				'default'     => 'date',
 			],
 			'orderby'    => [
-				'description' => __( 'Column to sort by.', 'adpresso' ),
+				'description' => 'Column to sort by.',
 				'type'        => 'string',
 				'enum'        => [ 'date', 'name', 'impressions', 'clicks', 'ctr', 'impressions_av', 'viewability' ],
 				'default'     => 'impressions',
 			],
 			'order'      => [
-				'description' => __( 'Sort direction.', 'adpresso' ),
+				'description' => 'Sort direction.',
 				'type'        => 'string',
 				'enum'        => [ 'asc', 'desc' ],
 				'default'     => 'desc',
 			],
 			'start_date' => [
-				'description' => __( 'Start date for the report (YYYY-MM-DD)', 'adpresso' ),
+				'description' => 'Start date for the report (YYYY-MM-DD)',
 				'type'        => 'string',
 				'format'      => 'date',
 			],
 			'end_date'   => [
-				'description' => __( 'End date for the report (YYYY-MM-DD)', 'adpresso' ),
+				'description' => 'End date for the report (YYYY-MM-DD)',
 				'type'        => 'string',
 				'format'      => 'date',
 			],
 			'group_by'   => [
-				'description' => __( 'How to group the data.', 'adpresso' ),
+				'description' => 'How to group the data.',
 				'type'        => 'string',
 				'enum'        => [ 'day', 'week', 'month', 'year' ],
 				'default'     => 'day',

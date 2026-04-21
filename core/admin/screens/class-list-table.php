@@ -8,6 +8,7 @@ use AdPresso\Constants;
 use AdPresso\Core\Assets;
 use AdPresso\Placements\PlacementTypeRegistry;
 use AdPresso\Plugin;
+use WP_Screen;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -70,9 +71,10 @@ class ListTableViewScreen extends Screen {
 	 * Enqueues the React application's scripts and styles, and localizes data.
 	 * This is hooked into 'admin_enqueue_scripts'.
 	 *
-	 * @param string $hook_suffix The hook suffix of the current page.
+	 * @param WP_Screen|null $current_screen
+	 *
 	 */
-	public function enqueue_assets( \WP_Screen $current_screen = null ): void {
+	public function enqueue_assets( WP_Screen $current_screen = null ): void {
 		// We need the hook from add_submenu_page to check if we are on the correct page.
 		// A common pattern is to store the hook in a property when register_screen is called.
 		// For this example, we'll construct the expected hook suffix.
@@ -389,8 +391,9 @@ class ListTableViewScreen extends Screen {
 					'sortable'       => false,
 				],
 				[ 'key' => 'output', 'label' => __( 'Output', 'adpresso' ), 'defaultVisible' => true, 'sortable' => false ],
-				[ 'key' => 'ads_info', 'label' => __( 'Ads (Count/Order/Visibility)', 'adpresso' ), 'defaultVisible' => true, 'sortable' => false ],
-				[ 'key' => 'refresh', 'label' => __( 'Refresh', 'adpresso' ), 'defaultVisible' => true, 'sortable' => false ],
+				[ 'key' => 'ads_info', 'label' => __( 'Ads', 'adpresso' ), 'defaultVisible' => true, 'sortable' => false ],
+				[ 'key' => 'refresh', 'label' => __( 'Refresh', 'adpresso' ), 'defaultVisible' => false, 'sortable' => true ],
+				[ 'key' => 'visible_ads', 'label' => __( 'Concurrent ads', 'adpresso' ), 'defaultVisible' => false, 'sortable' => false ],
 				[
 					'key'            => 'author',
 					'label'          => __( 'Author', 'adpresso' ),

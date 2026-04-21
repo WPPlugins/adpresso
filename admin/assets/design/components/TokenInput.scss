@@ -40,7 +40,7 @@
 
 }
 
-// Der "x"-Button zum Entfernen eines Tokens
+// The x button to remove a token.
 .adpresso-multiselect__token-remove, .adpresso-token-input__token-remove {
 	display: flex;
 	align-items: center;
@@ -62,13 +62,13 @@
 	}
 }
 
-// Das eigentliche Text-Eingabefeld
+// The text input
 .adpresso-multiselect__input, .adpresso-token-input__input {
-	flex-grow: 1; // Nimmt den restlichen Platz in der Zeile ein
+	flex-grow: 1;
 	border: none;
 	background: transparent;
 	padding: $space-1;
-	min-width: 100px; // Verhindert, dass das Feld zu klein wird
+	min-width: 100px;
 	font-size: 1em;
 
 	&:focus {
@@ -76,7 +76,7 @@
 	}
 }
 
-// Das Dropdown-Menü
+// The Dropdown menu
 .adpresso-multiselect__dropdown, .adpresso-token-input__dropdown {
 	position: absolute;
 	top: 100%;
@@ -91,21 +91,19 @@
 	box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
 	max-height: 250px;
 	overflow-y: auto;
-	z-index: 1000; // Stellt sicher, dass es über anderen Elementen liegt
+	z-index: 1000;
 }
 
-// Eine einzelne Option im Dropdown
 .adpresso-multiselect__option, .adpresso-token-input__option {
 	padding: $space-3 $space-4;
 	cursor: pointer;
 	transition: background-color 0.1s ease;
 
 	&:hover {
-		background-color: $color-primary-light;
+		background-color: $color-divider;
 	}
 }
 
-// Spezielle Zustände für das Dropdown
 .adpresso-multiselect__dropdown .adpresso-token-input__dropdown {
 	.is-loading,
 	.is-empty {

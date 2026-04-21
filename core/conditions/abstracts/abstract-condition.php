@@ -5,6 +5,7 @@ namespace AdPresso\Conditions\Abstracts;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
 use Closure;
+use LogicException;
 
 /**
  * Abstract base class for all Conditions.
@@ -40,7 +41,7 @@ abstract class AbstractCondition implements ConditionInterface {
 	 */
 	public function get_id(): string {
 		if ( empty( $this->id ) ) {
-			throw new \LogicException( sprintf( 'Condition class %s must define the protected $id property.', static::class ) );
+			throw new LogicException( sprintf( 'Condition class %s must define the protected $id property.', static::class ) );
 		}
 		return $this->id;
 	}
@@ -52,17 +53,10 @@ abstract class AbstractCondition implements ConditionInterface {
 	 */
 	public function get_label(): string {
 		if ( empty( $this->label ) ) {
-			throw new \LogicException( sprintf( 'Condition class %s must define the protected $label property.', static::class ) );
+			throw new LogicException( sprintf( 'Condition class %s must define the protected $label property.', static::class ) );
 		}
 		return $this->label;
 	}
-
-	/**
-	 * Returns the detailed label for the condition.
-	 *
-	 * @return string
-	 */
-	abstract public function get_label_detailed(  ): string;
 
 	/**
 	 * Returns the group this condition belongs to for UI organization.
@@ -71,7 +65,7 @@ abstract class AbstractCondition implements ConditionInterface {
 	 */
 	public function get_group(): string {
 		if ( empty( $this->group ) ) {
-			throw new \LogicException( sprintf( 'Condition class %s must define the protected $group property.', static::class ) );
+			throw new LogicException( sprintf( 'Condition class %s must define the protected $group property.', static::class ) );
 		}
 		return $this->group;
 	}

@@ -11,7 +11,7 @@
  * @wordpress-plugin
  * Plugin Name:       AdPresso
  * Description:       Manage and optimize your ads in WordPress
- * Version:           0.9.7
+ * Version:           0.9.8
  * Plugin URI:        https://wpadpresso.com
  * Author:            AdPresso
  * Text Domain:       adpresso
@@ -31,12 +31,17 @@ if ( !defined( 'ABSPATH' ) ) {
 if ( defined( 'ADPRESSO_FILE' ) ) {
     return;
 }
-define( 'ADPRESSO_FILE', __FILE__ );
-define( 'ADPRESSO_VERSION', '0.9.7' );
+const ADPRESSO_FILE = __FILE__;
+const ADPRESSO_VERSION = '0.9.8';
 require_once __DIR__ . '/includes/class-autoloader.php';
 Autoloader::get()->initialize();
 if ( !function_exists( 'adpresso_fs' ) ) {
-    function adpresso_fs() {
+    /**
+     * Freemius SDK.
+     *
+     * @return Freemius
+     */
+    function adpresso_fs() : Freemius {
         global $adpresso_fs;
         if ( !isset( $adpresso_fs ) ) {
             // Activate multisite network integration.
@@ -45,7 +50,7 @@ if ( !function_exists( 'adpresso_fs' ) ) {
             }
             // Include Freemius SDK.
             // SDK is auto-loaded through Composer
-            $adpresso_fs = fs_dynamic_init( array(
+            $adpresso_fs = fs_dynamic_init( [
                 'id'               => '20563',
                 'slug'             => 'adpresso',
                 'premium_slug'     => 'adpresso',
@@ -55,14 +60,14 @@ if ( !function_exists( 'adpresso_fs' ) ) {
                 'premium_suffix'   => 'Pro',
                 'has_addons'       => false,
                 'has_paid_plans'   => true,
-                'menu'             => array(
+                'menu'             => [
                     'slug'    => 'adpresso',
                     'contact' => false,
                     'support' => false,
-                ),
+                ],
                 'is_live'          => true,
                 'is_org_compliant' => true,
-            ) );
+            ] );
         }
         return $adpresso_fs;
     }

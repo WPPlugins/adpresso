@@ -34,7 +34,7 @@ $options = $options ?? [];
 		<?php foreach ( $options as $option ) : ?>
 			<?php
 			$is_disabled = $disabled ?: ($option['disabled'] ?? false);
-			$is_active   = (string) $value === (string) $option['key'];
+			$is_active   = $value === (string) $option['key'];
 			$class_names = 'adpresso-button-group__button';
 			if ( $is_active ) {
 				$class_names .= ' is-active';

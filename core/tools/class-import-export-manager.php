@@ -81,7 +81,7 @@ class ImportExportManager {
 					<?php wp_nonce_field( 'adpresso_export_nonce', 'adpresso_export_nonce_field' ); ?>
 
 					<p><strong><?php esc_html_e( 'Select data to export:', 'adpresso' ); ?></strong></p>
-					<div class="adpresso-export-toggles" style="margin-bottom: 20px;">
+					<div class="adpresso-export-toggles">
 						<?php
 						foreach ( $export_options as $key => $label ) {
 							$id              = 'adpresso_export_' . $key;

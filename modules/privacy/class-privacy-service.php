@@ -126,7 +126,6 @@ class PrivacyService {
 		// as they typically do not load external scripts or set tracking pixels
 		// that would require consent.
 		$allowed_privacy_types = apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] );
-		$item_type             = null;
 
 		if ( $item instanceof Ad ) {
 			$item_type = $item->get_type();

@@ -4,7 +4,6 @@ namespace AdPresso\Admin\Metaboxes;
 
 use AdPresso\Constants;
 use AdPresso\Infrastructure\ParamsHandler;
-use Exception;
 
 /**
  * Displays the placement type section.
@@ -55,7 +54,6 @@ class Placement_Type_Box extends AbstractMetaboxHandler {
 	 *
 	 * @param int $post_id The ID of the post being saved.
 	 *
-	 * @throws Exception
 	 * @internal This method should not be called directly. Security checks (nonce verification,
 	 *           capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 *

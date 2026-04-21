@@ -12,7 +12,7 @@ use AdPresso\Plugin;
  * @param bool $process_data
  *
  * @return Ad|null
- * @throws Exception
+
  */
 function adpresso_get_ad( int $post_id, bool $process_data = true ): ?Ad {
 	if ( get_post_type( $post_id ) !== Constants::POST_TYPE_AD ) {

@@ -3,7 +3,6 @@
 namespace AdPresso\Placements\Types;
 
 use AdPresso\Interfaces\PlacementTypeInterface;
-use Exception;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -102,7 +101,6 @@ class Manual implements PlacementTypeInterface {
 	 * Registers the placement shortcode.
 	 *
 	 * @return void
-	 * @throws Exception
 	 */
 	public function register_misc(): void {
 		add_shortcode( 'adpresso_placement', function( $attributes ) {

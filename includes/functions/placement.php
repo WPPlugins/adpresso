@@ -19,7 +19,7 @@ if ( ! function_exists( 'adpresso_the_placement' ) ) {
 	 * @param bool $return
 	 *
 	 * @return string
-	 * @throws Exception
+
 	 */
 	function adpresso_the_placement( $placement_id, bool $return = false ): string {
 		$output = FrontendHooks::render_manual_placement( absint( $placement_id ), 'shortcode' );

@@ -5,6 +5,7 @@ namespace AdPresso\Core\Rest;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
+use WP_User_Query;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -100,7 +101,7 @@ class FilterOptionsController {
 		$include_ids = array_map( 'intval', $include_ids ?? [] );
 
 		if ( ! empty( $include_ids ) ) {
-			$include_query = new \WP_User_Query( [
+			$include_query = new WP_User_Query( [
 				'fields'  => [ 'ID', 'display_name' ],
 				'include' => $include_ids,
 				'number'  => count( $include_ids ),
@@ -130,7 +131,7 @@ class FilterOptionsController {
 			$search_args['order']   = 'ASC';
 		}
 
-		$search_query = new \WP_User_Query( $search_args );
+		$search_query = new WP_User_Query( $search_args );
 		$search_users = $search_query->get_results();
 
 		foreach ( $search_users as $user ) {

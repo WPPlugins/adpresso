@@ -11,7 +11,6 @@ use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\AdTypeInterface;
-use Exception;
 
 /**
  * HTML ad type. Contains textarea, tinymce, and Gutenberg block editor.
@@ -212,7 +211,6 @@ class Html implements AdTypeInterface {
 	 * @param ParamsHandler $params_handler
 	 *
 	 * @return void
-	 * @throws Exception
 	 * @internal   This method should not be called directly. Security checks (nonce verification,
 	 *             capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 */

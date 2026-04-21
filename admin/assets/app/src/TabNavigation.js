@@ -19,7 +19,9 @@ const TabNavigation = ( {currentTab, setCurrentTab, counts, handleSwitchToTrash}
 	const handleAddNew = ( tabId ) => {
 		const event = new CustomEvent( 'adpresso:openEditModal', {
 			bubbles: true,
+			mode: 'edit-entity',
 			detail:  {
+				mode: 'edit-entity',
 				entityType: tabId,
 				entityId:   0
 			}

@@ -262,7 +262,7 @@ final class AssetMaskingAdmin {
 		$assets_service = Plugin::get()->globals[ Assets::class ];
 		$assets_to_mask = $assets_service->get_disguisable_assets();
 
-		foreach ( $assets_to_mask as $handle => $asset_data ) {
+		foreach ( $assets_to_mask as $asset_data ) {
 			$original_path = $asset_data['path'] ?? null;
 			if ( ! $original_path || ! $wp_filesystem->is_file( $original_path ) ) {
 				continue;

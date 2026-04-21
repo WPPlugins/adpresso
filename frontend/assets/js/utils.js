@@ -76,8 +76,8 @@ window.AdPresso = window.AdPresso || {};
 		const alignment = adConfig.layout_styles || '';
 
 		const attrs = {
-			class:                cssClasses,
-			style:                `${inlineCss} ${alignment}`.trim(),
+			class:                   cssClasses,
+			style:                   `${inlineCss} ${alignment}`.trim(),
 			[`data-${prefix}-item`]: adId
 		};
 
@@ -110,7 +110,9 @@ window.AdPresso = window.AdPresso || {};
 	 */
 	function renderDummyAd( config, prefix, context ) {
 		if ( !config.imageUrl ) {
-			if ( IS_DEBUG_MODE ) console.error( 'AdPresso Utils: Missing imageUrl for Dummy Ad', config );
+			if ( IS_DEBUG_MODE ) {
+				console.error( 'AdPresso Utils: Missing imageUrl for Dummy Ad', config );
+			}
 			return null;
 		}
 
@@ -163,11 +165,11 @@ window.AdPresso = window.AdPresso || {};
 			imgAttrs.height = config.height;
 		}
 
-		if ( config.imageSizes && Object.keys( config.imageSizes ).length > 0 ) {
-			const srcsetParts = Object.values( config.imageSizes ).filter( val => typeof val === 'string' && val );
-			if ( srcsetParts.length > 0 ) {
-				imgAttrs.srcset = srcsetParts.join( ', ' );
-			}
+		if ( config.srcset ) {
+			imgAttrs.srcset = config.srcset;
+		}
+		if ( config.sizes ) {
+			imgAttrs.sizes = config.sizes;
 		}
 
 		const img = createElement( 'img', imgAttrs );
@@ -218,7 +220,9 @@ window.AdPresso = window.AdPresso || {};
 				}
 				return fragment;
 			} catch ( e ) {
-				if ( IS_DEBUG_MODE ) console.error( 'AdPresso Utils: Error parsing raw HTML.', e );
+				if ( IS_DEBUG_MODE ) {
+					console.error( 'AdPresso Utils: Error parsing raw HTML.', e );
+				}
 				return null;
 			}
 		}
@@ -343,9 +347,9 @@ window.AdPresso = window.AdPresso || {};
 
 		// Attributes of the Wrappers (Level 1)
 		const attrs = {
-			class: cssClasses,
-			style: `${inlineCss} ${alignment}`.trim(),
-			[`data-${prefix}-wrap`]: config.public_id,
+			class:                       cssClasses,
+			style:                       `${inlineCss} ${alignment}`.trim(),
+			[`data-${prefix}-wrap`]:     config.public_id,
 			[`data-${prefix}-instance`]: generateInstanceHash()
 		};
 

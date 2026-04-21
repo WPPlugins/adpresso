@@ -32,15 +32,6 @@ class ParentPageCondition extends AbstractCondition {
 	}
 
 	/**
-	 * Returns the detailed label for the condition.
-	 *
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'Parent Page Condition', 'adpresso' );
-	}
-
-	/**
 	 * Returns the group this condition belongs to for UI organization.
 	 *
 	 * @return string

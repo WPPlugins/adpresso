@@ -35,11 +35,11 @@ final class AdminNotices {
 	 */
 	public function handle_dismiss_notice(): void {
 		if ( ! check_ajax_referer( self::DISMISS_NONCE_ACTION, 'nonce', false ) ) {
-			wp_send_json_error( [ 'message' => __( 'Security check failed.', 'adpresso' ) ], 403 );
+			wp_send_json_error( [ 'message' => 'Security check failed.' ], 403 );
 		}
 
 		if ( ! current_user_can( 'edit_posts' ) ) {
-			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
+			wp_send_json_error( [ 'message' => 'Permission denied.' ], 403 );
 		}
 
 		// Save the dismissal status for the current user.

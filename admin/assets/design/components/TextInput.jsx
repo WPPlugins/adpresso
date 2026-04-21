@@ -1,4 +1,4 @@
-import { Input } from '@headlessui/react';
+import {Input} from '@headlessui/react';
 
 /**
  * A headless-based Text Input component.
@@ -13,30 +13,29 @@ import { Input } from '@headlessui/react';
  * @param onIconClick
  * @param {object} props - Any other props passed to the input.
  */
-const TextInput = ({
-					   value,
-					   onChange,
-					   placeholder,
-					   className = '',
-					   type = 'text',
-					   icon = null,
-					   onIconClick,
-					   ...props
-				   }) => {
+const TextInput = ( {
+						value,
+						onChange,
+						placeholder,
+						className = '',
+						type = 'text',
+						icon = null,
+						onIconClick,
+						...props
+					} ) => {
 	const inputElement = (
 		<Input
 			type={type}
 			className={icon ? 'adpresso-input-reset' : `adpresso-input ${className}`}
 			value={value || ''}
-			onChange={(e) => onChange(e.target.value)}
+			onChange={( e ) => onChange( e.target.value )}
 			placeholder={placeholder}
 			autoComplete="off"
 			{...props}
 		/>
 	);
 
-	// Wenn kein Icon da ist, rendern wir nur das Input (wie bisher)
-	if (!icon) {
+	if ( !icon ) {
 		return inputElement;
 	}
 

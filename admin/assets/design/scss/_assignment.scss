@@ -1,6 +1,5 @@
 @use '../scss/_variables.scss' as *;
 
-
 .adpresso-modal-sections .adpresso-modal-section .adpresso-modal-section-fields .adpresso-assignment__section-header .adpresso-input {
 	width: 100%;
 }
@@ -23,7 +22,7 @@
 
 	&:has(.adpresso-card--context.is-active) {
 		border-color: $color-primary;
-		background-color: #eff7f9;
+		background-color: $color-primary-superlight;
 	}
 
 	.adpresso-assignment__section-header {
@@ -51,19 +50,19 @@
 }
 
 .adpresso-card {
-	// Grundzustand: neutral (Stage 1)
+	// First state. Neutral, stage 1
 	transition: background-color .15s ease, border-color .15s ease, box-shadow .15s ease;
 
-	// Alle klickbaren Context-Cards (Singular + Groups)
+	// All clickable context-cards (singular + groups)
 	&.adpresso-card--context {
 		cursor: pointer;
-		background-color: #eee;
-		border-color: #aaa;
+		background-color: $color-divider;
+		border-color: $color-icon;
 
 		.adpresso-card__title,
 		.adpresso-card__meta,
 		.adpresso-card__chevron {
-			color: #aaa;
+			color: $color-icon;
 		}
 
 		&:hover:not(.is-active):not(.is-disabled) {
@@ -99,7 +98,7 @@
 	background-color: $color-white;
 
 	&.is-assigned {
-		background-color: #FCF7EF;
+		background-color: $color-accent-superlight;
 		border-color: $color-accent;
 
 		.adpresso-card__title {
@@ -123,14 +122,14 @@
 	background-color: $color-accent;
 }
 
-// Placement Cards dürfen niemals Stage-3 bekommen
+// Placement cards are never stage 3
 .adpresso-card--placement.is-active {
-	// bewusst leer oder Debug-Farbe, falls versehentlich gesetzt
+
 }
 
 
 .adpresso-assignment__column--target {
 	.adpresso-assignment__section {
-		background-color: #eff7f9;
+		background-color: $color-primary-superlight;
 	}
 }

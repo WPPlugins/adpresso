@@ -2,7 +2,6 @@
 
 namespace AdPresso\Admin\Settings\Tabs;
 
-use AdPresso\Constants;
 use AdPresso\Infrastructure\Util;
 
 defined( 'ABSPATH' ) || exit;

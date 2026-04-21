@@ -144,6 +144,10 @@
 .adpresso-tooltip-wrapper {
 	position: relative;
 	cursor: pointer;
+
+	&.adpresso-help {
+		cursor: help;
+	}
 }
 
 p.description {
@@ -364,25 +368,31 @@ p.description {
 	.adpresso-tab-item {
 		justify-content: center;
 
-		&.adpresso-settings-back, &.adpresso-settings-heading {
-			background-color: #eff7f9;
+		&.adpresso-settings-back, &.adpresso-settings-heading, &.adpresso-settings-arrow {
+			border-bottom-color: $color-primary;
+			color: $color-primary;
+		}
+
+		&.adpresso-settings-arrow {
+			margin-right: -1em;
+
+			> a {
+				display: flex;
+				align-items: center;
+				height: 40px;
+				width: 40px;
+				color: $color-primary;
+			}
 		}
 
 		&.adpresso-settings-heading {
-			border-bottom-color: $color-primary;
-			color: $color-primary;
+			background-color: #eff7f9;
 			cursor: auto;
 
 			&:hover, &:focus {
 				border-bottom-color: $color-primary;
 			}
 
-			> a {
-				height: 2em;
-				width: 2em;
-				margin-right: 2em;
-				color: $color-primary;
-			}
 		}
 	}
 }
@@ -462,7 +472,7 @@ p.description {
 
 		&::before {
 			content: "\f139"; // dashicons-arrow-right-alt2
-			font-family: dashicons;
+			font-family: dashicons, serif;
 			font-size: 2em;
 			color: $color-text;
 			transition: transform 0.2s ease-in-out;
@@ -743,6 +753,10 @@ body {
 
 	&.adpresso-color-error {
 		color: $color-graph-five;
+	}
+
+	&.adpresso-color-grey {
+		color: $color-text-grey;
 	}
 }
 

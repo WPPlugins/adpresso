@@ -42,7 +42,9 @@ class Condition_Registry {
 	 *
 	 * @param ConditionInterface $condition The condition to register.
 	 *
-	 * @throws Exception Throws an exception if a condition with the same ID is already registered.
+	 * Throws an exception if a condition with the same ID is already registered.
+	 *
+	 * @throws Exception
 	 */
 	public function register_condition( ConditionInterface $condition ): void {
 		$id = $condition->get_id();

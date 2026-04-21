@@ -6,7 +6,7 @@ const ToggleField = ({ field, value, onChange }) => {
 		<FieldControl id={field.id} help={field.description} link={field.link} className={field.depends_on ? 'adpresso-field-control__child' : undefined}>
 			<Toggle
 				label={field.label}
-				enabled={Boolean(Number(value))} // Konvertiere den Wert sicher in einen Boolean
+				enabled={Boolean(Number(value))}
 				setEnabled={(newValue) => onChange(field.id, newValue)}
 			/>
 		</FieldControl>

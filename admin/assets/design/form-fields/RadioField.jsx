@@ -1,12 +1,12 @@
-import { RadioControl } from '@wordpress/components';
+import {RadioControl} from '@wordpress/components';
 import FieldControl from '../components/FieldControl';
 
-const RadioField = ({ field, value, onChange }) => {
-	// Transformiere die Optionen in das von RadioControl erwartete Format
-	const radioOptions = Object.entries(field.options || {}).map(([optionValue, optionLabel]) => ({
+const RadioField = ( {field, value, onChange} ) => {
+	// Transform the options in the format expected by RadioControl
+	const radioOptions = Object.entries( field.options || {} ).map( ( [optionValue, optionLabel] ) => ({
 		value: optionValue,
-		label: optionLabel,
-	}));
+		label: optionLabel
+	}) );
 
 	return (
 		<FieldControl
@@ -17,7 +17,7 @@ const RadioField = ({ field, value, onChange }) => {
 			<RadioControl
 				selected={value}
 				options={radioOptions}
-				onChange={(newValue) => onChange(field.id, newValue)}
+				onChange={( newValue ) => onChange( field.id, newValue )}
 			/>
 		</FieldControl>
 	);

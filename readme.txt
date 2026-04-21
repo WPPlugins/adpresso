@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
 Tested up to: 6.9
-Stable tag: 0.9.7
+Stable tag: 0.9.8
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -48,7 +48,8 @@ Managing your ads becomes smooth with a well-conceived UI that helps you maintai
 
 AdPresso lets you automatically inject ads into your website using a wide range of placements, with no coding or manual content editing required. You can manage these time-saving placements centrally, giving you a clear overview of your entire ad setup. While you always have the option to insert ads manually, our auto-injection is the key to perfectly positioning your ads while saving you valuable time.
 
-* Inject ads at the top or bottom of post content, in the sidebar, footer, or header* All ad networks: e.g., Amazon, Google AdSense, Ezoic, Booking.com, AWIN, Tradedoubler, Mediavine, Infolinks
+* Inject ads at the top or bottom of post content, in the sidebar, footer, or header
+* All ad networks: e.g., Amazon, Google AdSense, Ezoic, Booking.com, AWIN, Tradedoubler, Mediavine, Infolinks
 * Inject ads within content after any specific paragraph, headline, image, or other HTML element
 
 **Targeting**
@@ -74,6 +75,18 @@ If you have questions or need assistance with the free AdPresso plugin, we're he
 If you have an active AdPresso Pro license, you get a full year of premium support in addition to all updates. For dedicated and priority assistance, please reach out directly to our customer support team through your specific contact channel. Feel free to also use this channel for any pre-sale questions you may have.
 
 == Changelog ==
+
+= 0.9.8 =
+- Feature: add refresh feature for groups
+- Feature: add single appearance option for ads
+- Improvement: add label waterfall mechanism for ads
+- Improvement: check correct pub-ID in ads.txt on AdSense tab
+- Improvement: remove AdSense auto-generated IDs on entity delete
+- Improvement: add sizes and srcset to image ad type
+- Improvement: optimize uninstall routines
+- Improvement: optimize hovers, colors, and styles
+- Fix: correct AdSense Auto Ads creation
+- Fix: hide drafted ads, groups, and placements
 
 = 0.9.7 =
 - Feature: add Above Title placement

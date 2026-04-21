@@ -37,7 +37,6 @@ const PositioningField = ({ field, value, onChange }) => {
 										className="adpresso-ad-positioning-position-optio"
 									/>
 									<div className="adpresso-ad-positioning-position-ico" title={option.title}>
-										{/* <YourSvgIconComponent /> */}
 										<span>{option.title}</span>
 									</div>
 								</label>

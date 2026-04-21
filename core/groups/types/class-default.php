@@ -17,7 +17,7 @@ class DefaultGroup {
 	}
 
 	public function get_label(): string {
-		return __( 'Default Group Type for all ads)', 'adpresso' );
+		return 'Default Group Type for all ads';
 	}
 
 	public function get_description(): string {
@@ -82,7 +82,11 @@ class DefaultGroup {
 
 		// Calculate the score.
 		foreach ( $valid_ads as $ad_id => $ad_object ) {
-			$weight = (int) ( $raw_ad_data[ $ad_id ] ?? 1 );
+			if ( ! $ad_object->can_be_displayed() ) {
+				$group->log_decision( $ad_id, 'rejected_display_once', 'Ad already rendered (Display Once limit reached).' );
+				continue;
+			}
+			$weight = ( $raw_ad_data[ $ad_id ] ?? 1 );
 			$weight = max( 1, $weight ); // secure against division by zero.
 
 			if ( $is_random ) {
@@ -146,6 +150,7 @@ class DefaultGroup {
 			}
 		}
 
+		$group->last_rendered_ads = $selected_ads;
 		return $selected_ads;
 	}
 
@@ -159,6 +164,59 @@ class DefaultGroup {
 	 * @return string
 	 */
 	private function render_ads_html( array $selected_ads, Group $group, array $context ): string {
+		$placement_id = $context['placement_id'] ?? 0;
+
+		$placement = $context['placement'] ?? null;
+		if(!$placement) {
+			$placement    = $placement_id ? adpresso_get_placement_repository()->get( $placement_id ) : null;
+		}
+
+
+		// --- 1. LABEL KASKADEN BERECHNUNG ---
+		$labels          = [];
+		$global_label    = \AdPresso\Infrastructure\Settings::get_setting( 'ad_label_text', __( 'Advertisement', 'adpresso' ) );
+		$placement_label = $placement ? $placement->get_meta( 'label_override', '' ) : '';
+
+		foreach ( $selected_ads as $ad ) {
+			$ad_label = $ad->get_meta( 'label_override', '' );
+			if ( ! empty( $ad_label ) ) {
+				$labels[ $ad->get_id() ] = $ad_label;
+			} elseif ( ! empty( $placement_label ) ) {
+				$labels[ $ad->get_id() ] = $placement_label;
+			} else {
+				$labels[ $ad->get_id() ] = $global_label;
+			}
+		}
+
+		$unique_labels = array_unique( $labels );
+		$is_mixed      = count( $unique_labels ) > 1;
+
+		// Wir injizieren unser Wissen direkt in das Placement-Objekt für den Wrapper!
+		if ( $placement ) {
+			if ( $is_mixed ) {
+				$placement->suppress_label = true;
+			} elseif ( count( $unique_labels ) === 1 ) {
+				$placement->unified_label = reset( $unique_labels );
+			}
+		}
+
+		// --- 2. HELFER FÜR INDIVIDUELLE LABELS ---
+		$render_label_html = function( $ad_id ) use ( $is_mixed, $labels ) {
+			if ( ! $is_mixed || ! \AdPresso\Infrastructure\Settings::get_setting( 'ad_label', false ) ) {
+				return '';
+			}
+			$label = $labels[ $ad_id ] ?? '';
+			if ( empty( $label ) ) {
+				return '';
+			}
+
+			$allow_html = (bool) \AdPresso\Infrastructure\Settings::get_setting( 'ad_label_allow_html', false );
+			$prefix     = sanitize_html_class( \AdPresso\Infrastructure\Settings::get_setting( 'frontend_prefix', \AdPresso\Constants::DEFAULT_FRONTEND_PREFIX ) );
+
+			$label_output = $allow_html ? wp_kses_post( $label ) : esc_html( $label );
+			return sprintf( '<div class="%s-label" style="margin-bottom:5px;">%s</div>', $prefix, $label_output );
+		};
+
 		$output_mode = $group->get_meta( 'output', 'default' );
 		$output_html = '';
 
@@ -182,7 +240,8 @@ class DefaultGroup {
 				);
 
 				foreach ( $ads_to_render as $ad ) {
-					$output_html .= '<div class="adpresso-grid-item">' . $this->render_single_ad( $ad, $context ) . '</div>';
+					$inner = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
+					$output_html .= '<div class="adpresso-grid-item">' . $inner . '</div>';
 				}
 				$output_html .= '</div>';
 
@@ -195,7 +254,8 @@ class DefaultGroup {
 			default:
 				// Default output as a sequence.
 				foreach ( $selected_ads as $ad ) {
-					$output_html .= '<div class="adpresso-group-item">' . $this->render_single_ad( $ad, $context ) . '</div>';
+					$inner = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
+					$output_html .= '<div class="adpresso-group-item">' . $inner . '</div>';
 				}
 				break;
 		}

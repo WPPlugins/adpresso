@@ -120,11 +120,10 @@ $spacing-unit: 1rem; // Base spacing unit
 	gap: 1em;
 	width: 100%;
 	justify-content: space-between;
-	padding: 1em;
 	background-color: #fcf7ef;
 	border: calc(0.12em * $font-size-rate) solid #D88200;
 	border-radius: 0.5em;
-	padding-right: 5em;
+	padding: 1em 5em 1em 1em;
 	position: relative;
 
 	.adpresso-condition-part {

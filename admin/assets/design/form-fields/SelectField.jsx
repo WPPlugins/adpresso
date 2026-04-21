@@ -1,50 +1,49 @@
-import { useEffect } from '@wordpress/element';
+import {useEffect} from '@wordpress/element';
 import FieldControl from '../components/FieldControl';
 import Select from '../components/Select';
 
-const SelectField = ({ field, value, onChange, variantClass }) => {
+const SelectField = ( {field, value, onChange, variantClass} ) => {
 
-	// 1. Smarter Mapper: Erkennt automatisch, ob es flache Optionen oder Gruppen sind
-	const selectOptions = Object.keys(field.options || {}).map((key) => {
+	// Detects if we have flat options or groups
+	const selectOptions = Object.keys( field.options || {} ).map( ( key ) => {
 		const item = field.options[key];
 
-		// Wenn 'item' ein Objekt ist, handelt es sich um eine Gruppe (Optgroup)
-		if (typeof item === 'object' && item !== null && !Array.isArray(item)) {
+		// if 'item' is an object, it is a group (optgroup)
+		if ( typeof item === 'object' && item !== null && !Array.isArray( item ) ) {
 			return {
-				label: key, // Der Name der Gruppe (z.B. "Überschriften")
-				options: Object.entries(item).map(([val, label]) => ({
+				label:   key,
+				options: Object.entries( item ).map( ( [val, label] ) => ({
 					value: val,
-					label: label,
-				}))
+					label: label
+				}) )
 			};
 		}
 
-		// Andernfalls ist es eine normale, flache Option
 		return {
 			value: key,
-			label: item,
+			label: item
 		};
-	});
+	} );
 
-	// Data State synchronisieren
-	useEffect(() => {
-		if (value === undefined && field.default !== undefined) {
-			onChange(field.id, field.default);
+	// Synchronise data state
+	useEffect( () => {
+		if ( value === undefined && field.default !== undefined ) {
+			onChange( field.id, field.default );
 		}
-	}, [value, field.default, field.id, onChange]);
+	}, [value, field.default, field.id, onChange] );
 
-	// 2. Smarter Finder: Sucht den ausgewählten Wert auch in Gruppen
+	// Search the value, even in groups
 	let selectedOption = null;
-	if (value !== undefined) {
-		// Zuerst auf der flachen Ebene suchen
-		selectedOption = selectOptions.find(opt => String(opt.value) === String(value));
+	if ( value !== undefined ) {
+		// First on the flat level
+		selectedOption = selectOptions.find( opt => String( opt.value ) === String( value ) );
 
-		// Wenn nicht gefunden, in den Gruppen suchen
-		if (!selectedOption) {
-			for (const group of selectOptions) {
-				if (group.options) {
-					const foundInGroup = group.options.find(opt => String(opt.value) === String(value));
-					if (foundInGroup) {
+		// If not found, search in groups
+		if ( !selectedOption ) {
+			for ( const group of selectOptions ) {
+				if ( group.options ) {
+					const foundInGroup = group.options.find( opt => String( opt.value ) === String( value ) );
+					if ( foundInGroup ) {
 						selectedOption = foundInGroup;
 						break;
 					}
@@ -53,8 +52,8 @@ const SelectField = ({ field, value, onChange, variantClass }) => {
 		}
 	}
 
-	const handleSelectChange = (selectedObject) => {
-		onChange(field.id, selectedObject.value);
+	const handleSelectChange = ( selectedObject ) => {
+		onChange( field.id, selectedObject.value );
 	};
 
 	return (

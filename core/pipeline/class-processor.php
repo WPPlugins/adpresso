@@ -12,7 +12,6 @@ use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\RuntimeDebugger;
-use Exception;
 
 /**
  * Orchestrates the retrieval of processed placement data for output.
@@ -34,7 +33,6 @@ class AdPipelineProcessor {
 	 * Structure (SSR or JS-Config) for all valid placements.
 	 *
 	 * @return array Array [placement_id => ['output_mode'=>..., 'content'=>..., 'config'=>...]]
-	 * @throws Exception
 	 */
 	public function process_context(): array {
 		$output     = [];
@@ -73,7 +71,6 @@ class AdPipelineProcessor {
 	 * @param Placement $placement The already processed placement object.
 	 *
 	 * @return array|null Output data or null if there is nothing to output.
-	 * @throws Exception
 	 */
 	private function _prepare_placement_output( Placement $placement ): ?array {
 
@@ -94,6 +91,12 @@ class AdPipelineProcessor {
 		$item = $placement->get_item();
 		if ( ! $item instanceof Ad && ! $item instanceof Group ) {
 			return null;
+		}
+
+		if ( ! $item->can_be_displayed() ) {
+			$item->is_backend_valid = false;
+			$item->skip_reason      = 'Display limit reached or item invalid.';
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Item #{$item->get_id()} blocked by can_be_displayed()." );
 		}
 
 		$is_item_valid          = ( $item->is_backend_valid );
@@ -177,9 +180,10 @@ class AdPipelineProcessor {
 		} else {
 			// SSR path
 			$inner_ssr_content = '';
-			$render_context = [
-				'placement_id' => $placement_id,
-				'is_raw_output' => ! $placement->should_wrap()
+			$render_context    = [
+				'placement_id'  => $placement_id,
+				'placement' => $placement,
+				'is_raw_output' => ! $placement->should_wrap(),
 			];
 			if ( $is_item_valid ) {
 				$inner_ssr_content = $item->render_ssr( $render_context );
@@ -223,6 +227,8 @@ class AdPipelineProcessor {
 				return null;
 			}
 		}
+
+		$item->mark_as_rendered();
 
 		return $output_data;
 	}
@@ -290,7 +296,7 @@ class AdPipelineProcessor {
 	 *
 	 * @return Entity|null
 	 *
-	 * @throws Exception
+
 	 */
 	private function get_global_fallback_entity( int $current_item_id ): ?Entity {
 		$fallback_id = absint( Settings::get_setting( 'general_fallback', 0 ) );

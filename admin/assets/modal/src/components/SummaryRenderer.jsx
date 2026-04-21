@@ -22,7 +22,7 @@ const SummaryRenderer = ({ section, allMetaData, entityData, i18n, availableCond
 	}
 
 	// Render a fallback message if no summary function is defined for this section
-	return <em style={{ color: '#999' }}>{__('No summary available.', 'adpresso')}</em>;
+	return <em className="adpresso-text adpresso-color-grey">{__('No summary available.', 'adpresso')}</em>;
 };
 
 export default SummaryRenderer;

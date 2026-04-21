@@ -55,7 +55,7 @@
 			if ( IS_DEBUG_MODE ) {
 				console.log( 'Placement Ready' );
 			}
-			const {placementId, controller, adsToRenderConfigs, placeholderElement} = event.detail;
+			const {placementId, controller, adsToRenderConfigs, placeholderElement, isRefresh = false} = event.detail;
 			const config = controller.config; // Placement-Config
 			const itemConfig = controller.itemConfig;
 			const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
@@ -87,7 +87,7 @@
 				return;
 			}
 
-			if ( !placeholderElement || !placeholderElement.parentNode ) {
+			if ( !isRefresh && (!placeholderElement || !placeholderElement.parentNode) ) {
 				if ( IS_DEBUG_MODE ) {
 					console.warn( `AdPresso CoreRenderer [P#${placementId}]: Placeholder not found in DOM for rendering.` );
 				}
@@ -98,7 +98,52 @@
 			}
 
 			controller.status = 'rendering';
-			const mainPlacementWrapper = AdPresso.utils.createPlacementWrapper( config, prefix );
+
+			const globalLabelText = config.ad_label_text || '';
+			const allowHtml = config.ad_allow_html || false;
+			const placementLabelOverride = config.label_override || '';
+
+			let isMixedLabels = false;
+			let unifiedLabel = globalLabelText;
+
+			if (adsToRenderConfigs && adsToRenderConfigs.length > 0) {
+				const getAdLabel = (adConf) => adConf.label_override || placementLabelOverride || globalLabelText;
+				const firstLabel = getAdLabel(adsToRenderConfigs[0]);
+				unifiedLabel = firstLabel;
+
+				for (let i = 1; i < adsToRenderConfigs.length; i++) {
+					if (getAdLabel(adsToRenderConfigs[i]) !== firstLabel) {
+						isMixedLabels = true;
+						break;
+					}
+				}
+			}
+
+			// Wir merken uns den Originalwert, falls ein Refresh kommt
+			const originalLabelText = config.ad_label_text;
+
+			if (isMixedLabels) {
+				config.ad_label_text = false; // Haupt-Wrapper ruhigstellen
+			} else {
+				config.ad_label_text = unifiedLabel; // Unified Label dem Wrapper geben
+			}
+
+
+			let mainPlacementWrapper = null;
+
+			// WENN REFRESH: Bestehenden Wrapper suchen und leeren
+			if ( isRefresh ) {
+				mainPlacementWrapper = document.querySelector(`[data-${prefix}-wrap="${config.public_id}"]`);
+				if ( mainPlacementWrapper ) {
+					const oldContent = mainPlacementWrapper.querySelectorAll(`.${prefix}-item, .${prefix}-grid, .${prefix}-mixed-label-wrap`);
+					oldContent.forEach( node => node.remove() );
+				}
+			} else {
+				mainPlacementWrapper = AdPresso.utils.createPlacementWrapper( config, prefix );
+			}
+
+			config.ad_label_text = originalLabelText;
+
 			const isGrid = itemConfig && itemConfig.output_mode === 'grid';
 			let gridContainer = null;
 
@@ -135,12 +180,31 @@
 				const innerAdNode = AdPresso.utils.renderAdNode( adConfig, context );
 
 				if ( innerAdNode ) {
-					if ( gridContainer ) {
-						gridContainer.appendChild( innerAdNode );
-					} else if ( mainPlacementWrapper ) {
-						mainPlacementWrapper.appendChild( innerAdNode );
+					let finalNodeToAppend = innerAdNode;
+
+					if ( isMixedLabels ) {
+						const adLabelText = adConfig.label_override || placementLabelOverride || globalLabelText;
+						if ( adLabelText ) {
+							const labelDiv = AdPresso.utils.createElement( 'div', { class: `${prefix}-label`, style: 'margin-bottom:5px;' } );
+							if ( allowHtml ) {
+								labelDiv.innerHTML = adLabelText;
+							} else {
+								labelDiv.textContent = adLabelText;
+							}
+
+							// Wir wrappen Bild und Label in einen Container
+							const wrapDiv = AdPresso.utils.createElement( 'div', { class: `${prefix}-mixed-label-wrap` } );
+							wrapDiv.appendChild( labelDiv );
+							wrapDiv.appendChild( innerAdNode );
+							finalNodeToAppend = wrapDiv;
+						}
+					}
+
+					if ( isRefresh && mainPlacementWrapper ) {
+						(gridContainer || mainPlacementWrapper).appendChild( finalNodeToAppend );
 					} else {
-						fragment.appendChild( innerAdNode );
+						// Initial: Ins Fragment für Performance
+						(gridContainer || mainPlacementWrapper || fragment).appendChild( finalNodeToAppend );
 					}
 
 					AdPresso.events.dispatch( 'adpresso:adRendered', {
@@ -153,17 +217,15 @@
 				}
 			} );
 
-			if ( renderedCount > 0 ) {
-				if ( mainPlacementWrapper ) {
-					fragment.appendChild( mainPlacementWrapper );
-				}
-				if ( config.custom_placement_code ) {
-					fragment.appendChild( config.custom_placement_code );
-				}
+			if ( renderedCount > 0 && !isRefresh ) {
+				if ( mainPlacementWrapper ) fragment.appendChild( mainPlacementWrapper );
+				if ( config.custom_placement_code ) fragment.appendChild( config.custom_placement_code );
+
+				// Nur einmal ins DOM einfügen
 				placeholderElement.parentNode.insertBefore( fragment, placeholderElement );
 			}
 
-			if ( typeof controller.removePlaceholder === 'function' ) {
+			if ( typeof controller.removePlaceholder === 'function' && !isRefresh ) {
 				controller.removePlaceholder();
 			}
 			controller.markAsRendered( renderedCount );

@@ -3,7 +3,6 @@
 namespace AdPresso\Core;
 
 use AdPresso\Admin\Admin_Menu;
-use AdPresso\Constants;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
 use AdPresso\Runtime;
@@ -82,7 +81,8 @@ final class Assets {
 		$this->enqueue_script( 'core-utils' );
 
 		// Conditionally enqueue the main JS application if needed.
-		if ( Runtime::has_js_placements() ) {
+		// TODO: REmove again
+		if ( true || Runtime::has_js_placements() ) {
 			$this->enqueue_script( 'rendering-pipeline' );
 			$this->enqueue_script( 'condition-evaluator' );
 			$this->enqueue_script( 'placement-controller' );
@@ -92,6 +92,12 @@ final class Assets {
 			$this->enqueue_script( 'adminbar' );
 		}
 		$this->enqueue_script( 'notifications' );
+
+		if ( adpresso_fs()->can_use_premium_code() ) {
+			// TODO: Move to group entity class and only enqueue when refresh is enabled.
+			$this->enqueue_script( 'group-refresh' );
+			$this->enqueue_script( 'display-once' );
+		}
 	}
 
 	/**
@@ -100,7 +106,6 @@ final class Assets {
 	 * @param string $hook_suffix The hook suffix of the current admin page.
 	 */
 	public function enqueue_admin_assets( string $hook_suffix ): void {
-		global $post;
 		// Enqueue global styles needed on all AdPresso admin pages.
 		if ( Util::is_adpresso_admin_screen() ) {
 			$this->enqueue_script( 'core-events' );
@@ -130,7 +135,7 @@ final class Assets {
 			if ( method_exists( $screen, 'is_relevant_for' ) && $screen->is_relevant_for( $wp_screen ) ) {
 				if ( method_exists( $screen, 'enqueue_assets' ) ) {
 					// Pass this Assets instance to the screen for enqueuing.
-					$screen->enqueue_assets( $wp_screen, $this );
+					$screen->enqueue_assets( $wp_screen );
 				}
 				break;
 			}
@@ -178,6 +183,23 @@ final class Assets {
 
 		// --- Admin Styles ---
 		$this->register_style( 'backend', 'admin/assets/styles/build/admin-styles.css' );
+
+		if ( adpresso_fs()->can_use_premium_code() ) {
+			$this->register_script(
+				'group-refresh',
+				'pro/core/groups/assets/js/group-refresh.js',
+				[ 'adpresso-main-frontend' ],
+				ADPRESSO_VERSION,
+				true
+			);
+			$this->register_script(
+				'display-once',
+				'pro/core/ads/assets/js/display-once.js',
+				[ 'adpresso-main-frontend' ],
+				ADPRESSO_VERSION,
+				true
+			);
+		}
 	}
 
 	/**

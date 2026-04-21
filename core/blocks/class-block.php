@@ -9,7 +9,6 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Entities\Placement;
 use AdPresso\RuntimeDebugger;
-use Exception;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -157,7 +156,6 @@ class AdInserterBlock {
 	 * @param string $content    The inner content of the block. Not used for dynamic blocks.
 	 *
 	 * @return string The HTML to output in the frontend.
-	 * @throws Exception
 	 */
 	public function render_block_callback( array $attributes, string $content ): string {
 		$item_id = absint( $attributes['selectedItem'] ?? 0 );

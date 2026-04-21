@@ -1,10 +1,11 @@
 import React from 'react';
-import '../scss/_tab-nav.scss'; // Pfad ggf. anpassen
+import '../scss/_tab-nav.scss';
 
 /**
  * Eine Tab-Navigation, die als Ersatz für ButtonGroup dient.
- * Styling orientiert sich an einer horizontalen Leiste mit Unterstreichung.
- * * @param {object} props - Props: options, value, onChange, className
+ * A module for our tab navigation.
+ *
+ * @param {object} props - Props: options, value, onChange, className
  */
 const TabNav = ({ options, value, onChange, className = '' }) => {
 
@@ -23,7 +24,7 @@ const TabNav = ({ options, value, onChange, className = '' }) => {
 						type="button"
 						role="tab"
 						aria-selected={isActive}
-						aria-controls={`panel-${option.key}`} // Optional für A11y
+						aria-controls={`panel-${option.key}`} // Optional for A11y
 						id={`tab-${option.key}`}
 
 						className={`adpresso-tab-nav__item ${isActive ? 'is-active' : ''}`}

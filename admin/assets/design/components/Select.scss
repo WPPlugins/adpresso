@@ -57,7 +57,7 @@
 	position: relative;
 
 	&::before {
-		font-family: 'dashicons';
+		font-family: 'dashicons', serif;
 		content: "\f347";
 		font-size: 1em;
 		line-height: 1em;
@@ -92,7 +92,6 @@
 	position: relative;
 	cursor: pointer;
 	user-select: none;
-	padding: $space-2 $space-4;
 	display: flex;
 	justify-content: space-between;
 	align-items: center;
@@ -126,7 +125,7 @@
 		border-color: $color-premium-border !important;
 
 		&:hover {
-			background-color: $color-premium-light !important;
+			background-color: $color-premium-disabled-border !important;
 		}
 	}
 }

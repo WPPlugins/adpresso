@@ -292,7 +292,7 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 			);
 
 		default:
-			return <div style={{color: 'red'}}>{sprintf( __( 'Unknown field type: %s', 'adpresso' ), field.type )}</div>;
+			return <div className="adpresso-text adpresso-color-destructive">{sprintf( __( 'Unknown field type: %s', 'adpresso' ), field.type )}</div>;
 	}
 } );
 

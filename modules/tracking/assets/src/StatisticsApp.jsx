@@ -175,7 +175,7 @@ const StatisticsApp = () => {
 		{key: 'clicks', label: __( 'Clicks', 'adpresso' )},
 		{key: 'ctr', label: __( 'CTR (%)', 'adpresso' )},
 		{key: 'viewability', label: __( 'Active View Rate (%)', 'adpresso' ), disabled: !isPro},
-		{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' ), disabled: !isPro},
+		{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' ), disabled: !isPro}
 	];
 
 	// 2. Initial State: Set everything to true.
@@ -521,15 +521,17 @@ const StatisticsApp = () => {
 				/>
 				<h2 className="hidden">AdPresso</h2>
 				<nav className="adpresso-tab-navigation adpresso-settings-nav">
-					<div className="adpresso-tab-item adpresso-settings-heading">
+					<div className="adpresso-tab-item adpresso-settings-arrow">
 						<a href="/wp-admin/admin.php?page=adpresso">
 							<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor">
 								<path d="M16.5 3L6.5 13L16.5 23" strokeWidth="4" strokeLinecap="square" strokeLinejoin="miter"></path>
 							</svg>
 						</a>
-						<span className="adpresso-tab-label">
-					{__( 'Statistics', 'adpresso' )}
-					</span>
+					</div>
+					<div className="adpresso-tab-item adpresso-settings-heading">
+							<span className="adpresso-tab-label">
+								{__( 'Statistics', 'adpresso' )}
+							</span>
 					</div>
 					<FilterBar
 						currentRange={rangeParamForView}

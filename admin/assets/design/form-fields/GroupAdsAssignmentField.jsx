@@ -66,7 +66,6 @@ const GroupAdsAssignmentField = ( {field, value, onChange, allMetaData} ) => {
 		} );
 	}, [] );
 
-
 	const updateParent = ( newAdsList ) => {
 		const minified = newAdsList.map( ad => ({
 			ad_id:  ad.id,
@@ -129,13 +128,13 @@ const GroupAdsAssignmentField = ( {field, value, onChange, allMetaData} ) => {
 
 	// Updates the weight of an already selected ad
 	const updateSelectionWeight = ( adId, newWeight ) => {
-		setSelection( prev => ( {
+		setSelection( prev => ({
 			...prev,
 			[adId]: newWeight
-		} ) );
+		}) );
 	};
 
-		// filter ads for selection (search + already selected are excluded)
+	// filter ads for selection (search + already selected are excluded)
 	const filteredAvailableAds = useMemo( () => {
 		return availableAds.filter( ad => {
 			// don't show if already assigned.
@@ -169,7 +168,7 @@ const GroupAdsAssignmentField = ( {field, value, onChange, allMetaData} ) => {
 			<span className="adpresso-tooltip-wrapper">
               <span
 				  className="adpresso-type-image adpresso-tooltip"
-				  dangerouslySetInnerHTML={{__html: ad.image}}
+	              dangerouslySetInnerHTML={{__html: ad.image}}
 			  />
 				<span className="adpresso-tooltip-text">
                   {ad.type_label || ad.type}

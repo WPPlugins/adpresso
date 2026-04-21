@@ -50,7 +50,7 @@ class TrackingController {
 	 *
 	 * @param WP_REST_Request $request The incoming request object.
 	 *
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|WP_Error
 	 */
 	public function handle_request( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 
@@ -60,9 +60,9 @@ class TrackingController {
 		$request_origin_host = $origin ? wp_parse_url( $origin, PHP_URL_HOST ) : ( $referer ? wp_parse_url( $referer, PHP_URL_HOST ) : '' );
 
 		if ( $request_origin_host !== $home_url_parts['host'] ) {
-			return new \WP_Error(
+			return new WP_Error(
 				'rest_forbidden_origin',
-				__( 'Invalid request origin.', 'adpresso' ),
+				'Invalid request origin.',
 				[ 'status' => 403 ]
 			);
 		}

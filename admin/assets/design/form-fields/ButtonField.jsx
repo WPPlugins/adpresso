@@ -1,7 +1,7 @@
-import { Button } from '@wordpress/components';
+import {Button} from '@wordpress/components';
 import FieldControl from '../components/FieldControl';
 
-const ButtonField = ({ field }) => {
+const ButtonField = ( {field} ) => {
 
 	return (
 		<FieldControl

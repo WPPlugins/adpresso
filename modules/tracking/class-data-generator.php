@@ -4,6 +4,7 @@ namespace AdPresso\Modules\Tracking;
 
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,9 +25,9 @@ class TrackingDataGenerator {
 	 * @type bool $include_active_view Ob Active View (Pro) Daten generiert werden sollen (default: adpresso_is_pro()).
 	 * @type float $avg_viewability_percent Durchschnittliche Viewability-Rate in Prozent (default: 70).
 	 *
-	 * @return true|\WP_Error True bei Erfolg, WP_Error bei Fehlschlag.
+	 * @return true|WP_Error True bei Erfolg, WP_Error bei Fehlschlag.
 	 */
-	public static function generate_data( array $args = [] ): bool|\WP_Error {
+	public static function generate_data( array $args = [] ): bool|WP_Error {
 		global $wpdb;
 
 		// 1. Konfiguration festlegen
@@ -44,7 +45,7 @@ class TrackingDataGenerator {
 		$all_placements = $placement_repo->get_all();
 
 		if ( empty( $all_placements ) ) {
-			return new \WP_Error( 'no_placements', 'Keine Placements gefunden, für die Daten generiert werden könnten.' );
+			return new WP_Error( 'no_placements', 'Keine Placements gefunden, für die Daten generiert werden könnten.' );
 		}
 
 		foreach ( $all_placements as $placement ) {
@@ -71,7 +72,7 @@ class TrackingDataGenerator {
 		}
 
 		if ( empty( $combinations ) ) {
-			return new \WP_Error( 'no_combinations', 'Keine gültigen Anzeigen-Zuweisungen gefunden.' );
+			return new WP_Error( 'no_combinations', 'Keine gültigen Anzeigen-Zuweisungen gefunden.' );
 		}
 
 		// 3. Daten-Zeilen für jeden Tag und jede Kombination generieren

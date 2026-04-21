@@ -1,14 +1,12 @@
 import {useState} from '@wordpress/element';
 import {Spinner} from '@wordpress/components';
-import {__, sprintf} from '@wordpress/i18n';
+import {__} from '@wordpress/i18n';
 import './AssignmentTargetColumn.scss';
 import EditableLinkedItem from './EditableLinkItem';
 import TextInput from './TextInput';
 import Checkbox from './Checkbox';
 
-// Eine neue Unter-Komponente für eine einzelne Placement-Karte
 const PlacementCard = ( {placement, isAssigned, onAssignmentChange, activeContext} ) => {
-	// Lokaler State, um zu steuern, ob der "Ersetzen"-Modus aktiv ist
 	const [isReplacing, setIsReplacing] = useState( false );
 
 	const isOccupiedByOther = placement.item_id !== 0 && placement.item_id !== activeContext?.id;
@@ -20,7 +18,6 @@ const PlacementCard = ( {placement, isAssigned, onAssignmentChange, activeContex
 		const action = isChecked ? 'assign_to_placement' : 'unassign_from_placement';
 		onAssignmentChange( {action, placementId: placement.id} );
 
-		// Setze den Ersetzen-Modus zurück, falls der Haken entfernt wird
 		if ( !isChecked ) {
 			setIsReplacing( false );
 		}
@@ -28,13 +25,9 @@ const PlacementCard = ( {placement, isAssigned, onAssignmentChange, activeContex
 
 	const handleReplaceClick = ( e ) => {
 		e.preventDefault();
-		// 1. Aktiviere den lokalen "Ersetzen"-Modus.
 		setIsReplacing( true );
-		// 2. Sende die "Zuweisen"-Aktion an die Elternkomponente.
-		// Das führt dazu, dass `isAssigned` beim nächsten Render `true` wird.
 		onAssignmentChange( {action: 'assign_to_placement', placementId: placement.id} );
 	};
-
 
 	return (
 		<div
@@ -51,14 +44,11 @@ const PlacementCard = ( {placement, isAssigned, onAssignmentChange, activeContex
 					variantClass="adpresso-color-accent"
 				/>
 			</div>
-
-
 			<span
 				className="adpresso-card__type-image"
 				aria-hidden="true"
 				dangerouslySetInnerHTML={{__html: placement.image}}
 			/>
-
 			<div className="adpresso-card__main">
 				<span className="adpresso-card__title">{placement.title}</span>
 				<span className="adpresso-card__meta">{placement.type_label}</span>
@@ -121,7 +111,7 @@ const TargetColumn = ( {placements, activeContext, assignments, onAssignmentChan
 					</div>
 				</div>
 
-				{/* Stage 1: Kein activeContext -> Placeholder */}
+				{/* Stage 1: */}
 				{!activeContext && (
 					<div className="adpresso-assignment__placeholder" aria-live="polite">
 						{__( 'Select an option on the left', 'adpresso' )}
@@ -135,7 +125,7 @@ const TargetColumn = ( {placements, activeContext, assignments, onAssignmentChan
 					</div>
 				)}
 
-				{/* Liste */}
+				{/* List */}
 				{activeContext && !isTargetLoading && (
 					<>
 						<div className="adpresso-assignment__section-body">

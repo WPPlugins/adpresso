@@ -3,11 +3,11 @@ import ButtonGroup from '../components/ButtonGroup';
 import {__} from '@wordpress/i18n';
 import {useEffect} from '@wordpress/element';
 
-// Hilfsfunktion: String (HH:MM) in Date Objekt umwandeln (für den TimePicker Input)
+// Helperfunction: Parse String (HH:MM) in date object
 const parseTimeToDate = ( timeStr ) => {
 	if ( !timeStr ) {
 		return null;
-	} // TimePicker mag null lieber als undefined
+	}
 	if ( timeStr instanceof Date ) {
 		return timeStr;
 	}
@@ -22,15 +22,13 @@ const parseTimeToDate = ( timeStr ) => {
 	return d;
 };
 
-// Hilfsfunktion: ISO-String (vom TimePicker) zurück in HH:MM formatieren
+// Helperfunction: Format ISO-String back in HH:MM
 const formatIsoToTime = ( isoString ) => {
 	if ( !isoString ) {
 		return '';
 	}
-	// Der TimePicker gibt einen String zurück, daraus machen wir ein Date
 	const date = new Date( isoString );
 
-	// Fallback, falls das Date ungültig ist
 	if ( isNaN( date.getTime() ) ) {
 		return '';
 	}
@@ -43,11 +41,10 @@ const formatIsoToTime = ( isoString ) => {
 const ScheduleTimeField = ( {field, allMetaData, onDataChange} ) => {
 	const mode = allMetaData['schedule_time_mode'] || 'all_day';
 	const startMeta = allMetaData['schedule_time_start'];
-	const endMeta   = allMetaData['schedule_time_end'];
+	const endMeta = allMetaData['schedule_time_end'];
 	const start = startMeta || '00:00';
-	const end   = endMeta   || '23:59';
+	const end = endMeta || '23:59';
 
-	// Wir konvertieren die gespeicherten HH:MM Strings in Date-Objekte für den Picker
 	const startDate = parseTimeToDate( start );
 	const endDate = parseTimeToDate( end );
 
@@ -80,7 +77,7 @@ const ScheduleTimeField = ( {field, allMetaData, onDataChange} ) => {
 						<TimePicker
 							currentTime={startDate}
 							onChange={( newIsoString ) => {
-								// newIsoString ist hier z.B. "2023-10-25T14:00:00"
+								// newIsoString is here e.g. "2023-10-25T14:00:00"
 								const timeString = formatIsoToTime( newIsoString );
 								onDataChange( 'schedule_time_start', timeString );
 							}}

@@ -3,7 +3,6 @@
 namespace AdPresso\Conditions;
 
 use AdPresso\Plugin;
-use WP_Post;
 use AdPresso\Conditions\Abstracts\AbstractCondition;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
@@ -16,13 +15,6 @@ class PageTemplateCondition extends AbstractCondition {
 
 	public function get_label(): string {
 		return __( 'Page Template', 'adpresso' );
-	}
-
-	/**
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'Page Template condition', 'adpresso' );
 	}
 
 	public function get_group(): string {

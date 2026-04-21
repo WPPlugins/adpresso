@@ -70,7 +70,7 @@ class NativeJSONImporter extends AbstractImporter {
 			<label for="adpresso-import-file"><?php esc_html_e( 'Choose a JSON file to upload:', 'adpresso' ); ?></label>
 			<input type="file" id="adpresso-import-file" name="adpresso_import_file" accept=".json,application/json" required>
 		</p>
-		<div class="adpresso-import-toggles" style="margin-top: 20px; margin-bottom: 20px;">
+		<div class="adpresso-import-toggles">
 			<?php
 			$id              = 'adpresso-import-update-existing';
 			$name            = 'adpresso_import_update_existing';

@@ -4,7 +4,6 @@ namespace AdPresso\Core\Rest;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
-use Exception;
 use WP_Error;
 use WP_Query;
 use WP_REST_Request;
@@ -78,7 +77,6 @@ final class AdController extends AbstractEntityController {
 	 * @param WP_REST_Request $request
 	 *
 	 * @return WP_REST_Response|WP_Error
-	 * @throws Exception
 	 */
 	public function get_items( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$query_args = $this->build_query_args( $request );
@@ -114,7 +112,6 @@ final class AdController extends AbstractEntityController {
 	 * @param WP_REST_Request $request
 	 *
 	 * @return WP_REST_Response|WP_Error
-	 * @throws Exception
 	 */
 	public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$ad = adpresso_get_ad( (int) $request['id'] );
@@ -154,7 +151,6 @@ final class AdController extends AbstractEntityController {
 	 * @param WP_REST_Request $request
 	 *
 	 * @return WP_REST_Response|WP_Error
-	 * @throws Exception
 	 */
 	public function update_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$ad = adpresso_get_ad( (int) $request['id'] );
@@ -221,7 +217,6 @@ final class AdController extends AbstractEntityController {
 	 * @param WP_REST_Request $request
 	 *
 	 * @return WP_REST_Response|WP_Error
-	 * @throws Exception
 	 */
 	public function delete_item( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$ad = adpresso_get_ad( (int) $request['id'] );

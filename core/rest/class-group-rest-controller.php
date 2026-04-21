@@ -3,11 +3,9 @@
 namespace AdPresso\Core\Rest;
 
 use AdPresso\Constants;
-use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
 use WP_Error;
 use WP_Query;
-use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -46,7 +44,7 @@ final class GroupController extends AbstractEntityController {
 
 	public function create_item_permissions_check( WP_REST_Request $request ): bool {
 		$post_type_object = get_post_type_object( $this->post_type );
-		return $post_type_object ? current_user_can( $post_type_object->cap->create_posts ) : false;
+		return $post_type_object && current_user_can( $post_type_object->cap->create_posts );
 	}
 
 	public function update_item_permissions_check( WP_REST_Request $request ): bool {

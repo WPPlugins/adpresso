@@ -2,7 +2,6 @@
 
 namespace AdPresso\Placements\Types;
 
-use AdPresso\Admin\Metaboxes\Placement_Type_Box;
 use AdPresso\Fields\PlacementFieldRegistry;
 use AdPresso\Interfaces\PlacementTypeInterface;
 

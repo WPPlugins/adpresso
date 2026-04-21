@@ -86,7 +86,7 @@ class Tools extends Screen {
 		?>
 
 		<nav class="adpresso-tab-navigation adpresso-settings-nav">
-			<div class="adpresso-tab-item adpresso-settings-heading">
+			<div class="adpresso-tab-item adpresso-settings-arrow">
 				<a href="#" onclick="
 								const tab = window.AdPresso?.last_tab || 'ads';
      							window.location.href = 'admin.php?page=adpresso-list-tables&tab=' + tab;
@@ -96,6 +96,8 @@ class Tools extends Screen {
 						<path d="M16.5 3L6.5 13L16.5 23" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"></path>
 					</svg>
 				</a>
+			</div>
+			<div class="adpresso-tab-item adpresso-settings-heading">
 				<span class="adpresso-tab-label">
 					<?php echo esc_html__( 'Tools', 'adpresso' ); ?>
 				</span>

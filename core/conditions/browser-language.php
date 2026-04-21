@@ -238,13 +238,6 @@ class BrowserLanguageCondition extends AbstractCondition {
 		return __( 'Browser Language', 'adpresso' );
 	}
 
-	/**
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'Browser language condition', 'adpresso' );
-	}
-
 	public function get_group(): string {
 		return __( 'Audience', 'adpresso' );
 	}

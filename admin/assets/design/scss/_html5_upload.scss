@@ -4,12 +4,12 @@
 	display: flex;
 	flex-direction: column;
 	gap: 1em;
-	max-width: 100%; // Oder feste Breite, je nach ImageUpload
+	max-width: 100%;
 
 	.adpresso-html5-preview {
-		width: 150px;       // Gleiche Breite wie Image Preview oft hat
-		height: 150px;      // Quadratisch, wie Image Preview
-		background: #f0f0f1;
+		width: 150px;
+		height: 150px;
+		background: $color-divider;
 		border: 0.12em solid $color-border;
 		display: flex;
 		align-items: center;
@@ -19,14 +19,12 @@
 		position: relative;
 		overflow: hidden;
 
-		// Styling für den Platzhalter Text
 		.adpresso-image-placeholder {
-			color: #646970;
+			color: $color-text-grey;
 			padding: 1em;
 			font-size: $font-size;
 		}
 
-		// Styling wenn Datei da ist
 		.adpresso-file-display {
 			display: flex;
 			flex-direction: column;
@@ -39,19 +37,18 @@
 				font-size: 48px;
 				width: 48px;
 				height: 48px;
-				color: #50575e;
+				color: $color-text-active;
 			}
 
 			.adpresso-file-name {
 				font-size: 12px;
-				word-break: break-all; // Damit lange Dateinamen nicht rauslaufen
-				color: #2271b1;
+				word-break: break-all;
+				color: $color-primary;
 				font-weight: 500;
 				line-height: 1.3;
 			}
 		}
 
-		// WP Spinner zentrieren
 		.spinner {
 			margin: 0;
 		}
@@ -59,15 +56,12 @@
 
 	.adpresso-html5-actions {
 		display: flex;
-		flex-direction: column; // Untereinander wie beim ImageUpload oft, oder row
+		flex-direction: column;
 		gap: 1em;
 		align-items: flex-start;
 
-		// Buttons
 		.adpresso-btn {
 			width: auto;
-			// Falls ImageUpload Buttons volle Breite haben:
-			// width: 100%;
 		}
 	}
 }

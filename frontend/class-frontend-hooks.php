@@ -10,7 +10,6 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Runtime;
 use AdPresso\RuntimeDebugger;
-use Exception;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,7 +43,6 @@ class FrontendHooks {
 	 * @param array $atts Shortcode-Attributes.
 	 *
 	 * @return string The rendered HTML.
-	 * @throws Exception
 	 */
 	public function render_ad_shortcode( array $atts ): string {
 		$id = absint( shortcode_atts( [ 'id' => 0 ], $atts )['id'] );
@@ -62,7 +60,6 @@ class FrontendHooks {
 	 * @param array $atts Shortcode-Attributes.
 	 *
 	 * @return string The rendered HTML.
-	 * @throws Exception
 	 */
 	public function render_group_shortcode( array $atts ): string {
 		$id = absint( shortcode_atts( [ 'id' => 0 ], $atts )['id'] );
@@ -81,7 +78,6 @@ class FrontendHooks {
 	 * @param string $trigger      Where it has been triggered.
 	 *
 	 * @return string The rendered HTML.
-	 * @throws Exception
 	 */
 	public static function render_manual_placement( int $placement_id, string $trigger ): string {
 		if ( ! $placement_id ) {
@@ -152,7 +148,6 @@ class FrontendHooks {
 	 * @param string $trigger The origin of the call (e.g. 'shortcode', 'manual_block').
 	 *
 	 * @return string The rendered HTML.
-	 * @throws Exception
 	 */
 	public static function render_virtual_entity( Entity $entity, string $trigger ): string {
 		if ( ! ( $entity instanceof Ad || $entity instanceof Group ) ) {
@@ -165,15 +160,32 @@ class FrontendHooks {
 		$uid                                    = $placement->get_uid();
 		$placement->frontend_config_data['uid'] = $uid;
 
+		$context    = [
+			'placement_id'  => $placement->get_id(),
+			'placement' => $placement,
+			'is_raw_output' => ! $placement->should_wrap(),
+		];
+
+		if ( ! $entity->can_be_displayed() ) {
+			$entity->is_backend_valid = false;
+			$entity->skip_reason      = 'Display once limit reached (Virtual Placement)';
+		}
+
 		$output = '';
 		if ( $entity->is_backend_valid ) {
 			if ( $entity->requires_frontend_logic ) {
 				$output = $placement->get_placeholder_html();
 				// We need to make sure, that virtual config is available here.
 				FrontendHooks::$virtual_js_configs[ $uid ] = $placement->frontend_config_data;
+				$entity->mark_as_rendered();
 			} else {
 				$renderer = PlacementRenderer::get_instance();
-				$output   = $renderer->render( $placement, $entity->get_type_object()->output( $entity, [] ) );
+				$inner_content = $entity->get_type_object()->output( $entity, $context );
+				$output   = $renderer->render( $placement, $inner_content );
+
+				if ( ! empty( $inner_content ) ) {
+					$entity->mark_as_rendered();
+				}
 			}
 		}
 

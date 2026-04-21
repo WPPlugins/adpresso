@@ -1,26 +1,22 @@
 @use '../../../../admin/assets/design/scss/_variables.scss' as *;
-// Container für Checkbox + Label
 .adpresso-checkbox-field {
 	display: flex;
 	align-items: center;
-	gap: 8px; // Abstand zwischen Box und Text
+	gap: 8px;
 	cursor: pointer;
 
-	// Wenn man über das Label hovert, soll auch die Box reagieren
 	&:hover .adpresso-checkbox {
-		border-color: #1e1e1e;
+		border-color: $color-text;
 	}
 }
 
-// Das Label selbst
 .adpresso-checkbox-label {
 	font-size: $font-size;
-	color: #1e1e1e;
+	color: $color-text;
 	cursor: pointer;
 	user-select: none;
 }
 
-// Die eigentliche Checkbox (Das Quadrat)
 .adpresso-checkbox {
 	display: flex;
 	align-items: center;
@@ -32,7 +28,6 @@
 	border: 0.12em solid $color-primary;
 	border-radius: 0.25em;
 	cursor: pointer;
-	//transition: all 0.15s ease-in-out;
 	flex-shrink: 0;
 
 	&.adpresso-color-accent-invert {
@@ -46,17 +41,15 @@
 
 	// Hover State
 	&:hover {
-		border-color: $color-primary;
+		border-color: $color-teal-dark;
 	}
 
 	&:focus{
-		box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-primary;
-		//box-shadow: none;
+		box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-primary;
 		outline: none;
 		border-width: 0.12em;
 	}
 
-	// Checked State (Headless UI setzt data-checked Attribut)
 	&[data-checked] {
 		background-color: $color-primary;
 
@@ -71,10 +64,10 @@
 				color: $color-accent;
 			}
 			&:hover {
-				border-color: $color-accent;
+				border-color: $color-golden-brown-dark;
 			}
 			&:focus{
-				box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-accent;
+				box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-accent;
 			}
 		}
 
@@ -84,24 +77,23 @@
 				color: $color-white;
 			}
 			&:hover {
-				border-color: $color-accent;
+				border-color: $color-golden-brown-dark;
 			}
 			&:focus{
-				box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-accent;
+				box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-accent;
 			}
 		}
 	}
 
 	// Disabled State
 	&[data-disabled] {
-		background-color: #f0f0f0;
-		border-color: #ddd;
+		background-color: $color-divider;
+		border-color: $color-border;
 		cursor: not-allowed;
 		opacity: 0.7;
 	}
 }
 
-// Der Haken (inneres Element)
 .adpresso-checkbox-check {
 	display: flex;
 	align-items: center;

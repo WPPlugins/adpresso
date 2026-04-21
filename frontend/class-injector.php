@@ -15,6 +15,7 @@ use AdPresso\Runtime;
 use AdPresso\RuntimeDebugger;
 use DOMDocument;
 use DOMNode;
+use DOMNodeList;
 use DOMXPath;
 use AdPresso\Placements\PlacementRepository;
 
@@ -144,7 +145,7 @@ class Injector {
 
 			$target_nodes = $xpath->query( $query );
 
-			if ( ! $target_nodes instanceof \DOMNodeList || $target_nodes->length === 0 ) {
+			if ( ! $target_nodes instanceof DOMNodeList || $target_nodes->length === 0 ) {
 				// TODO: Implement a message for the user that no target elements were found.
 				continue;
 			}

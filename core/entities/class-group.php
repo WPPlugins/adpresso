@@ -2,14 +2,13 @@
 
 namespace AdPresso\Entities;
 
-use AdPresso\Core\Traits\DebuggableDecisionTrait;
-use AdPresso\Infrastructure\SvgLoader;
-use Exception;
-use AdPresso\Conditions\ConditionHelper;
-use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Conditions\ConditionEvaluator;
+use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
+use AdPresso\Core\Traits\DebuggableDecisionTrait;
+use AdPresso\Groups\GroupTypeRegistry;
+use AdPresso\Infrastructure\SvgLoader;
 
 /**
  * Group entity class.
@@ -24,6 +23,9 @@ class Group extends Entity {
 	 * @var array<int, Ad> Cache for valid child Ad objects after backend checks.
 	 */
 	private array $valid_child_ads = [];
+
+	/** @var Ad[] Store the winning ads of the current render cycle */
+	public array $last_rendered_ads = [];
 
 	/**
 	 * Gets the (default) GroupType object.
@@ -61,12 +63,21 @@ class Group extends Entity {
 	}
 
 	/**
+	 * Marks all winning ads of this group as rendered.
+	 */
+	public function mark_as_rendered(): void {
+		foreach ( $this->last_rendered_ads as $ad ) {
+			$ad->mark_as_rendered();
+		}
+	}
+
+	/**
 	 * Runs all backend checks and prepares frontend data.
 	 * This is the core logic for the group entity in the pipeline.
 	 *
 	 * @param array $context_info The current request context (optional).
 	 *
-	 * @throws Exception
+
 	 */
 	public function processBackendData( array $context_info = [] ): void {
 		$this->reset_debug_log();
@@ -75,14 +86,9 @@ class Group extends Entity {
 			return;
 		}
 
-		// Step 1: Evaluate the Group's own conditions first.
-		$this->conditions_json = $this->get_meta( 'conditions_tree' );
-		$evaluator             = new ConditionEvaluator( Condition_Registry::get(), $this, ConditionInterface::CONTEXT_BACKEND );
-		if ( ! $evaluator->evaluate_tree( $this->conditions_json ) ) {
-			$this->is_backend_valid  = false;
-			$this->skip_reason       = __( 'Group conditions not met', 'adpresso' ) . ': ' . $evaluator->get_reason();
-			$this->backend_processed = true;
+		$this->prepare_backend_data( $context_info );
 
+		if ( ! $this->is_backend_valid ) {
 			return;
 		}
 
@@ -121,7 +127,8 @@ class Group extends Entity {
 				$group_item_requires_js = true;
 			}
 
-			$ad_config = $ad->frontend_config_data;
+			$ad_config                   = $ad->frontend_config_data;
+			$ad_config['label_override'] = $ad->get_meta( 'label_override', '' );
 			// Add its conditions if they need frontend evaluation.
 			if ( ConditionHelper::tree_contains_frontend_conditions( $ad->conditions_json ) ) {
 				$ad_config['conditions_json'] = $ad->conditions_json;
@@ -158,11 +165,12 @@ class Group extends Entity {
 		$this->frontend_config_data['ads']         = $child_ad_configs;
 		$this->frontend_config_data['weights']     = $this->get_raw_ad_data();
 
-		if ( $this->get_meta( 'refresh_enabled', false ) ) {
+		if ( $this->get_meta( 'refresh', false ) ) {
 			$this->frontend_config_data['refresh_config'] = [
 				'enabled'  => true,
-				'interval' => (int) $this->get_meta( 'refresh_interval', 30000 ),
+				'interval' => (int) $this->get_meta( 'refresh_interval', 2000 ),
 			];
+			$this->requires_frontend_logic                = true;
 		}
 
 		$this->backend_processed = true;
@@ -173,7 +181,6 @@ class Group extends Entity {
 	 * Combines the group log with the child ad logs.
 	 *
 	 * @return array
-	 * @throws Exception
 	 */
 	public function get_debug_candidates_info(): array {
 		$info    = [];
@@ -234,11 +241,40 @@ class Group extends Entity {
 		if ( ! $this->is_backend_valid || $this->requires_frontend_logic ) {
 			return null;
 		}
-		$placement_id = ! empty( $context['placement_id'] ) ? $context['placement_id'] : 0;
-
+		$placement_id      = ! empty( $context['placement_id'] ) ? $context['placement_id'] : 0;
 		$group_type_object = $this->get_type_object();
+
 		if ( $group_type_object && method_exists( $group_type_object, 'output' ) ) {
-			return $group_type_object->output( $this, apply_filters( 'adpresso_ssr_output_group_context', [ 'placement_id' => $placement_id, 'group_id' => $this->get_id() ], $this ), $this->get_valid_ads() );
+			$valid_ads = $this->get_valid_ads();
+
+			if ( adpresso_fs()->is_premium() ) {
+				$tracker = \AdPresso\Pro\Pipeline\Ad_Rendered_Tracker::get();
+
+				foreach ( $valid_ads as $ad_id => $ad ) {
+					// Check if the display_only_once flag is set for this ad.
+					$display_once = (bool) $ad->get_meta( 'display_only_once', false );
+
+					if ( $display_once && $tracker->is_rendered( $ad_id ) ) {
+						// Ad was already rendered, remove it from the list.
+						unset( $valid_ads[ $ad_id ] );
+
+						$this->log_decision( $ad_id, 'rejected_display_once', 'Ad has already been rendered in this request.' );
+					}
+				}
+			}
+
+			if ( empty( $valid_ads ) ) {
+				return null;
+			}
+
+			$context['placement_id'] = $placement_id;
+			$context['group_id']     = $this->get_id();
+
+			return $group_type_object->output(
+				$this,
+				apply_filters( 'adpresso_ssr_output_group_context', $context, $this ),
+				$valid_ads,
+			);
 		}
 
 		return null;
@@ -249,29 +285,31 @@ class Group extends Entity {
 	 * Extends the base method from the Entity class to add Group-specific data.
 	 *
 	 * @return array The prepared data array for the REST response.
-	 * @throws Exception
 	 */
 	public function prepare_for_rest_response(): array {
 		$data        = parent::prepare_for_rest_response();
 		$type_object = $this->get_type_object();
-		// TODO: Add custom label here.
 		$data['type']      = $type_object ? $type_object->get_label() : '';
 		$data['shortcode'] = '[adpresso_group id="' . $this->get_id() . '"]';
 
 		$raw_ad_data      = $this->get_raw_ad_data();
-		$order_type       = $this->get_meta( 'order_type', 'random' );
+		$random           = (bool) $this->get_meta( 'random', '0' );
 		$data['ads_info'] = sprintf(
 			'%d Ads (%s)',
 			count( $raw_ad_data ),
-			ucfirst( $order_type )
+			$random ? __( 'Random', 'adpresso' ) : __( 'Weighted', 'adpresso' )
 		);
+		$data['output']   = $data['meta_data']['output'] === '0' ? __( 'Sequence', 'adpresso' ) : __( 'Grid', 'adpresso' );
 
 		$data['image']                         = SvgLoader::get( ADPRESSO_ABSPATH . $this->get_image(), [ 'class' => 'adpresso-icon-main' ] );
 		$data['preview']                       = null;
 		$data['used_in']                       = []; // Groups are not "used in" other items in the same way ads are.
 		$data['meta_data']['ads_with_weights'] = $this->prepare_weights( $raw_ad_data );
 
-		return $data;
+		/**
+		 * Filter the prepared data for a REST response.
+		 */
+		return apply_filters( 'adpresso_prepare_group_for_rest_response', $data, $this );
 	}
 
 	/**
@@ -296,7 +334,6 @@ class Group extends Entity {
 	}
 
 	/**
-	 * @throws Exception
 	 */
 	private function prepare_weights( array $ads_with_weights = [] ): array {
 		if ( empty( $ads_with_weights ) ) {

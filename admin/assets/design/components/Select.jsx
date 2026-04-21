@@ -65,7 +65,6 @@ const Select = ({ options, selected, setSelected, placeholder = 'Select an optio
 								);
 							}
 
-							// Standard-Fall: Es ist eine flache Option
 							return renderOption(item);
 						})}
 					</Listbox.Options>

@@ -73,7 +73,7 @@ abstract class Screen {
 	 *
 	 * @return bool
 	 */
-	public function is_relevant_for( \WP_Screen $current_screen ): bool {
+	public function is_relevant_for( WP_Screen $current_screen ): bool {
 		// Checks if the screen is registered for a specific post type and the current screen matches.
 		if ( $this->associated_post_type && isset( $current_screen->post_type ) && $current_screen->post_type === $this->associated_post_type ) {
 			return true;

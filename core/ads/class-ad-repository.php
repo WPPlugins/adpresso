@@ -6,14 +6,13 @@ use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\Util;
 use AdPresso\RuntimeDebugger;
-use Exception;
 use WP_Query;
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Factories\AdFactory;
 
 /**
- *
+ * The ad repository handles the retrieval, creation, and modification of ad entities.
  */
 class AdRepository {
 
@@ -29,7 +28,6 @@ class AdRepository {
 	 * @param bool $process_data
 	 *
 	 * @return Ad|null
-	 * @throws Exception
 	 */
 	public function get( int $id, bool $process_data = true ): ?Ad {
 		if ( array_key_exists( $id, self::$request_cache ) ) {
@@ -60,7 +58,6 @@ class AdRepository {
 	 * @param bool     $only_ids
 	 *
 	 * @return Ad[]
-	 * @throws Exception
 	 */
 	public function get_all( array $post_status = [ 'publish', 'draft' ], bool $process_data = true, bool $only_ids = false ): array {
 		if ( $process_data && $only_ids ) {
@@ -95,7 +92,6 @@ class AdRepository {
 	 * Prepares the data for Ads, Groups, and Manual Placements for the select field in the block editor and placement item select.
 	 *
 	 * @return array
-	 * @throws Exception
 	 */
 	public function get_ads_for_select(): array {
 		if ( null !== $this->ads_for_select ) {
@@ -195,7 +191,6 @@ class AdRepository {
 	 * @param array $data The raw, validated data from the REST request.
 	 *
 	 * @return Ad|null The saved and re-fetched Ad object, or null on failure.
-	 * @throws Exception
 	 */
 	public function save( Ad $ad, array $data ): ?Ad {
 		$params = new ParamsHandler( $data );

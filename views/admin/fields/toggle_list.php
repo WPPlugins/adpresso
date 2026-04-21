@@ -23,7 +23,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 // Helper for recursion.
 if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
-	function adpresso_render_toggle_tree( $items, $parent_name, $current_values, $depth = 0, $premium = false, $disabled = false, $section_premium = false, $link = false ) {
+	/**
+	 * @param $items
+	 * @param $parent_name
+	 * @param $current_values
+	 * @param int $depth
+	 * @param bool $premium
+	 * @param bool $disabled
+	 * @param bool $section_premium
+	 * @param string|bool $link
+	 *
+	 * @return void
+	 */
+	function adpresso_render_toggle_tree( $items, $parent_name, $current_values, int $depth = 0, bool $premium = false, bool $disabled = false, bool $section_premium = false, string|bool $link = false ): void {
 		foreach ( $items as $key => $item ) {
 			$item_label       = $item['label'];
 			$has_children     = ! empty( $item['children'] );

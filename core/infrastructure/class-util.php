@@ -156,7 +156,7 @@ final class Util {
 	 * @param int|WP_Post $post The post-ID or the WP_Post object.
 	 *
 	 * @return Entity|null The entity object or null in case of error.
-	 * @throws Exception
+
 	 */
 	public static function get_entity_from_post( int|WP_Post $post, $process_data = true ): ?Entity {
 		if ( is_int( $post ) ) {
@@ -189,7 +189,7 @@ final class Util {
 		try {
 			$byteLength = (int) ceil( $length / 2 );
 			return bin2hex( random_bytes( $byteLength ) );
-		} catch ( Exception $e ) {
+		} catch ( Exception ) {
 			$fallbackId = hash( 'sha256', uniqid( (string) wp_rand(), true ) );
 			return substr( $fallbackId, 0, $length );
 		}

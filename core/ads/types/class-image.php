@@ -98,14 +98,12 @@ class Image implements AdTypeInterface {
 		$image_id   = $ad->get_meta( 'image_id', null );
 		$target_url = $ad->get_meta( 'link_url', '#' );
 
-		// Get alt text for the image.
-		$alt_text = '';
-		if ( $image_id ) {
-			if ( wp_attachment_is_image( $image_id ) ) {
-				$alt_text = get_post_meta( $image_id, '_wp_attachment_image_alt', true );
-			}
+		if ( ! $image_id || ! wp_attachment_is_image( $image_id ) ) {
+			return [];
 		}
-		// If alt text is empty, use the ad title as fallback.
+
+		// Get alt text for the image.
+		$alt_text = get_post_meta( $image_id, '_wp_attachment_image_alt', true );
 		if ( empty( $alt_text ) ) {
 			$alt_text = $ad->get_title();
 		}
@@ -114,50 +112,29 @@ class Image implements AdTypeInterface {
 		$click_tracking_url = $ad->get_meta( 'click_tracking_url', null );
 		$target_blank       = (bool) ( $ad_target_blank === 'default' ? Settings::get_setting( 'target_blank' ) : $ad_target_blank );
 
-		// Generate image url.
-		$image_url_large  = null;
-		$image_url_full   = null;
-		$image_url_medium = null;
+		$size       = $ad->get_meta( 'image_size', 'full' );
+		$image_data = wp_get_attachment_image_src( $image_id, $size );
 
-		if ( $image_id && wp_attachment_is_image( $image_id ) ) {
-			$image_url_large  = wp_get_attachment_image_url( $image_id, 'large' ) ?: null;
-			$image_url_full   = wp_get_attachment_image_url( $image_id, 'full' ) ?: null;
-			$image_url_medium = wp_get_attachment_image_url( $image_id, 'medium' ) ?: null;
-		}
-
-		$main_image_url = $image_url_large ?: $image_url_full;
-		if ( empty( $main_image_url ) ) {
-			// Cannot create a frontend config for an image ad without a valid image URL.
+		if ( ! $image_data ) {
 			return [];
 		}
 
 		$config = [
 			'type'         => $this->get_id(),
 			'adId'         => $ad->get_id(),
-			'imageUrl'     => $main_image_url,
+			'imageUrl'     => $image_data[0],
+			'width'        => $image_data[1],
+			'height'       => $image_data[2],
 			'targetUrl'    => $target_url,
 			'altText'      => $alt_text,
 			'openInNewTab' => $target_blank,
 			'trackingUrl'  => $click_tracking_url,
-
-			/**
-			 * @var array|null Optional map of additional image sizes for responsive images.
-			 * Example: ['medium' => 'url_medium', 'large' => 'url_large']
-			 */
-			'imageSizes'   => array_filter( [
-				'medium' => $image_url_medium,
-				'large'  => $image_url_large,
-				'full'   => $image_url_full,
-			], fn( $value ) => ! empty( $value ) ),
+			'srcset'       => wp_get_attachment_image_srcset( $image_id, $size ) ?: null,
+			'sizes'        => wp_get_attachment_image_sizes( $image_id, $size ) ?: null,
 		];
 
-		// Remove 'imageSizes', when empty
-		if ( empty( $config['imageSizes'] ) ) {
-			unset( $config['imageSizes'] );
-		}
-
 		/**
-		 * Filter to change frontend configuration for this ad type.
+		 * Filter to change the frontend configuration for this ad type.
 		 *
 		 * @param array $config The configuration array.
 		 * @param Ad    $ad     The ad object.

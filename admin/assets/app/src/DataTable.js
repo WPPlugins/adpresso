@@ -69,7 +69,7 @@ const ConditionsCell = ( {conditionsJson} ) => {
 		);
 	} catch ( e ) {
 		console.error( 'Failed to parse conditions JSON:', conditionsJson, e );
-		return <span style={{color: 'red'}}>Error</span>;
+		return <span className="adpresso-text adpresso-color-destructive">Error</span>;
 	}
 };
 
@@ -134,6 +134,14 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 		};
 
 		const handleCopyShortcode = ( textToCopy, e ) => {
+
+			// AdPresso.events.dispatch('adpresso:openModal', {
+			// 		mode: 'shortcode',
+			// 		context: {
+			// 			entityType: 'ads', // oder 'groups', 'placements'
+			// 			entityId: item.id
+			// 		}
+			// });
 			if ( e ) {
 				e.preventDefault();
 			}
@@ -159,7 +167,7 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 		 * @returns {React.ReactNode} The rendered cell content.
 		 */
 		const renderCellContent = ( col ) => {
-			const value = item[col.key]; // e.g., item['title'] or item['status']
+			let value = item[col.key]; // e.g., item['title'] or item['status']
 
 			switch ( col.key ) {
 				case 'id':
@@ -314,7 +322,7 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 						const formattedTime = dateI18n( timeFormat, value );
 
 						return (
-							<span className="adpresso-tooltip-wrapper" style={{cursor: 'help'}}>
+							<span className="adpresso-tooltip-wrapper adpresso-help">
 							   <span className="adpresso-tooltip">
 								  {formattedDate}
 							   </span>
@@ -327,11 +335,14 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 						return value;
 					}
 				default:
-					const defaultValue = item[col.key];
-					if ( typeof defaultValue === 'object' && defaultValue !== null ) {
+					if ( !value ) {
+						value = item['meta_data'][col.key];
+					}
+
+					if ( typeof value === 'object' && value !== null ) {
 						return 'Complex Object';
 					} else {
-						return defaultValue || '';
+						return value || '';
 					}
 			}
 		};
@@ -499,8 +510,8 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 									<span
 										className={`adpresso-th__icon dashicons ${isActiveFilter ? 'dashicons-no' : iconClass}`}
 										onClick={( e ) => {
-											e.stopPropagation();
 											if ( isActiveFilter ) {
+												e.stopPropagation();
 												clearFilter( col.key );
 											}
 										}}

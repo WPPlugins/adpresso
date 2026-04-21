@@ -343,6 +343,34 @@
 			AdPresso.events.dispatch( 'adpresso:renderFallback', { /* data */} );
 		}
 
+		refresh() {
+			const canRefresh = ['rendered', 'skipped', 'rendered_fallback'].includes(this.status);
+
+			if ( ! canRefresh ) {
+				if ( IS_DEBUG_MODE ) console.log(`AdPresso: Refresh blocked, status is "${this.status}"`);
+				return;
+			}
+
+			this.status = 'processing_refresh'; // Wichtig: Status ändern
+
+			this.evaluateItem( this.itemConfig ).then( selectedAds => {
+				if ( selectedAds && selectedAds.length > 0 ) {
+					this.adsToRenderConfigs = selectedAds;
+
+					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
+						placementId:        this.placementId,
+						controller:         this,
+						adsToRenderConfigs: this.adsToRenderConfigs,
+						placeholderElement: this.placeholderElement,
+						isRefresh:          true
+					} );
+				} else {
+					// Falls keine Ads gefunden wurden, zurück auf rendered setzen
+					this.status = 'skipped';
+				}
+			} );
+		}
+
 	}
 
 	AdPresso.AdPlacementController = AdPlacementController;

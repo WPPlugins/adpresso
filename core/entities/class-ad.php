@@ -7,9 +7,9 @@ use AdPresso\Core\Scheduling\ScheduleValidator;
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
 use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
-use Exception;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Interfaces\AdTypeInterface;
+use AdPresso\Pro\Pipeline\Ad_Rendered_Tracker;
 
 /**
  * Ad entity class.
@@ -44,10 +44,39 @@ class Ad extends Entity {
 	}
 
 	/**
+	 * Checks if the ad can be displayed.
+	 *
+	 * @return bool
+	 */
+	public function can_be_displayed(): bool {
+		if ( ! $this->is_backend_valid ) {
+			return false;
+		}
+
+		if ( adpresso_fs()->is_premium() && $this->get_meta( 'display_only_once', false ) ) {
+			if ( Ad_Rendered_Tracker::get()->is_rendered( $this->get_id() ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Marks the ad as rendered in the tracker.
+	 */
+	public function mark_as_rendered(): void {
+		if ( adpresso_fs()->is_premium() && $this->get_meta( 'display_only_once', false ) ) {
+			Ad_Rendered_Tracker::get()->mark_rendered( $this->get_id() );
+		}
+	}
+
+	/**
+	 * Processes backend data for the ad.
+	 *
 	 * @param array $context_info
 	 *
 	 * @return void
-	 * @throws Exception
 	 */
 	public function processBackendData( array $context_info = [] ): void {
 		$this->reset_debug_log();
@@ -107,6 +136,9 @@ class Ad extends Entity {
 			$custom_ad_code = wp_kses_post( $custom_ad_code );
 		}
 		$this->frontend_config_data['custom_ad_code'] = $custom_ad_code;
+		if ( adpresso_fs()->is_premium() ) {
+			$this->frontend_config_data['display_only_once'] = (bool) $this->get_meta( 'display_only_once', false );
+		}
 
 		/**
 		 * Filter to modify the frontend logic requirement for the ad.
@@ -124,7 +156,6 @@ class Ad extends Entity {
 	 * Check scheduling conditions for the ad.
 	 *
 	 * @return bool
-	 * @throws Exception
 	 */
 	private function _check_schedule(): bool {
 		$validator = ScheduleValidator::get();
@@ -138,7 +169,6 @@ class Ad extends Entity {
 	 * @param array $context
 	 *
 	 * @return string|null
-	 * @throws Exception
 	 */
 	public function render_ssr( array $context = [] ): ?string {
 		if ( ! $this->backend_processed ) {
@@ -172,7 +202,7 @@ class Ad extends Entity {
 		$data['image']     = $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
 		$data['shortcode'] = '[adpresso_ad id="' . $id . '"]';
 		$data['preview']   = ( $this->get_type() === 'image' )
-			? wp_get_attachment_image_url( $this->get_meta( 'image_id' ), 'thumbnail' )
+			? wp_get_attachment_image_url( $this->get_meta( 'image_id' ) )
 			: null;
 
 		if ( is_int( $id ) ) {

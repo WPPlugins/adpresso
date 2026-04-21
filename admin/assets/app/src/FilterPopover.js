@@ -463,7 +463,7 @@ const FilterPopover = ( {
 				<div className="adpresso-filter-popover-header">
 					{shouldShowSearch && (
 						<TextInput
-							className="adpresso-filter-popover-search"
+							className="adpresso-filter-popover-search adpresso-color-active"
 							value={searchQuery}
 							onChange={setSearchQuery}
 							placeholder={__( 'Search for ', 'adpresso' ) + filterLabel}

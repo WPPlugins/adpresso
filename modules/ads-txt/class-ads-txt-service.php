@@ -184,4 +184,52 @@ class AdsTxtService {
 		$root_path = ABSPATH . 'ads.txt';
 		return file_exists( $root_path ) && is_file( $root_path );
 	}
+
+	/**
+	 * Reads and parses the physical ads.txt file located in ABSPATH.
+	 *
+	 * @return array Array of parsed ads.txt records, or empty array if not found/readable.
+	 */
+	public static function parse_physical_ads_txt(): array {
+		$file_path = ABSPATH . 'ads.txt';
+
+		// 1. Check if file exists and is readable
+		if ( ! file_exists( $file_path ) || ! is_readable( $file_path ) ) {
+			return [];
+		}
+
+		// 2. Read file into an array of lines, skipping empty lines
+		$lines = file( $file_path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES );
+
+		if ( ! $lines ) {
+			return [];
+		}
+
+		$parsed_records = [];
+
+		foreach ( $lines as $line ) {
+			// 3. Remove comments (everything from '#' onwards)
+			$line = explode( '#', $line )[0];
+			$line = trim( $line );
+
+			if ( empty( $line ) ) {
+				continue;
+			}
+
+			// 4. Split by comma and trim each part
+			$parts = array_map( 'trim', explode( ',', $line ) );
+
+			// A valid IAB ads.txt line must have at least 3 parts
+			if ( count( $parts ) >= 3 ) {
+				$parsed_records[] = [
+					'domain'       => strtolower( $parts[0] ),
+					'publisher_id' => $parts[1], // Case-sensitive or not depending on network, AdSense is usually 'pub-XXXX'
+					'relationship' => strtoupper( $parts[2] ), // DIRECT or RESELLER
+					'cert_id'      => $parts[3] ?? '',
+				];
+			}
+		}
+
+		return $parsed_records;
+	}
 }

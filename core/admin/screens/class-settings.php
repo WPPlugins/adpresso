@@ -98,22 +98,24 @@ class SettingsPage extends Screen {
 
 		$current_tab_id = Params::get()->getKey( 'tab', 'general' );
 		$current_tab    = $this->get_tab( $current_tab_id );
-		$has_form       = $current_tab->has_form();
 
 		// Fallback if no tab is specified in the URL.
 		if ( is_null( $current_tab ) ) {
 			$current_tab_id = array_key_first( $tabs );
 			$current_tab    = $this->get_tab( $current_tab_id );
 		}
+		$has_form = $current_tab->has_form();
 
 		?>
 		<nav class="adpresso-tab-navigation adpresso-settings-nav">
-			<div class="adpresso-tab-item adpresso-settings-heading">
+			<div class="adpresso-tab-item adpresso-settings-arrow">
 				<a href="#" onclick="window.location.href = 'admin.php?page=adpresso-list-tables&tab=' + window.AdPresso.last_tab" title="<?php echo esc_html__( 'Back to the list view', 'adpresso' ); ?>">
 					<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor">
 						<path d="M16.5 3L6.5 13L16.5 23" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"></path>
 					</svg>
 				</a>
+			</div>
+			<div class="adpresso-tab-item adpresso-settings-heading">
 				<span class="adpresso-tab-label">
 					<?php echo esc_html__( 'Settings', 'adpresso' ); ?>
 				</span>
@@ -300,10 +302,6 @@ class SettingsPage extends Screen {
 		// check if enabled/disabled
 		if ( ! empty( $option_config['section'] ) ) {
 			$section_config = $this->get_tab( $tab_id )?->get_sections()[ $option_config['section'] ] ?? null;
-
-			if ( ! empty( $section_config['controlled_by'] ) ) {
-				$master_value = $all_current_tab_values[ $section_config['controlled_by'] ] ?? null;
-			}
 		}
 
 		$render_args                   = $option_config;

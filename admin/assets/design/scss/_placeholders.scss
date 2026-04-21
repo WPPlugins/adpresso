@@ -29,8 +29,9 @@
 
 	&.button {
 		&:hover, &:focus {
-			@include color-accent;
-			box-shadow: 0 0 0 2px #fff, 0 0 0 4px $color-accent;
+			background-color: $color-golden-brown-dark;
+			border-color: $color-golden-brown-dark;
+			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-accent;
 		}
 	}
 }
@@ -327,8 +328,8 @@
 	}
 
 	&:disabled {
-		background-color: #eee;
-		border-color: #eee;
+		background-color: $color-divider;
+		border-color: $color-divider;
 		color: $color-white;
 		cursor: not-allowed;
 	}
@@ -353,15 +354,15 @@
 	}
 
 	&:hover:not(:disabled), &:active, &:focus {
-		background-color: #888;
+		background-color: $color-text-grey;
 		color: $color-white;
-		border-color: #888;
+		border-color: $color-text-grey;
 		box-shadow: none;
 	}
 
 	&:disabled {
-		background-color: #eee;
-		border-color: #eee;
+		background-color: $color-divider;
+		border-color: $color-divider;
 		color: $color-white;
 		cursor: not-allowed;
 	}
@@ -395,7 +396,7 @@
 		justify-content: center;
 		padding: 0.75em;
 		background: $color-icon;
-		color: #fff;
+		color: $color-white;
 
 		/* gleiche Höhe wie links */
 		aspect-ratio: 1 / 1;

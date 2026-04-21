@@ -5,7 +5,7 @@ import {Popover} from '@wordpress/components';
 
 const TokenSelect = ( {
 						  options,
-						  selectedOptions, // Erwartet Array bei Multi, Einzelobjekt oder null bei Single
+						  selectedOptions, // Expects array when multi, but single object or null when single
 						  onChange,
 						  onSearch,
 						  placeholder,
@@ -19,7 +19,7 @@ const TokenSelect = ( {
 	const containerRef = useRef( null );
 	const inputRef = useRef( null );
 
-	// Normalisiere selectedOptions zu einem Array für interne Verarbeitung
+	// Normalise selectedOptions to an array for internal workflow
 	const selection = useMemo( () => {
 		if ( !selectedOptions ) {
 			return [];
@@ -27,10 +27,22 @@ const TokenSelect = ( {
 		return Array.isArray( selectedOptions ) ? selectedOptions : [selectedOptions];
 	}, [selectedOptions] );
 
-	// Schließe bei Klick außerhalb
+	// Helper: get the class of a group for a specific value
+	const getGroupClass = ( optionValue ) => {
+		const isGrouped = options.length > 0 && options[0].options;
+		if ( !isGrouped ) return '';
+
+		for ( const group of options ) {
+			if ( group.options.some( opt => opt.value === optionValue ) ) {
+				return group.class || '';
+			}
+		}
+		return '';
+	};
+
+	// Close when clicking outside.
 	useEffect( () => {
 		const handleClickOutside = ( event ) => {
-			// Prüfe, ob der Klick im Container ODER im Popover war
 			const popoverContent = document.querySelector( '.adpresso-token-select__popover-content' );
 
 			if (
@@ -48,7 +60,7 @@ const TokenSelect = ( {
 
 	const handleRemoveOption = ( optionToRemove ) => {
 		if ( isSingle ) {
-			onChange( null ); // Bei Single einfach leeren
+			onChange( null );
 		} else {
 			onChange( selection.filter( opt => opt.value !== optionToRemove.value ) );
 		}
@@ -57,65 +69,62 @@ const TokenSelect = ( {
 
 	const handleSelectOption = ( optionToAdd ) => {
 		if ( isSingle ) {
-			onChange( [optionToAdd] ); // Bei Single: Array mit einem Element (oder direkt Objekt, je nach Handler)
+			onChange( [optionToAdd] );
 			setIsOpen( false );
 		} else {
 			onChange( [...selection, optionToAdd] );
 			setQuery( '' );
 			onSearch && onSearch( '' );
-			inputRef.current?.focus(); // Fokus zurück ins Input für weitere Eingaben
+			inputRef.current?.focus(); // Focus back for another input.
 		}
 	};
 
-	// --- Filter-Logik (unterstützt flache Listen und Gruppen) ---
+	// Filter logic supports flat lists and groups
 	const filteredOptions = useMemo( () => {
 		const q = query.toLowerCase();
 
-		// Helper: Prüft, ob eine Option bereits gewählt ist
 		const isSelected = ( opt ) => selection.some( sel => sel.value === opt.value );
-		// Helper: Prüft, ob eine Option zur Suche passt
 		const matchesQuery = ( opt ) => opt.label.toLowerCase().includes( q );
 
-		// Ist es eine gruppierte Liste? (Erstes Element hat 'options' Property)
 		const isGrouped = options.length > 0 && options[0].options;
 
 		if ( isGrouped ) {
 			return options.map( group => {
-				// Filtere Optionen innerhalb der Gruppe
 				const groupOptions = group.options.filter( opt =>
 					!isSelected( opt ) && matchesQuery( opt )
 				);
-				// Gib Gruppe nur zurück, wenn sie noch Optionen hat
 				return groupOptions.length > 0 ? {...group, options: groupOptions} : null;
-			} ).filter( Boolean ); // Entferne leere Gruppen
+			} ).filter( Boolean );
 		} else {
-			// Flache Liste
+			// Flat list
 			return options.filter( opt => !isSelected( opt ) && matchesQuery( opt ) );
 		}
 	}, [options, selection, query] );
 
 	return (
 		<div className={`adpresso-token-select ${isSingle ? 'is-single' : 'is-multi'} ${isOpen ? 'is-open' : ''}`} ref={containerRef}>
-
-			{/* --- Control Area (Chips + Input) --- */}
 			<div className={`adpresso-token-select__control ${className}`} onClick={() => inputRef.current?.focus()}>
+				{selection.map( option => {
+					const groupClass = getGroupClass( option.value );
 
-				{/* Chips rendern (nur wenn nicht Single oder wenn wir Chips in Single wollen) */}
-				{selection.map( option => (
-					<span key={option.value} className={`adpresso-token-select__token ${tokenClassName}`}>
-                        {option.label}
-						<button
-							type="button"
-							className="adpresso-token-select__remove"
-							onClick={( e ) => {
-								e.stopPropagation();
-								handleRemoveOption( option );
-							}}
-						>&times;</button>
-                    </span>
-				) )}
+					return (
+						<span
+							key={option.value}
+							className={`adpresso-token-select__token ${tokenClassName} ${groupClass}`.trim()}
+						>
+                      {option.label}
+							<button
+								type="button"
+								className="adpresso-token-select__remove"
+								onClick={( e ) => {
+									e.stopPropagation();
+									handleRemoveOption( option );
+								}}
+							>&times;</button>
+                   </span>
+					);
+				} )}
 
-				{/* Input Feld (Automatischer Umbruch durch Flexbox) */}
 				<input
 					ref={inputRef}
 					type="text"
@@ -128,20 +137,18 @@ const TokenSelect = ( {
 					}}
 					onFocus={() => setIsOpen( true )}
 					placeholder={selection.length === 0 ? placeholder : ''}
-					// Bei Single Select: Verstecke Input (opacity 0), wenn ein Wert gewählt ist,
-					// aber erlaube Tippen, um Suche zu starten/Wert zu ersetzen
 				/>
 			</div>
 
 			{/* --- Dropdown Menu --- */}
 			{isOpen && (
 				<Popover
-					anchor={containerRef.current} // Dockt an das Input-Feld an
+					anchor={containerRef.current}
 					onClose={() => setIsOpen( false )}
-					position="bottom center" // Positionierung
-					noArrow={true} // Kein Pfeil nötig
-					className="adpresso-token-select__popover" // Klasse für Styling
-					focusOnMount={false} // Wichtig, damit man weitertippen kann
+					position="left center"
+					noArrow={true}
+					className="adpresso-token-select__popover"
+					focusOnMount={false}
 				>
 					<div className="adpresso-token-select__popover-content">
 						<ul className="adpresso-token-select__menu">
@@ -152,17 +159,16 @@ const TokenSelect = ( {
 							)}
 
 							{!isLoading && filteredOptions.map( ( item, index ) => {
-								// Rendere Gruppe
 								if ( item.options ) {
 									return (
 										<li key={index} className="adpresso-token-select__group">
-											<div className="adpresso-token-select__group-label">{item.label}</div>
+											<div className={`adpresso-token-select__group-label ${item.class}`}>{item.label}</div>
 											<ul className="adpresso-token-select__group-options">
 												{item.options.map( opt => (
 													<li
 														key={opt.value}
 														className="adpresso-token-select__option"
-														onClick={() => handleSelectOption( opt )}
+														onClick={() => handleSelectOption( { ...opt, groupClass: item.class } )}
 													>
 														{opt.label}
 													</li>
@@ -171,7 +177,6 @@ const TokenSelect = ( {
 										</li>
 									);
 								}
-								// Rendere flache Option
 								return (
 									<li
 										key={item.value}

@@ -191,7 +191,7 @@ abstract class AbstractEntityController {
 	 */
 	protected function get_context_param( array $args = [] ): array {
 		return array_merge( [
-			'description' => __( 'Scope under which the request is made; determines fields returned.', 'adpresso' ),
+			'description' => 'Scope under which the request is made; determines fields returned.',
 			'type'        => 'string',
 			'enum'        => [ 'view', 'edit' ],
 			'default'     => 'view',
@@ -256,13 +256,13 @@ abstract class AbstractEntityController {
 	 *
 	 * @return WP_REST_Response|WP_Error
 	 */
-	public function get_item_schema_data( WP_REST_Request $request ): WP_REST_Response|\WP_Error {
+	public function get_item_schema_data( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$entity_type_slug = $request->get_param( 'entity_type' );
 
 		$entity = $this->create_empty_entity( $entity_type_slug );
 
 		if ( ! $entity ) {
-			return new \WP_Error( 'rest_invalid_entity_type', 'invalid entity type' );
+			return new WP_Error( 'rest_invalid_entity_type', 'invalid entity type' );
 		}
 
 		$response_data = $entity->prepare_for_rest_response();
@@ -276,7 +276,7 @@ abstract class AbstractEntityController {
 		// We return default metadata for virtual entities.
 		$response_data['meta_data'] = $entity->get_default_meta_data();
 
-		return new \WP_REST_Response( $response_data, 200 );
+		return new WP_REST_Response( $response_data, 200 );
 	}
 
 	/**

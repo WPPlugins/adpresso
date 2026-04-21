@@ -68,6 +68,12 @@
 	height: 100%;
 	width: 100%;
 	overflow: hidden;
+
+	&.adpresso-shortcode-builder {
+		.adpresso-modal-header {
+			justify-content: flex-end;
+		}
+	}
 }
 
 
@@ -143,7 +149,7 @@
 			padding-bottom: 1em;
 
 			&::before {
-				font-family: 'dashicons';
+				font-family: 'dashicons', serif;
 				content: '\f140';
 				font-size: 1.5em;
 				transition: transform 0.2s ease-in-out;
@@ -207,6 +213,7 @@
 				.adpresso-label {
 					color: $color-premium;
 				}
+
 				.adpresso-input {
 					border-color: $color-premium;
 
@@ -242,12 +249,15 @@
 	.adpresso-footer-left {
 		display: inline-flex;
 		align-items: center;
+
 		.adpresso-premium-label {
 			font-size: $font-size;
 		}
 	}
+
 	.adpresso-footer-center {
 	}
+
 	.adpresso-footer-right {
 	}
 

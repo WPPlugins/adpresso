@@ -30,7 +30,7 @@ const CheckboxButtonGroup = ( {options = [], values = {}, onChange, className = 
 				const key = option.key || option.value;
 				const label = option.label;
 				const isChecked = !!values[key];
-				// generate an ID, if there is none, für a11y
+				// generate an ID, if there is none, for a11y
 				const inputId = name ? `${name}_${key}` : `cb_btn_${key}_${Math.random().toString( 36 ).substr( 2, 9 )}`;
 				const labelClass = option.className || '';
 				const disabled = option.disabled || false;

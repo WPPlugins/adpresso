@@ -8,7 +8,6 @@ use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\PlacementTypeInterface;
 use AdPresso\Runtime;
-use Exception;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Constants;
 use AdPresso\Placements\PlacementTypeRegistry;
@@ -19,6 +18,8 @@ use AdPresso\Placements\PlacementTypeRegistry;
 class Placement extends Entity {
 
 	private mixed $item_cache = null;
+	public bool $suppress_label = false;
+	public string $unified_label = '';
 
 	/**
 	 * Get the Placement type.
@@ -56,7 +57,6 @@ class Placement extends Entity {
 	 * @param bool $process_data
 	 *
 	 * @return Entity|null
-	 * @throws Exception
 	 */
 	public function get_item( bool $process_data = true ): Entity|null {
 		// Cache the placement item internally.
@@ -119,10 +119,9 @@ class Placement extends Entity {
 
 		$this->frontend_config_data['should_wrap']    = $this->should_wrap();
 		$this->frontend_config_data['placement_type'] = $this->get_type();
-		// TODO: Replace labels with effective setting if ad labels are enabled.
-		// $label = Util::get_effective_setting( $this, 'label_override', 'ad_label_text' );
 		$this->frontend_config_data['ad_label_text'] = Settings::get_setting( 'ad_label_text' ) ?? __( 'Advertisement', 'adpresso' );
 		$this->frontend_config_data['ad_allow_html'] = Settings::get_setting( 'ad_allow_html' ) ?? false;
+		$this->frontend_config_data['label_override'] = $this->get_meta( 'label_override', '' );
 		$this->frontend_config_data['id']            = $this->get_id();
 		$this->frontend_config_data['public_id']     = $this->get_public_id();
 		$this->frontend_config_data['layout_styles'] = $this->get_layout_styles_string();
@@ -144,7 +143,6 @@ class Placement extends Entity {
 	 * @param string $inner_content The content that has already been server-side rendered.
 	 *
 	 * @return string Final HTML for the SSR output of this placement.
-	 * @throws Exception
 	 */
 	public function render_with_wrapper( string $inner_content ): string {
 		if ( empty( $inner_content ) ) {
@@ -203,7 +201,6 @@ class Placement extends Entity {
 	 * Generates the HTML for the placeholder script tag to get replaced with JS.
 	 *
 	 * @return string
-	 * @throws Exception
 	 */
 	public function get_placeholder_html(): string {
 		if ( ! $this->backend_processed ) {
@@ -244,33 +241,51 @@ class Placement extends Entity {
 	 * Generates the label HTML for this placement.
 	 *
 	 * @return string
-	 * @throws Exception
 	 */
 	private function get_label_html(): string {
 		if ( ! Settings::get_setting( 'ad_label', false ) ) {
 			return '';
 		}
-		// TODO: Add support for group label with different labels etc.
-		$item  = $this->get_item();
-		$label = '';
-		if ( $item instanceof Ad ) {
-			$label = $item->get_meta( 'label_override', '' );
+
+		// Hat die Gruppe uns gesagt, wir sollen ruhig sein, weil die Labels gemischt sind?
+		if ( ! empty( $this->suppress_label ) ) {
+			return '';
 		}
-		if ( $label === '' ) {
-			$label = Util::get_effective_setting( $this, 'label_override', 'ad_label_text' );
+
+		$label = '';
+
+		// Hat die Gruppe ein Unified Label für uns berechnet?
+		if ( ! empty( $this->unified_label ) ) {
+			$label = $this->unified_label;
+		} else {
+			// Fallback für Einzel-Anzeigen
+			$item = $this->get_item();
+			if ( $item instanceof Ad ) {
+				$label = $item->get_meta( 'label_override', '' );
+			}
+			if ( empty( $label ) ) {
+				$label = $this->get_meta( 'label_override', '' );
+			}
+			if ( empty( $label ) ) {
+				$label = Settings::get_setting( 'ad_label_text', '' );
+			}
+		}
+
+		if ( empty( $label ) ) {
+			return '';
 		}
 
 		$allow_html      = (bool) Settings::get_setting( 'ad_label_allow_html', false );
 		$frontend_prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
-		$label_html      = '';
-		if ( ! empty( $label ) ) {
-			$label_output = $allow_html ? wp_kses_data( $label ) : esc_html( $label );
-			$label_html   = sprintf( '<div class="%s-label">%s</div>', $frontend_prefix, $label_output );
-			if ( ! Runtime::$label_css_added ) {
-				$label_html               .= sprintf( '<style>.%s-label {font-size: 0.75em;color: #888;margin-bottom: 4px;display: block;}</style>', $frontend_prefix );
-				Runtime::$label_css_added = true;
-			}
+
+		$label_output = $allow_html ? wp_kses_post( $label ) : esc_html( $label );
+		$label_html   = sprintf( '<div class="%s-label">%s</div>', $frontend_prefix, $label_output );
+
+		if ( ! Runtime::$label_css_added ) {
+			$label_html               .= sprintf( '<style>.%s-label {font-size: 0.75em;color: #888;margin-bottom: 4px;display: block;}</style>', $frontend_prefix );
+			Runtime::$label_css_added = true;
 		}
+
 		return $label_html;
 	}
 
@@ -279,7 +294,6 @@ class Placement extends Entity {
 	 * Extends the base method from the Entity class to add Placement-specific data.
 	 *
 	 * @return array The prepared data array for the REST response.
-	 * @throws Exception
 	 */
 	public function prepare_for_rest_response(): array {
 		$data        = parent::prepare_for_rest_response();

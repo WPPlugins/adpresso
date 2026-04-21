@@ -1,14 +1,12 @@
 import {Input} from '@headlessui/react';
 
-const SpacingField = ({ field, value, onChange, isReadonly }) => {
+const SpacingField = ( {field, value, onChange, isReadonly} ) => {
 	const spacingValue = value || {};
 
 	return (
 		<div className="adpresso-ad-positioning-spacing-wrapper">
-			{Object.entries(field.options || {}).map(([direction, option]) => {
+			{Object.entries( field.options || {} ).map( ( [direction, option] ) => {
 				const inputId = `adpresso-ad-positioning-spacing-${direction}`;
-
-				// Bestimme, ob dieses spezifische Feld readonly ist
 				const isFieldReadonly = isReadonly && (direction === 'left' || direction === 'right');
 
 				return (
@@ -20,16 +18,16 @@ const SpacingField = ({ field, value, onChange, isReadonly }) => {
 							id={inputId}
 							className="adpresso-input adpresso-spacing-input"
 							value={spacingValue[direction] || ''}
-							onChange={(e) => {
-								const raw = e.target.value;           // string (oder '' wenn leer)
-								const next = raw === '' ? '' : Number(raw); // number oder ''
-								onChange(direction, next);
+							onChange={( e ) => {
+								const raw = e.target.value;
+								const next = raw === '' ? '' : Number( raw );
+								onChange( direction, next );
 							}}
 							readOnly={isFieldReadonly}
 						/>
 					</label>
 				);
-			})}
+			} )}
 			<div className="adpresso-ad-positioning-spacing-adcenter" aria-hidden="true">Ad</div>
 		</div>
 	);

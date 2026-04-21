@@ -21,11 +21,7 @@ const Checkbox = ( {
 					   ...props
 				   } ) => {
 
-	// Das SVG-Icon für den Haken
 	const checkIcon = (
-		// <svg viewBox="0 0 14 14" fill="none" className="adpresso-checkbox-icon">
-		// 	<path d="M3 8L6 11L11 3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-		// </svg>
 		<svg viewBox="0 0 14 14" fill="none" className="adpresso-checkbox-icon">
 			<path d="M3.2 6.75L6 9.5L10.6 4.75" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"></path>
 		</svg>
@@ -39,14 +35,12 @@ const Checkbox = ( {
 			className={`adpresso-checkbox ${className} ${variantClass}`}
 			{...props}
 		>
-			{/* Der Haken ist immer im DOM, wird aber per CSS (opacity) ein/ausgeblendet */}
 			<span className="adpresso-checkbox-check">
                 {checkIcon}
             </span>
 		</HeadlessCheckbox>
 	);
 
-	// Wenn ein Label vorhanden ist, wrappen wir es in ein Headless Field für korrekte Klick-Verknüpfung
 	if ( label ) {
 		return (
 			<Field className="adpresso-checkbox-field">

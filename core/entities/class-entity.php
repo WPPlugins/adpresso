@@ -100,6 +100,24 @@ abstract class Entity {
 	}
 
 	/**
+	 * Checks if this entity can currently be displayed.
+	 * Takes Pro-Features like 'display_only_once' and internal backend validity into account.
+	 *
+	 * @return bool
+	 */
+	public function can_be_displayed(): bool {
+		return $this->is_backend_valid;
+	}
+
+	/**
+	 * Marks this entity as rendered for the current request.
+	 * Used to prevent multiple outputs of the same ad if 'display_only_once' is active.
+	 */
+	public function mark_as_rendered(): void {
+
+	}
+
+	/**
 	 * Returns the edit link of the placement.
 	 *
 	 * @return string
@@ -294,6 +312,16 @@ abstract class Entity {
 		$this->skip_reason             = null;
 		$this->requires_frontend_logic = false;
 		$this->frontend_config_data    = [];
+
+		if ( ! $this->is_virtual && $this->post ) {
+			if ( $this->post->post_status !== 'publish' && ! is_preview() ) {
+				$this->is_backend_valid  = false;
+				$this->skip_reason       = sprintf( __( 'Entity is not published (Status: %s).', 'adpresso' ), $this->post->post_status );
+				$this->backend_processed = true;
+				return;
+			}
+		}
+
 		$this->conditions_json         = $this->get_meta( 'conditions_tree' );
 
 		$registry       = Condition_Registry::get();

@@ -6,6 +6,8 @@ use AdPresso\Conditions\Abstracts\AbstractCondition;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Entities\Entity;
 use AdPresso\Plugin;
+use WP_Post_Type;
+use WP_Taxonomy;
 
 /**
  * Post Type Condition Class
@@ -28,13 +30,6 @@ class Post_Type_Condition extends AbstractCondition {
 	 */
 	public function get_label(): string {
 		return __( 'Post Type', 'adpresso' );
-	}
-
-	/**
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'Post Type condition', 'adpresso' );
 	}
 
 	/**
@@ -124,9 +119,9 @@ class Post_Type_Condition extends AbstractCondition {
 		$current_post_type = Plugin::get()->context['post_type'];
 		if ( ! $current_post_type ) {
 			$queried_object = get_queried_object();
-			if ( $queried_object instanceof \WP_Post_Type ) {
+			if ( $queried_object instanceof WP_Post_Type ) {
 				$current_post_type = $queried_object->name;
-			} elseif ( $queried_object instanceof \WP_Taxonomy ) {
+			} elseif ( $queried_object instanceof WP_Taxonomy ) {
 				return false;
 			} else {
 				return false;

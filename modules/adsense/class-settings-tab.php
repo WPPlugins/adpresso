@@ -3,9 +3,8 @@
 namespace AdPresso\Modules\Adsense;
 
 use AdPresso\Admin\Settings\Tabs\AbstractSettingsTab;
-use AdPresso\Entities\Entity;
 use AdPresso\Infrastructure\Params;
-use Exception;
+use AdPresso\Modules\AdsTxt\AdsTxtService;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,8 +14,6 @@ defined( 'ABSPATH' ) || exit;
 class SettingsTab extends AbstractSettingsTab {
 
 	public const CREATE_ENTITIES_AJAX_ACTION = 'adpresso_adsense_create_entities';
-
-	private string $inline_js = '';
 
 	/**
 	 * Constructor.
@@ -29,7 +26,63 @@ class SettingsTab extends AbstractSettingsTab {
 				return;
 			}
 
-			wp_add_inline_script( 'adpresso-admin-main', $this->inline_js );
+			$settings     = (array) get_option( 'adpresso_settings_adsense', [] );
+			$ad_id        = (int) ( $settings['auto_ads_ad_id'] ?? 0 );
+			$placement_id = (int) ( $settings['auto_ads_placement_id'] ?? 0 );
+
+			$inline_js = "
+             document.addEventListener( 'DOMContentLoaded', function () {
+                const button   = document.getElementById( 'adpresso-create-entities-btn' );
+                if ( !button ) {
+                	return;
+                }
+
+                const spinner  = document.getElementById( 'adpresso-create-entities-spinner' );
+                const feedback = document.getElementById( 'adpresso-create-entities-feedback' );
+
+                button.addEventListener( 'click', function () {
+                   button.disabled        = true;
+                   spinner.style.display  = 'inline-block';
+                   feedback.style.display = 'block';
+                   feedback.textContent   = '" . esc_js( __( 'Creating...', 'adpresso' ) ) . "';
+                   feedback.style.color   = '';
+
+                   const data = new URLSearchParams();
+                   data.append( 'action', '" . esc_js( self::CREATE_ENTITIES_AJAX_ACTION ) . "' );
+                   data.append( '_ajax_nonce', '" . esc_js( wp_create_nonce( self::CREATE_ENTITIES_AJAX_ACTION ) ) . "' );
+                   data.append( 'ad_id', '" . $ad_id . "' );
+                   data.append( 'placement_id', '" . $placement_id . "' );
+
+                   fetch( ajaxurl, {
+                      method: 'POST',
+                      body:   data
+                   } )
+                      .then( response => response.json() )
+                      .then( result => {
+                         if ( result.success ) {
+                            feedback.textContent = result.data.message;
+                            feedback.style.color = '#46b450';
+                            // Reload the page to show the new status.
+                            setTimeout( () => window.location.reload(), 1500 );
+                         } else {
+                            feedback.textContent = '" . esc_js( __( 'Error:', 'adpresso' ) ) . " ' + result.data.message;
+                            feedback.style.color = '#d63638';
+                         }
+                      } )
+                      .catch( error => {
+                         feedback.textContent = '" . esc_js( __( 'An unexpected error occurred.', 'adpresso' ) ) . "';
+                         feedback.style.color = '#d63638';
+                         console.error( 'Entities creation error:', error );
+                      } )
+                      .finally( () => {
+                         button.disabled        = false;
+                         spinner.style.display  = 'none';
+                      } );
+                } );
+             } );
+          ";
+
+			wp_add_inline_script( 'adpresso-admin-main', $inline_js );
 		} );
 	}
 
@@ -78,8 +131,20 @@ class SettingsTab extends AbstractSettingsTab {
 	 */
 	protected function define_options(): array {
 		$options = [];
-		// Need to get the AdSense settings here directly since the options aren't registered yet.
+		// Need to get the settings here directly since the options aren't registered yet.
 		$adsense_settings = (array) get_option( 'adpresso_settings_adsense', [] );
+		$adstxt_settings  = (array) get_option( 'adpresso_settings_ads_txt', [] );
+		$adstxt_src       = $adstxt_settings['ads_txt_source'] ?? 'virtual';
+		$is_pub_id_found  = false;
+		if ( $adstxt_src === 'physical' ) {
+			$ads_txt_records = AdsTxtService::parse_physical_ads_txt();
+			foreach ( $ads_txt_records as $record ) {
+				if ( $record['domain'] === 'google.com' && $record['publisher_id'] === $adsense_settings['adsense_publisher_id'] ) {
+					$is_pub_id_found = true;
+					break;
+				}
+			}
+		}
 
 		$options[ 'enable_module_' . $this->get_id() ] = [
 			'type'          => 'toggle',
@@ -91,7 +156,23 @@ class SettingsTab extends AbstractSettingsTab {
 			'highlighted'   => true,
 			'section'       => 'adsense_module_activation',
 		];
-		$options['adsense_publisher_id']               = [
+		if($adstxt_src === 'physical') {
+			if ( $is_pub_id_found ) {
+				$options['adsense_publisher_id_notification'] = [
+					'type'    => 'html-content',
+					'html'    => '<div style="padding: 1em; border: 0.12em solid #000; border-radius: 0.5em; font-size: 1.3em; margin-top: -1em;">' . __( 'Your AdSense Publisher ID is already part of your physical ads.txt.', 'adpresso' ) . '</div>',
+					'section' => 'adsense_connect',
+				];
+			} else {
+				$options['adsense_publisher_id_notification'] = [
+					'type'    => 'html-content',
+					'html'    => '<div style="padding: 1em; border: 0.12em solid #000; border-radius: 0.5em; font-size: 1.3em; margin-top: -1em;">' . __( '<strong>Attention:</strong> Your AdSense Publisher ID is not part of your physical ads.txt.', 'adpresso' ) . '</div>',
+					'section' => 'adsense_connect',
+				];
+			}
+		}
+
+		$options['adsense_publisher_id'] = [
 			'type'        => 'text',
 			'label'       => __( 'Fill in your AdSense Publisher ID to enable ad delivery on this website.', 'adpresso' ),
 			'description' => __( 'e.g. pub-123456789', 'adpresso' ),
@@ -168,60 +249,12 @@ class SettingsTab extends AbstractSettingsTab {
 		</button>
 		<?php if ( $update ): ?>
 			<p class="description"><?php echo esc_html__( 'You need to regenerate your AdSense ad and placement after updating your publisher ID.', 'adpresso' ); ?></p>
-		<?php endif; ?>
-		<?php if ( ! $update ): ?>
+		<?php else: ?>
 			<p class="description"><?php echo esc_html__( 'The setup creates one ad and one placement that inject the global Auto Ads code. Nothing will be created without your confirmation.', 'adpresso' ); ?></p>
 		<?php endif; ?>
-		<span class="spinner" style="float: none; display: none; vertical-align: middle;"></span>
+		<span class="spinner" id="adpresso-create-entities-spinner" style="float: none; display: none; vertical-align: middle;"></span>
 		<p class="description" style="display: none;" id="adpresso-create-entities-feedback"></p>
 		<?php
-		$this->inline_js = "
-			document.addEventListener( 'DOMContentLoaded', function () {
-				const button   = document.getElementById( 'adpresso-create-entities-btn' );
-				const spinner  = button.nextElementSibling;
-				const feedback = document.getElementById( 'adpresso-create-entities-feedback' );
-
-				button.addEventListener( 'click', function () {
-					button.disabled          = true;
-					spinner.style.display = 'block';
-					feedback.style.display = 'block';
-					feedback.textContent     = '" . esc_js( __( 'Creating...', 'adpresso' ) ) . "';
-					feedback.style.color     = '';
-
-					const data = new URLSearchParams();
-					data.append( 'action', '" . esc_js( self::CREATE_ENTITIES_AJAX_ACTION ) . "' );
-					data.append( '_ajax_nonce', '" . esc_js( wp_create_nonce( self::CREATE_ENTITIES_AJAX_ACTION ) ) . "' );
-					data.append( 'ad_id', '" . esc_js( (int) $old_values['ad_id'] ) . "' );
-					data.append( 'placement_id', '" . esc_js( (int) $old_values['placement_id'] ) . "' );
-
-					fetch( ajaxurl, {
-						method: 'POST',
-						body:   data
-					} )
-						.then( response => response.json() )
-						.then( result => {
-							if ( result.success ) {
-								feedback.textContent = result.data.message;
-								feedback.style.color = '#46b450';
-								// Reload the page to show the new status.
-								setTimeout( () => window.location.reload(), 1500 );
-							} else {
-								feedback.textContent = '" . esc_js( __( 'Error:', 'adpresso' ) ) . " ' + result.data.message;
-								feedback.style.color = '#d63638';
-							}
-						} )
-						.catch( error => {
-							feedback.textContent = '" . esc_js( __( 'An unexpected error occurred.', 'adpresso' ) ) . "';
-							feedback.style.color = '#d63638';
-							console.error( 'Entities creation error:', error );
-						} )
-						.finally( () => {
-							button.disabled          = false;
-							spinner.style.display = 'none';
-						} );
-				} );
-			} );
-		";
 
 		return ob_get_clean();
 	}
@@ -232,7 +265,6 @@ class SettingsTab extends AbstractSettingsTab {
 	 * @param array $settings
 	 *
 	 * @return string
-	 * @throws Exception
 	 */
 	private function get_auto_ads_status_html( array $settings ): string {
 		$placement_id = $settings['auto_ads_placement_id'] ?? 0;

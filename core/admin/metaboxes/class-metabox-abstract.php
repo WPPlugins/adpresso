@@ -3,12 +3,12 @@
 namespace AdPresso\Admin\Metaboxes;
 
 use AdPresso\Constants;
+use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Fields\FieldRenderer;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
 use AdPresso\Infrastructure\Util;
-use Exception;
 use WP_Post;
 
 /**
@@ -107,6 +107,7 @@ abstract class AbstractMetaboxHandler {
 				continue;
 			}
 			if ( $field['type'] === 'html-editor' ) {
+				/* @var Ad $entity */
 				$field['value'] = $entity->get_content();
 			} else {
 				$field['value'] = $entity->get_meta( $field['id'] ?? '', $field['default'] ?? '' );
@@ -123,7 +124,6 @@ abstract class AbstractMetaboxHandler {
 	 *
 	 * @return void
 	 *
-	 * @throws Exception
 	 * @internal  This method should not be called directly. Security checks (nonce verification,
 	 *            capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 */
@@ -133,9 +133,8 @@ abstract class AbstractMetaboxHandler {
 		if ( ! $entity ) {
 			return;
 		}
-		$fields = $this->get_fields( $entity );
-		$queue  = $fields;
-		$fields = [];
+		$fields        = $this->get_fields( $entity );
+		$queue         = $fields;
 		$processed_ids = [];
 
 		while ( ! empty( $queue ) ) {
@@ -152,10 +151,10 @@ abstract class AbstractMetaboxHandler {
 			$sanitized_value = ParamsHelper::sanitize_type_field( $field, $params_handler );
 
 			if (
-				($field['controls_dependencies'] ?? false)
-												   && $sanitized_value !== null
-												   && ! is_array( $sanitized_value )
-												   && isset( $field['options'][ $sanitized_value ]['dependent_fields'] )
+				( $field['controls_dependencies'] ?? false )
+				&& $sanitized_value !== null
+				&& ! is_array( $sanitized_value )
+				&& isset( $field['options'][ $sanitized_value ]['dependent_fields'] )
 			) {
 				$dependent_fields = $field['options'][ $sanitized_value ]['dependent_fields'];
 
@@ -177,8 +176,6 @@ abstract class AbstractMetaboxHandler {
 					$sanitized_value
 				);
 			}
-
-			$fields[] = $field;
 		}
 	}
 }

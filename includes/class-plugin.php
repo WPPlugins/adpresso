@@ -63,7 +63,6 @@ use AdPresso\Placements\Types\Content;
 use AdPresso\Placements\Types\Footer;
 use AdPresso\Placements\Types\Header;
 use AdPresso\Placements\Types\Manual;
-use Exception;
 use ReflectionClass;
 use ReflectionException;
 
@@ -103,7 +102,6 @@ class Plugin {
 	 * Initial boot method to load all integrations.
 	 *
 	 * @return void
-	 * @throws Exception
 	 */
 	public function boot(): void {
 		if ( ! did_action( 'init' ) ) {
@@ -117,7 +115,6 @@ class Plugin {
 	 * Start loading all integrations.
 	 *
 	 * @return void
-	 * @throws Exception
 	 */
 	public function load_integrations(): void {
 
@@ -165,7 +162,6 @@ class Plugin {
 	 * Load all integrations that are needed in admin context.
 	 *
 	 * @return void
-	 * @throws ReflectionException
 	 */
 	protected function load_admin_integration(): void {
 		// Admin functionality
@@ -183,7 +179,6 @@ class Plugin {
 	 * Load all integrations that are needed in frontend context.
 	 *
 	 * @return void
-	 * @throws ReflectionException
 	 */
 	protected function load_frontend_integrations(): void {
 		$this->hook( Runtime::class );
@@ -213,7 +208,6 @@ class Plugin {
 	 * Register all conditions.
 	 *
 	 * @return void
-	 * @throws Exception
 	 */
 	protected function register_conditions(): void {
 		$registry = Condition_Registry::get();
@@ -232,8 +226,9 @@ class Plugin {
 	}
 
 	/**
+	 * Register the entities.
+	 *
 	 * @return void
-	 * @throws ReflectionException
 	 */
 	protected function register_entities(): void {
 		// Entity & CPT setup
@@ -277,7 +272,6 @@ class Plugin {
 	 * Load all repositories that are needed and save them persistent in the globals array.
 	 *
 	 * @return void
-	 * @throws ReflectionException
 	 */
 	public function load_repositories(): void {
 		$this->hook( PlacementRepository::class, true );
@@ -290,7 +284,6 @@ class Plugin {
 	 * Load all REST controllers that are needed.
 	 *
 	 * @return void
-	 * @throws ReflectionException
 	 */
 	public function load_rest_controllers(): void {
 
@@ -310,21 +303,24 @@ class Plugin {
 	 * @param bool   $persistent
 	 *
 	 * @return void
-	 * @throws ReflectionException
 	 */
 	private function hook( string $class_name, bool $persistent = false ): void {
 		if ( ! class_exists( $class_name ) ) {
 			return;
 		}
-		$container = new ReflectionClass( $class_name );
-		$instance  = $container->newInstanceArgs();
+		try {
+			$container = new ReflectionClass( $class_name );
+			$instance  = $container->newInstanceArgs();
 
-		if ( method_exists( $instance, 'hooks' ) ) {
-			$instance->hooks();
-		}
+			if ( method_exists( $instance, 'hooks' ) ) {
+				$instance->hooks();
+			}
 
-		if ( $persistent ) {
-			$this->globals[ $class_name ] = $instance;
+			if ( $persistent ) {
+				$this->globals[ $class_name ] = $instance;
+			}
+		} catch ( ReflectionException ) {
+
 		}
 	}
 

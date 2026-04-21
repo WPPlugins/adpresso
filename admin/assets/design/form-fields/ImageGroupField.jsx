@@ -10,7 +10,6 @@ const ImageGroupField = ( {field, value, onChange} ) => {
 			<div className="adpresso-image-group-container">
 				{Object.entries( options ).map( ( [key, option] ) => {
 					const isActive = key === value;
-					const classNames = `${isActive ? 'is-active' : ''}`;
 					let svgHtml = option.image;
 
 					if ( isActive ) {
@@ -18,23 +17,28 @@ const ImageGroupField = ( {field, value, onChange} ) => {
 					}
 
 					return (
-						<>
-							<button
-								key={key}
-								type="button"
-								className={`adpresso-image-group-item ${isActive ? 'is-active' : ''} ${option.premium ? 'is-premium is-disabled' : ''}`}
-								onClick={() => onChange( field.id, key )}
-								aria-pressed={isActive}
-								title={option.label}
-							>
-								<span
-									className={`adpresso-image-group-item__image`}
-									dangerouslySetInnerHTML={{__html: svgHtml}}
-								/>
-								<span className={`adpresso-image-group-item__label ${isActive ? 'adpresso-badge adpresso-color-active' : ''}`}>{option.label}</span>
-								{option.premium && <PremiumBadge/>}
-							</button>
-						</>
+						<button
+							type="button"
+							className={`adpresso-image-group-item ${option.description ? 'adpresso-tooltip' : ''} ${isActive ? 'is-active' : ''} ${option.premium ? 'is-premium is-disabled' : ''}`}
+							onClick={() => onChange( field.id, key )}
+							aria-pressed={isActive}
+							// Prevent the native browser tooltip if we use our own
+							title={!option.description ? option.label : ''}
+						>
+						  <span
+							  className="adpresso-image-group-item__image"
+							  dangerouslySetInnerHTML={{__html: svgHtml}}
+						  />
+							<span className={`adpresso-image-group-item__label ${isActive ? 'adpresso-badge adpresso-color-active' : ''}`}>
+							 {option.label}
+						  </span>
+							{option.premium && <PremiumBadge/>}
+							{option.description && (
+								<span className="adpresso-tooltip-text">
+                         			{option.description}
+                      			</span>
+							)}
+						</button>
 					);
 				} )}
 			</div>

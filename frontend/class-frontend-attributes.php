@@ -4,6 +4,8 @@ namespace AdPresso\Frontend;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Entity;
+use AdPresso\Entities\Group;
+use AdPresso\Entities\Placement;
 use AdPresso\Infrastructure\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -78,6 +80,9 @@ class FrontendAttributes {
 
 			if ( ! empty( $context ) ) {
 				foreach ( $context as $key => $value ) {
+					if ( ! is_string( $value ) ) {
+						continue;
+					}
 					// Translate keys in neutral ones.
 					$safe_key = match ( $key ) {
 						'placement_id' => 'w-ctx', // Wrapper Context
@@ -96,16 +101,16 @@ class FrontendAttributes {
 	/**
 	 * Level 4 (JS): Generates the attributes for the invisible Placeholder script (Client-Side Rendering).
 	 *
-	 * @param Entity $placement The placement object.
+	 * @param Placement $placement The placement object.
 	 *
 	 * @return string HTML-Attribute string
 	 */
-	public static function for_placeholder( Entity $placement ): string {
+	public static function for_placeholder( Placement $placement ): string {
 		$prefix = self::get_prefix();
 		$item   = $placement->get_item();
 
 		$item_id   = $item ? $item->get_id() : 0;
-		$item_type = $item ? ( ( $item->get_type() === 'group' ) ? '2' : '1' ) : '0'; // 1 = Ad, 2 = Group, 0 = None
+		$item_type = $item ? ( ( $item instanceof Group ) ? '2' : '1' ) : '0'; // 1 = Ad, 2 = Group, 0 = None
 
 		$attrs = [
 			'id'                  => sprintf( '%s-%s', $prefix, $placement->get_public_id() ), // Script will be removed from the DOM anyway.

@@ -31,7 +31,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 	const [placementSearch, setPlacementSearch] = useState( '' );
 	const hasBecomeDirty = useRef( false );
 
-	// --- Initiales Laden der Gruppen ---
+	// Hook for initial loading of the groups.
 	useEffect( () => {
 		setIsLoading( true );
 		const endpoint = `${restUrl}assignments/ad/${currentAdId}`;
@@ -48,7 +48,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 				placementIds: data.singular_ad_assignments?.placement_ids || []
 			} );
 			setIsLoading( false );
-			return; // Ladevorgang hier beenden
+			return;
 		}
 
 		wp.apiFetch( {path: endpoint, headers: {'X-WP-Nonce': apiNonce}} )
@@ -59,7 +59,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 			  setGroups( data.groups || [] );
 			  setPlacements( data.placements || [] );
 
-			  // Derive the initial assigned group IDs from the pre-processed data
+			  // Derive the initially assigned group IDs from the pre-processed data
 			  const assignedGroupIds = (data.groups || [])
 				  .filter( group => group.is_assigned_to_ad )
 				  .map( group => group.id );
@@ -77,7 +77,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 	const filteredGroups = useMemo( () => {
 		if ( !groupSearch ) {
 			return groups;
-		} // Wenn Suche leer, gib alle zurück
+		}
 		const lowerCaseQuery = groupSearch.toLowerCase();
 		return groups.filter( group =>
 			group.title.toLowerCase().includes( lowerCaseQuery )
@@ -102,7 +102,6 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 		setIsTargetLoading( true );
 		setActiveContext( newContext );
 
-		// KORREKTUR: Passe den Endpunkt und die Datenverarbeitung an
 		const isSingular = newContext.type === 'singular';
 		const endpoint = isSingular
 			? `${restUrl}assignments/ad/${newContext.id}`
@@ -110,12 +109,11 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 
 		wp.apiFetch( {path: endpoint, headers: {'X-WP-Nonce': apiNonce}} )
 		  .then( data => {
-			  // Der `placements` State wird jetzt auch hier gefüllt, falls der Endpunkt sie liefert
 			  if ( data.placements ) {
 				  setPlacements( data.placements );
 			  }
 
-			  // Verwende den richtigen Schlüssel basierend auf dem Kontext
+			  // Use the right key based on the context.
 			  const newPlacementIds = isSingular
 				  ? data.singular_ad_assignments?.placement_ids || []
 				  : data.assigned_placement_ids || [];
@@ -137,15 +135,14 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 
 	useImperativeHandle( ref, () => ({
 		getChanges: () => {
-			// Gib die gesammelten Änderungen zurück und leere die Liste für den nächsten Speichervorgang
+			// Return the gathered changes and empty the list for the next save progress.
 			const changes = [...localChanges];
-			setLocalChanges( [] ); // Optional: leeren nach dem Abrufen
+			setLocalChanges( [] );
 			return changes;
 		}
 	}) );
 
 	const handleAssignmentChange = useCallback( ( change ) => {
-		// 1. Aktualisiere den visuellen Zustand sofort
 		if ( change.action.includes( 'group' ) ) {
 			setAssignments( prev => {
 				const newGroupIds = new Set( prev.groupIds );
@@ -184,29 +181,29 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 
 	return (
 		<div className="adpresso-assignment-field">
-			<span>{__('Assign without grouping', 'adpresso')}</span>
-			<span>{__('Assign the selected item to a placement', 'adpresso')}</span>
-				<SourceColumn
-					adId={currentAdId}
-					groups={filteredGroups}
-					onSearchChange={setGroupSearch}
-					searchQuery={groupSearch}
-					activeContext={activeContext}
-					onContextChange={handleContextChange}
-					assignments={assignments}
-					onAssignmentChange={handleAssignmentChange}
-				/>
+			<span>{__( 'Assign without grouping', 'adpresso' )}</span>
+			<span>{__( 'Assign the selected item to a placement', 'adpresso' )}</span>
+			<SourceColumn
+				adId={currentAdId}
+				groups={filteredGroups}
+				onSearchChange={setGroupSearch}
+				searchQuery={groupSearch}
+				activeContext={activeContext}
+				onContextChange={handleContextChange}
+				assignments={assignments}
+				onAssignmentChange={handleAssignmentChange}
+			/>
 
-				<TargetColumn
-					placements={filteredPlacements}
-					onSearchChange={setPlacementSearch}
-					searchQuery={placementSearch}
-					activeContext={activeContext}
-					assignments={assignments}
-					onAssignmentChange={handleAssignmentChange}
-					isTargetLoading={isTargetLoading}
-				/>
-			</div>
+			<TargetColumn
+				placements={filteredPlacements}
+				onSearchChange={setPlacementSearch}
+				searchQuery={placementSearch}
+				activeContext={activeContext}
+				assignments={assignments}
+				onAssignmentChange={handleAssignmentChange}
+				isTargetLoading={isTargetLoading}
+			/>
+		</div>
 	);
 } );
 

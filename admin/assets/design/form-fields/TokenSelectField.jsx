@@ -10,34 +10,26 @@ const {restUrl, apiNonce} = window.adpressoAdminData || {};
 const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName} ) => {
 	const isValueEmpty = value === undefined || value === null || value === '';
 
-	useEffect(() => {
-		if (isValueEmpty && field.default !== undefined) {
-			onChange(field.id, field.default);
+	useEffect( () => {
+		if ( isValueEmpty && field.default !== undefined ) {
+			onChange( field.id, field.default );
 		}
-	}, [isValueEmpty, field.default, field.id, onChange]);
+	}, [isValueEmpty, field.default, field.id, onChange] );
 
-	// 2. BACKWARD COMPATIBILITY: Sichere Formatierung der statischen Optionen
-	const initialOptions = useMemo(() => {
-		if (!field.options) return [];
-		// Wenn es schon ein Array ist (wie von unserem neuen PHP), nimm es.
-		if (Array.isArray(field.options)) return field.options;
-		// Wenn es ein Objekt aus altem PHP-Code ist ({ 1: 'Admin' }), mach ein Array draus.
-		return Object.entries(field.options).map(([val, label]) => ({ value: val, label: label }));
-	}, [field.options]);
+	const currentSelectionIds = useMemo( () => {
+		if ( value === null || value === undefined ) {
+			return [];
+		}
+		return Array.isArray( value ) ? value : [value];
+	}, [value] );
 
-	const currentSelectionIds = useMemo(() => {
-		if (value === null || value === undefined) return [];
-		return Array.isArray(value) ? value : [value];
-	}, [value]);
-
-
-	// States für die Daten-Logik
+	// States for the data logic
 	const [searchQuery, setSearchQuery] = useState( '' );
 	const debouncedSearchQuery = useDebounce( searchQuery, 300 );
 	const [availableOptions, setAvailableOptions] = useState( field.options || [] );
 	const [isLoading, setIsLoading] = useState( false );
 
-	// Effekt zum Laden der dynamischen Optionen
+	// Load the dynamic options
 	useEffect( () => {
 		if ( !field.options_callback?.rest_endpoint ) {
 			return;
@@ -47,14 +39,14 @@ const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName
 		const fetchOptions = async () => {
 			setIsLoading( true );
 			const endpointPath = field.options_callback.rest_endpoint;
-			const queryArgs = debouncedSearchQuery ? { search: debouncedSearchQuery } : {};
-			const finalUrl = addQueryArgs(`${restUrl}${endpointPath}`, queryArgs);
+			const queryArgs = debouncedSearchQuery ? {search: debouncedSearchQuery} : {};
+			const finalUrl = addQueryArgs( `${restUrl}${endpointPath}`, queryArgs );
 
 			try {
-				const options = await wp.apiFetch({
-					path: finalUrl,
-					signal: abortController.signal,
-				});
+				const options = await wp.apiFetch( {
+					path:   finalUrl,
+					signal: abortController.signal
+				} );
 				setAvailableOptions( options );
 			} catch ( error ) {
 				if ( error.name !== 'AbortError' ) {
@@ -69,37 +61,38 @@ const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName
 		return () => abortController.abort();
 	}, [debouncedSearchQuery, field.options_callback] );
 
-	const selectedOptions = useMemo(() => {
-		return currentSelectionIds.map(id => {
-			// Suche in flacher Liste
-			let found = availableOptions.find(opt => opt.value == id);
+	const selectedOptions = useMemo( () => {
+		return currentSelectionIds.map( id => {
+			// Search in flat list
+			let found = availableOptions.find( opt => opt.value == id );
 
-			// Wenn nicht gefunden, suche in Gruppen (falls vorhanden)
-			if (!found) {
-				for (const group of availableOptions) {
-					if (group.options && Array.isArray(group.options)) {
-						found = group.options.find(opt => opt.value == id);
-						if (found) break; // Gefunden!
+			// Search in groups
+			if ( !found ) {
+				for ( const group of availableOptions ) {
+					if ( group.options && Array.isArray( group.options ) ) {
+						found = group.options.find( opt => opt.value == id );
+						if ( found ) {
+							break;
+						}
 					}
 				}
 			}
 			return found;
-		}).filter(Boolean); // Entferne nicht gefundene Optionen
-	}, [currentSelectionIds, availableOptions]);
+		} ).filter( Boolean ); // Remove not found options
+	}, [currentSelectionIds, availableOptions] );
 
-	const handleSelectionChange = (newSelectedOptions) => {
-		// newSelectedOptions ist bei isSingle null (wenn gelöscht) oder ein Array
-		if (!newSelectedOptions) {
-			onChange(field.id, field.isSingle ? '' : []);
+	const handleSelectionChange = ( newSelectedOptions ) => {
+		if ( !newSelectedOptions ) {
+			onChange( field.id, field.isSingle ? '' : [] );
 			return;
 		}
 
-		const newIds = newSelectedOptions.map(opt => opt.value);
+		const newIds = newSelectedOptions.map( opt => opt.value );
 
-		// Bei Single-Select speichern wir den Einzelwert, bei Multi das Array
+		// For single select save the value, for multi the array
 		const valueToSave = field.isSingle ? (newIds[0] || '') : newIds;
 
-		onChange(field.id, valueToSave);
+		onChange( field.id, valueToSave );
 	};
 
 	return (

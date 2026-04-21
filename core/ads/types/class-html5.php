@@ -2,17 +2,17 @@
 
 namespace AdPresso\Ads\Types;
 
+use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Frontend\FrontendAttributes;
 use AdPresso\Infrastructure\Util;
+use AdPresso\Interfaces\AdTypeInterface;
+use AdPresso\Notifications\Notification_Center;
 use AdPresso\RuntimeDebugger;
 use FilesystemIterator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
-use AdPresso\Constants;
-use AdPresso\Interfaces\AdTypeInterface;
-use AdPresso\Notifications\Notification_Center;
 
 /**
  * HTML5 ad type. Contains HTML5 ZIP upload.

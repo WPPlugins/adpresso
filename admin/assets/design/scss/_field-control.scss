@@ -16,13 +16,10 @@
 		gap: 0.5em;
 	}
 
-	/* Der Wrapper um den Input (falls du ihn brauchst, sonst display: contents) */
 	.adpresso-field-inner {
 		width: 100%;
-		/* Hier könntest du relative positionieren für Icons im Input etc. */
 	}
 
-	/* Hilfstext Styling */
 	.adpresso-field-help {
 		margin: 0;
 		color: $color-icon;
@@ -30,21 +27,19 @@
 		gap: 0.5em;
 	}
 
-	/* Error Styling */
 	.adpresso-field-error {
 		font-size: 12px;
-		color: #d63638; /* WordPress Error Red */
+		color: $color-accent2;
 		margin: 0;
 		font-weight: 500;
 		display: flex;
 		align-items: center;
 
-		/* Optional: Kleines Icon davor */
 		&::before {
 			content: "!";
 			display: inline-block;
 			margin-right: 4px;
-			background: #d63638;
+			background: $color-accent2;
 			color: white;
 			width: 14px;
 			height: 14px;

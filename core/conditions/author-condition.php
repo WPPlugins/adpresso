@@ -26,13 +26,6 @@ class Author_Condition extends AbstractCondition {
 	}
 
 	/**
-	 * @return string
-	 */
-	public function get_label_detailed(): string {
-		return __( 'Author condition', 'adpresso' );
-	}
-
-	/**
 	 * Returns the group this condition belongs to for UI organization.
 	 */
 	public function get_group(): string {

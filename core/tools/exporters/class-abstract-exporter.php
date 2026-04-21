@@ -81,7 +81,7 @@ abstract class AbstractExporter {
 		// Set HTTP headers for file download
 		header( 'Content-Description: File Transfer' );
 		header( 'Content-Disposition: attachment; filename=' . $filename );
-		header( 'Content-Type: ' . $this->get_mime_type() . '; charset=' . get_option( 'blog_charset' ), true );
+		header( 'Content-Type: ' . $this->get_mime_type() . '; charset=' . get_option( 'blog_charset' ) );
 
 		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is handled by generate_export_data
 		echo $file_content;

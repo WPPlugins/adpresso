@@ -37,7 +37,7 @@ class Runtime {
 
 	/**
 	 * Initialises the hooks for central processing and localisation.
-	 * Should be called once at plugin start.
+	 * Should be called once the plugin starts.
 	 * Early wp hook for central processing (after query and user have been determined)
 	 */
 	public static function hooks(): void {
@@ -225,6 +225,10 @@ class Runtime {
 			'ajaxURL'        => admin_url( 'admin-ajax.php' ),
 			'conditionNonce' => wp_create_nonce( UserRoleConditionAjaxHandler::NONCE_ACTION ),
 		];
+
+		if ( adpresso_fs()->is_premium() ) {
+			$localize_data['serverRenderedAds'] = Pro\Pipeline\Ad_Rendered_Tracker::get()->get_rendered_ad_ids();
+		}
 
 		// Collect config data for all JS placements
 		if ( self::$has_js_placements ) {

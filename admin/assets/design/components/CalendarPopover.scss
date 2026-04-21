@@ -5,7 +5,7 @@
 	padding: 2em;
 	min-width: 600px;
 
-	/* 2 Monate nebeneinander 50/50 */
+	/* 2 month next to each other 50/50 */
 	.rdp-months {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -13,11 +13,10 @@
 		align-items: flex-start;
 	}
 
-	/* optional: sicherstellen, dass Monate nicht "auto" breiten */
 	.rdp-month {
 		display: grid;
-		grid-template-columns: 1fr auto;  // links flexibel, rechts nur so breit wie Buttons
-		grid-template-rows: auto auto;    // header, grid
+		grid-template-columns: 1fr auto;
+		grid-template-rows: auto auto;
 		align-items: flex-start;
 		column-gap: 1em;
 		row-gap: 1em;
@@ -83,7 +82,7 @@
 	}
 
 	.rdp-weekdays {
-		color: #aaa;
+		color: $color-icon;
 		height: 2em;
 	}
 
@@ -106,7 +105,6 @@
 			background-color: $color-primary-superlight;
 		}
 
-		// Hebe den Start- und Endpunkt hervor
 		&.rdp-range_start,
 		&.rdp-range_end {
 			background-color: $color-primary;
@@ -125,7 +123,6 @@
 			border-radius: 0.4em;
 		}
 
-		// Färbe die Tage zwischen Start und Ende
 		&.rdp-range_middle {
 			background-color: $color-primary-light !important;
 			color: $color-text-active !important;
@@ -133,7 +130,6 @@
 		}
 	}
 
-	// Der Footer, der den Bereich anzeigt
 	.rdp-footer {
 		padding: $space-3 $space-4;
 		border-top: 0.12em solid $color-divider;

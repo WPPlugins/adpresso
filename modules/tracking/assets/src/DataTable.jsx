@@ -150,7 +150,7 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 					title={__( 'Show items', 'adpresso' )}
 				>
 					{content}
-					<span style={{color: '#999'}}> (ID: {rowId})</span>
+					<span className="adpresso-text adpresso-color-grey"> (ID: {rowId})</span>
 				</a>
 			);
 		}
@@ -158,7 +158,7 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 		return (
 			<>
 				{content}
-				{row.ad_id && <span style={{color: '#999'}}> (ID: {row.ad_id})</span>}
+				{row.ad_id && <span className="adpresso-text adpresso-color-grey"> (ID: {row.ad_id})</span>}
 			</>
 		);
 	};

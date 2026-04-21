@@ -1,14 +1,14 @@
 import {useRef, useState} from '@wordpress/element';
-import { ColorPicker, Popover, Button } from '@wordpress/components';
+import {ColorPicker, Popover, Button} from '@wordpress/components';
 import FieldControl from '../components/FieldControl';
 
-const ColorPickerField = ({ field, value, onChange }) => {
-	const [isVisible, setIsVisible] = useState(false);
+const ColorPickerField = ( {field, value, onChange} ) => {
+	const [isVisible, setIsVisible] = useState( false );
 	const colorValue = value || '#ffffff';
-	const anchorRef = useRef(null);
+	const anchorRef = useRef( null );
 
-	const toggleVisible = () => setIsVisible( ! isVisible );
-	const closeVisible  = () => setIsVisible( false );
+	const toggleVisible = () => setIsVisible( !isVisible );
+	const closeVisible = () => setIsVisible( false );
 
 	return (
 		<FieldControl
@@ -18,7 +18,7 @@ const ColorPickerField = ({ field, value, onChange }) => {
 			help={field.description}
 			className="adpresso-field-wrapper adpresso-color-picker-wrapper"
 		>
-			<div className="adpresso-color-picker-control" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+			<div className="adpresso-color-picker-control" style={{display: 'flex', alignItems: 'center', gap: '10px'}}>
 				<button
 					type="button"
 					ref={anchorRef}
@@ -26,12 +26,12 @@ const ColorPickerField = ({ field, value, onChange }) => {
 					onClick={toggleVisible}
 					style={{
 						backgroundColor: colorValue,
-						width: '30px',
-						height: '30px',
-						border: '1px solid #ccc',
-						borderRadius: '4px',
-						cursor: 'pointer',
-						padding: 0
+						width:           '30px',
+						height:          '30px',
+						border:          '1px solid #ccc',
+						borderRadius:    '4px',
+						cursor:          'pointer',
+						padding:         0
 					}}
 					aria-label="Select color"
 				/>
@@ -40,17 +40,17 @@ const ColorPickerField = ({ field, value, onChange }) => {
 					id={field.id}
 					className="adpresso-input"
 					value={colorValue}
-					onChange={(e) => onChange(field.id, e.target.value)}
+					onChange={( e ) => onChange( field.id, e.target.value )}
 					placeholder="#ffffff"
-					style={{ maxWidth: '120px' }}
+					style={{maxWidth: '120px'}}
 				/>
 
 				{isVisible && (
 					<Popover anchor={anchorRef.current} position="bottom left" onClose={closeVisible} noArrow={false}>
-						<div style={{ padding: '16px' }}>
+						<div style={{padding: '16px'}}>
 							<ColorPicker
 								color={colorValue}
-								onChangeComplete={(color) => onChange(field.id, color.hex)}
+								onChangeComplete={( color ) => onChange( field.id, color.hex )}
 								disableAlpha={true}
 							/>
 						</div>

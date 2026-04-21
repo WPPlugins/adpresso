@@ -18,10 +18,6 @@ class Content_Age_Condition extends AbstractCondition {
 		return __( 'Content Age', 'adpresso' );
 	}
 
-	public function get_label_detailed(): string {
-		return __( 'Age of the content (in days)', 'adpresso' );
-	}
-
 	public function get_group(): string {
 		return 'Content';
 	}
