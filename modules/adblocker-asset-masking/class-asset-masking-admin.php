@@ -281,9 +281,13 @@ final class AssetMaskingAdmin {
 			}
 
 			// Map the original URL path to the new URL path
-			$normalized_original                = wp_normalize_path( $original_path );
-			$normalized_abspath                 = wp_normalize_path( trailingslashit( ABSPATH ) );
-			$original_url_path                  = ltrim( str_replace( $normalized_abspath, '', $normalized_original ), '/' ); // z.B. wp-content/plugins/adpresso/…
+			$normalized_original = wp_normalize_path( $original_path );
+			$plugin_path         = wp_normalize_path( plugin_dir_path( ADPRESSO_FILE ) );
+			$original_url_path   = ltrim( str_replace( $plugin_path, '', $normalized_original ), '/' );
+
+			// Prefix with the plugin folder path as seen in URLs (e.g. wp-content/plugins/adpresso/)
+			$plugin_url_path    = wp_normalize_path( ltrim( wp_parse_url( plugin_dir_url( ADPRESSO_FILE ), PHP_URL_PATH ), '/' ) );
+			$original_url_path  = $plugin_url_path . $original_url_path;
 			$lookup_table[ $original_url_path ] = $new_filename;
 		}
 

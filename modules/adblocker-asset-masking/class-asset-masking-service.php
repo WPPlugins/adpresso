@@ -61,7 +61,7 @@ final class AssetMaskingService {
 		$this->uploads_base_url = trailingslashit( $upload_dir['baseurl'] );
 
 		$this->plugin_url_path = wp_normalize_path(
-			ltrim( wp_parse_url( plugin_dir_url( defined( 'ADPRESSO_PLUGIN_FILE' ) ? ADPRESSO_PLUGIN_FILE : __FILE__ ), PHP_URL_PATH ), '/' )
+			ltrim( wp_parse_url( plugin_dir_url( defined( 'ADPRESSO_FILE' ) ? ADPRESSO_FILE : __FILE__ ), PHP_URL_PATH ), '/' )
 		);
 
 		$this->hooks();
@@ -94,14 +94,16 @@ final class AssetMaskingService {
 		}
 
 		$normalized  = wp_normalize_path( ltrim( $path, '/' ) );
+		$folder_name = $this->config['folder_name'] ?? '';
 		$masked_base = wp_normalize_path(
-			ltrim( wp_parse_url( $this->uploads_base_url, PHP_URL_PATH ) . $this->config['folder_name'] . '/', '/' )
+			ltrim( wp_parse_url( $this->uploads_base_url, PHP_URL_PATH ) . $folder_name . '/', '/' )
 		);
 		if ( str_starts_with( $normalized, $masked_base ) ) {
 			return $src;
 		}
 
 		$in_main = str_starts_with( $normalized, $this->plugin_url_path );
+
 		if ( ! $in_main ) {
 			return $src;
 		}

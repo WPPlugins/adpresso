@@ -191,7 +191,12 @@ class GroupRepository {
 
 		$ads_with_weights[ $ad_id ] = 10;
 
-		return update_post_meta( $group_id, $meta_key, $ads_with_weights );
+		$result = update_post_meta( $group_id, $meta_key, $ads_with_weights );
+		if ( $result ) {
+			$this->clear_request_cache_for( $group_id );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -220,7 +225,12 @@ class GroupRepository {
 
 		unset( $ads_with_weights[ $ad_id ] );
 
-		return update_post_meta( $group_id, $meta_key, $ads_with_weights );
+		$result = update_post_meta( $group_id, $meta_key, $ads_with_weights );
+		if ( $result ) {
+			$this->clear_request_cache_for( $group_id );
+		}
+
+		return $result;
 	}
 
 	/**

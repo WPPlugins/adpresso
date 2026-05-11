@@ -20,6 +20,7 @@ use AdPresso\Ads\Types\Dummy;
 use AdPresso\Ads\Types\Html;
 use AdPresso\Ads\Types\Html5;
 use AdPresso\Ads\Types\Image;
+use AdPresso\Api\Html5ExtractController;
 use AdPresso\Conditions\Author_Condition;
 use AdPresso\Conditions\BrowserLanguageCondition;
 use AdPresso\Conditions\Condition_Registry;
@@ -85,17 +86,9 @@ class Plugin {
 	public static function get(): Plugin {
 		if ( null === self::$instance ) {
 			self::$instance = new self();
-			self::$instance->setup();
 		}
 
 		return self::$instance;
-	}
-
-	/**
-	 * @return void
-	 */
-	private function setup(): void {
-		$this->define_constants();
 	}
 
 	/**
@@ -295,6 +288,7 @@ class Plugin {
 		$this->hook( BulkActionsController::class );
 		$this->hook( GeneralController::class );
 		$this->hook( GlobalSearchHandler::class );
+		$this->hook( Html5ExtractController::class );
 		do_action( 'adpresso_load_rest_controllers' );
 	}
 
@@ -322,31 +316,6 @@ class Plugin {
 		} catch ( ReflectionException ) {
 
 		}
-	}
-
-	/**
-	 * Method to define a constant if it is not already defined.
-	 *
-	 * @param string      $name
-	 * @param string|bool $value
-	 *
-	 * @return void
-	 */
-	private function define( string $name, string|bool $value ): void {
-		if ( ! defined( $name ) ) {
-			define( $name, $value );
-		}
-	}
-
-	/**
-	 * Define all necessary constants for the plugin.
-	 *
-	 * @return void
-	 */
-	private function define_constants(): void {
-		$this->define( 'ADPRESSO_ABSPATH', dirname( ADPRESSO_FILE ) . '/' );
-		$this->define( 'ADPRESSO_PLUGIN_BASENAME', plugin_basename( ADPRESSO_FILE ) );
-		$this->define( 'ADPRESSO_BASE_URL', plugin_dir_url( ADPRESSO_FILE ) );
 	}
 
 	/**

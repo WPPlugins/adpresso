@@ -3,21 +3,23 @@ import ButtonGroup from '../../../design/components/ButtonGroup';
 import {__} from '@wordpress/i18n';
 import PremiumBadge from '../../../design/partials/premium-badge';
 
-const { isPro } = window.adpressoAdminData || {};
+const {isPro} = window.adpressoAdminData || {};
 
 const ModalFooter = ( {entityData, onSave, onDelete, onStatusChange, onClone, isDirty, isSaving, isNewItem} ) => {
 	const premium = isPro;
-	const disabled = ! isPro;
+	const disabled = !isPro;
 	const {status} = entityData;
 	const saveLabel = isSaving
 		? __( 'Saving...', 'adpresso' )
 		: status === 'trash'
 			? __( 'Trash', 'adpresso' )
-			: (isNewItem && status === 'publish')
-				? __( 'Publish', 'adpresso' )
-				: (isNewItem && status === 'draft')
-					? __( 'Save as draft', 'adpresso' )
-					: __( 'Save', 'adpresso' );
+			: status === 'draft'
+				? __( 'Save as draft', 'adpresso' )
+				: status === 'pending'
+					? __( 'Save as pending', 'adpresso' )
+					: isNewItem && status === 'publish'
+						? __( 'Publish', 'adpresso' )
+						: __( 'Save', 'adpresso' );
 	const saveVariant = (status === 'trash') ? 'destructive' : 'primary';
 	const statusOptions = [
 		...(!isNewItem
@@ -32,7 +34,7 @@ const ModalFooter = ( {entityData, onSave, onDelete, onStatusChange, onClone, is
 		onStatusChange( newStatus );
 	};
 
-	const variant = ! premium ? 'premium' : 'secondary-invert';
+	const variant = !premium ? 'premium' : 'secondary-invert';
 	const button = <Button variant={variant} onClick={onClone} disabled={disabled} className="adpresso-btn adpresso-btn-action">
 		{__( 'Clone', 'adpresso' )}
 	</Button>;

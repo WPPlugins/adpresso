@@ -132,13 +132,38 @@ class AdPipelineProcessor {
 			/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
 			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
 
-			$fallback_entity = $this->get_global_fallback_entity( $is_item_valid ? $item->get_id() : 0 );
+			// Load the privacy fallback entity if the Privacy module is active.
+			if ( apply_filters( 'adpresso_privacy_module_active', false ) ) {
+				$privacy_fallback_id = (int) $placement->get_meta( 'privacy_fallback', 0 );
+				$privacy_fallback_entity = null;
 
-			if ( $fallback_entity ) {
-				$config['fallback_item']              = $fallback_entity->frontend_config_data;
-				$config['fallback_item']['type_slug'] = ( $fallback_entity instanceof Group ) ? 'group' : 'ad';
+				if ( $privacy_fallback_id > 0 ) {
+					$privacy_fallback_entity = Util::get_entity_from_post( $privacy_fallback_id );
+				}
 
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Fallback Entity #{$fallback_entity->get_id()}" );
+				if ( $privacy_fallback_entity && $privacy_fallback_entity->is_backend_valid ) {
+					$config['fallback_item']              = $privacy_fallback_entity->frontend_config_data;
+					$config['fallback_item']['type_slug'] = ( $privacy_fallback_entity instanceof Group ) ? 'group' : 'ad';
+
+					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Placement-specific Privacy Fallback Entity #{$privacy_fallback_entity->get_id()}" );
+				}
+			}
+
+			// Load the general fallback entity if no privacy fallback was set (or privacy module inactive) and a general fallback is set for the placement.
+			if ( empty( $config['fallback_item'] ) ) {
+				$general_fallback_id = (int) $placement->get_meta( 'general_fallback', 0 );
+				$general_fallback_entity = null;
+
+				if ( $general_fallback_id > 0 ) {
+					$general_fallback_entity = Util::get_entity_from_post( $general_fallback_id );
+				}
+
+				if ( $general_fallback_entity && $general_fallback_entity->is_backend_valid ) {
+					$config['fallback_item']              = $general_fallback_entity->frontend_config_data;
+					$config['fallback_item']['type_slug'] = ( $general_fallback_entity instanceof Group ) ? 'group' : 'ad';
+
+					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Placement-specific General Fallback Entity #{$general_fallback_entity->get_id()}" );
+				}
 			}
 
 			if ( ! $is_item_valid && empty( $config['fallback_item'] ) ) {
@@ -190,14 +215,26 @@ class AdPipelineProcessor {
 			}
 
 			if ( empty( $inner_ssr_content ) ) {
-				$fallback_entity = $this->get_global_fallback_entity( $is_item_valid ? $item->get_id() : 0 );
+				$placement_fallback_id = (int) $placement->get_meta( 'general_fallback', 0 );
+				$fallback_entity       = null;
+
+				if ( $placement_fallback_id > 0 ) {
+					$fallback_entity = Util::get_entity_from_post( $placement_fallback_id );
+				}
+
+				if ( ! $fallback_entity ) {
+					$fallback_entity = Util::get_global_fallback_entity( 'general_fallback', $is_item_valid ? $item->get_id() : 0 );
+				}
 
 				if ( $fallback_entity ) {
-					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Global Fallback Ad #{$fallback_entity->get_id()}." );
+					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Fallback Ad #{$fallback_entity->get_id()}." );
 					$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
 
 					if ( ! empty( $inner_ssr_content ) ) {
-						RuntimeDebugger::update_log_entry( $placement_id, [ 'fallback_used' => true, 'fallback_id' => $fallback_entity->get_id() ] );
+						RuntimeDebugger::update_log_entry( $placement_id, [
+							'fallback_used' => true,
+							'fallback_id'   => $fallback_entity->get_id()
+						] );
 					}
 				}
 			}
@@ -291,12 +328,12 @@ class AdPipelineProcessor {
 
 	/**
 	 * Tries to load the global fallback entity.
+	 * TODO: Need to rework this method. Call it 'get_entity_fallback_entity' or something.
 	 *
 	 * @param int $current_item_id The ID of the item that couldn't be loaded.
 	 *
 	 * @return Entity|null
 	 *
-
 	 */
 	private function get_global_fallback_entity( int $current_item_id ): ?Entity {
 		$fallback_id = absint( Settings::get_setting( 'general_fallback', 0 ) );

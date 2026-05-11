@@ -160,13 +160,13 @@ class SettingsTab extends AbstractSettingsTab {
 			if ( $is_pub_id_found ) {
 				$options['adsense_publisher_id_notification'] = [
 					'type'    => 'html-content',
-					'html'    => '<div style="padding: 1em; border: 0.12em solid #000; border-radius: 0.5em; font-size: 1.3em; margin-top: -1em;">' . __( 'Your AdSense Publisher ID is already part of your physical ads.txt.', 'adpresso' ) . '</div>',
+					'html'    => '<div class="adpresso-notification-box adpresso-success">' . __( 'Your AdSense Publisher ID is already part of your physical ads.txt.', 'adpresso' ) . '</div>',
 					'section' => 'adsense_connect',
 				];
 			} else {
 				$options['adsense_publisher_id_notification'] = [
 					'type'    => 'html-content',
-					'html'    => '<div style="padding: 1em; border: 0.12em solid #000; border-radius: 0.5em; font-size: 1.3em; margin-top: -1em;">' . __( '<strong>Attention:</strong> Your AdSense Publisher ID is not part of your physical ads.txt.', 'adpresso' ) . '</div>',
+					'html'    => '<div class="adpresso-notification-box adpresso-error">' . __( '<strong>Attention:</strong>&nbsp;Your AdSense Publisher ID is not part of your physical ads.txt.', 'adpresso' ) . '</div>',
 					'section' => 'adsense_connect',
 				];
 			}

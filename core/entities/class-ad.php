@@ -5,6 +5,7 @@ namespace AdPresso\Entities;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Core\Scheduling\ScheduleValidator;
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
+use AdPresso\Infrastructure\LinkHandler;
 use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Ads\AdTypeRegistry;
@@ -137,7 +138,9 @@ class Ad extends Entity {
 		}
 		$this->frontend_config_data['custom_ad_code'] = $custom_ad_code;
 		if ( adpresso_fs()->is_premium() ) {
-			$this->frontend_config_data['display_only_once'] = (bool) $this->get_meta( 'display_only_once', false );
+			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
+			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
+			$this->frontend_config_data['privacy_custom_service_id'] = $this->get_meta( 'privacy_custom_service_id', '' );
 		}
 
 		/**
@@ -201,7 +204,10 @@ class Ad extends Entity {
 		$data['type']      = $type_object ? $type_object->get_title() : '';
 		$data['image']     = $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
 		$data['shortcode'] = '[adpresso_ad id="' . $id . '"]';
-		$data['preview']   = ( $this->get_type() === 'image' )
+		if ( adpresso_fs()->is_premium() && (bool) $this->get_meta( 'link_masking', false ) ) {
+			$data['masked_link'] = LinkHandler::get_final_url( $this );
+		}
+		$data['preview'] = ( $this->get_type() === 'image' )
 			? wp_get_attachment_image_url( $this->get_meta( 'image_id' ) )
 			: null;
 
@@ -234,7 +240,7 @@ class Ad extends Entity {
 			$raw_entities[] = [
 				'id'        => $entity->get_id(),
 				'title'     => $entity->get_title(),
-				'edit_link' => html_entity_decode( get_edit_post_link( $entity->get_id(), 'raw' ) ),
+				'edit_link' => Util::get_entity_edit_url( $entity instanceof Placement ? 'placements' : 'groups', $entity->get_id(), 'ads' ),
 			];
 		}
 

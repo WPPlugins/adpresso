@@ -2,6 +2,7 @@
 
 namespace AdPresso\Fields;
 
+use AdPresso\Admin\Metaboxes\Fallback_Box;
 use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Admin\Metaboxes\Placement_General_Box;
 use AdPresso\Admin\Metaboxes\Placement_Type_Box;
@@ -149,5 +150,28 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'premium'       => $show_premium_upsells,
 			],
 		] );
+
+		$this->base_fields = array_merge( $this->base_fields, apply_filters( 'adpresso_placement_fallback_fields', [
+			[
+				'id'          => 'general_fallback',
+				'type'        => 'token_select',
+				'label'       => __( 'General fallback item', 'adpresso' ),
+				'description' => __( 'Choose a fallback for slots where no ad is available due to configuration.', 'adpresso' ),
+				'isSingle'    => true,
+				'options'     => [
+					[
+						'label'   => __( 'Ads', 'adpresso' ),
+						'options' => adpresso_get_ad_repository()->get_ads_for_select(),
+						'class' => 'adpresso-color-ad'
+					],
+					[
+						'label'   => __( 'Groups', 'adpresso' ),
+						'options' => adpresso_get_group_repository()->get_groups_for_select(),
+						'class' => 'adpresso-color-group'
+					],
+				],
+				'box'         => Fallback_Box::class,
+			],
+		] ) );
 	}
 }

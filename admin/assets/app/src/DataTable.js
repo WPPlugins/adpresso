@@ -19,6 +19,7 @@ import PremiumBadge from '../../design/partials/premium-badge';
 import CopyIcon from '../../design/icons/CopyIcon';
 
 const {dateFormat, timeFormat} = window.adpressoAdminData || {dateFormat: 'F j, Y', timeFormat: 'g:i a'};
+const {isPro} = window.adpressoAdminData || {};
 
 // Renders the conditions cell
 const ConditionsCell = ( {conditionsJson} ) => {
@@ -133,7 +134,7 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 			document.body.dispatchEvent( openModalEvent );
 		};
 
-		const handleCopyShortcode = ( textToCopy, e ) => {
+		const handleCopyText = ( textToCopy, e ) => {
 
 			// AdPresso.events.dispatch('adpresso:openModal', {
 			// 		mode: 'shortcode',
@@ -149,13 +150,13 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 			navigator.clipboard.writeText( textToCopy )
 			         .then( () => {
 						 if ( window.AdPresso?.notifications ) {
-							 window.AdPresso.notifications.addSuccess( __( 'Shortcode copied to clipboard!', 'adpresso' ) );
+							 window.AdPresso.notifications.addSuccess( __( 'Copied to clipboard!', 'adpresso' ) );
 						 }
 					 } )
 			         .catch( ( err ) => {
-						 console.error( 'AdPresso: Failed to copy shortcode.', err );
+						 console.error( 'AdPresso: Failed to copy.', err );
 						 if ( window.AdPresso?.notifications ) {
-							 window.AdPresso.notifications.addError( __( 'Failed to copy shortcode.', 'adpresso' ) );
+							 window.AdPresso.notifications.addError( __( 'Failed to copy.', 'adpresso' ) );
 						 }
 					 } );
 		};
@@ -216,7 +217,7 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 												onAction( 'duplicate', item );
 												break;
 											case 'copy_shortcode':
-												handleCopyShortcode( item.shortcode, e );
+												handleCopyText( item.shortcode, e );
 												break;
 										}
 									};
@@ -283,6 +284,42 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 					return <ConditionsCell conditionsJson={item.conditions}/>;
 				case 'used_in':
 					return <UsedInCell usedInData={item.used_in}/>;
+				case 'target_url':
+					const target_url = item['meta_data'][col.key];
+					if ( !target_url ) {
+						return '';
+					}
+
+					console.log(item);
+
+					return (
+						<>
+						<span
+							className="adpresso-code-wrapper adpresso-tooltip-wrapper"
+							onClick={( e ) => handleCopyText( target_url, e )}
+						>
+							<code className="adpresso-code">
+							 	{target_url}
+							</code>
+							<span className="adpresso-copy-icon-wrapper" style={{display: 'flex'}} title={__( 'Copy to clipboard', 'adpresso' )}>
+							 	<CopyIcon width="14" height="14" color="#004F66"/>
+							</span>
+						</span>
+							{isPro && item.masked_link && (
+								<button
+									type="button"
+									className="adpresso-copy-masked-link"
+									title={__( 'Copy to clipboard', 'adpresso' )}
+									onClick={( e ) => handleCopyText( item.masked_link, e )}
+								>
+								<span className="adpresso-copy-icon-wrapper" style={{display: 'flex'}}>
+							 	<CopyIcon width="14" height="14"/>
+							</span>
+									{__( 'Copy masked URL', 'adpresso' )}
+								</button>
+							)}
+						</>
+					);
 				case 'item':
 					if ( item.item && item.item.title ) {
 						return (
@@ -301,14 +338,14 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 					return (
 						<span
 							className="adpresso-shortcode-cell adpresso-tooltip-wrapper"
-							onClick={( e ) => handleCopyShortcode( item.shortcode, e )}
+							onClick={( e ) => handleCopyText( item.shortcode, e )}
 							style={{display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'}}
 						>
-							<code style={{background: '#f0f0f1', padding: '3px 6px', borderRadius: '3px', color: '#222'}}>
+							<code className="adpresso-code">
 							 	{item.shortcode}
 							</code>
 							<span className="adpresso-copy-icon-wrapper" style={{display: 'flex', opacity: 0.7}} title={__( 'Copy to clipboard', 'adpresso' )}>
-							 	<CopyIcon width="14" height="14"/>
+							 	<CopyIcon width="14" height="14" color="#004F66"/>
 							</span>
 						</span>
 					);

@@ -150,7 +150,8 @@ final class Settings {
 	 * Provides a static wrapper function for easy access.
 	 */
 	public static function get_setting( string $key, mixed $default = null ): mixed {
-		return self::get_instance()->get( $key, $default );
+		$value = self::get_instance()->get( $key, $default );
+		return apply_filters( 'adpresso_get_setting', $value, $key, $default );
 	}
 
 	/**

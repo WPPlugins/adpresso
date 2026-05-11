@@ -180,6 +180,40 @@ class ParamsHandler {
 	}
 
 	/**
+	 * Retrieves a comma-separated string, sanitizes each item, and returns a clean comma-separated string.
+	 * Useful for fields like tracking IDs (e.g., "G-12345, G-67890").
+	 *
+	 * @param string $key     The key of the value to retrieve.
+	 * @param string $default The default value.
+	 *
+	 * @return string The sanitized comma-separated string.
+	 */
+	public function getCommaSeparatedString( string $key, string $default = '' ): string {
+		if ( ! isset( $this->source[ $key ] ) ) {
+			return $default;
+		}
+
+		$value = wp_unslash( $this->source[ $key ] );
+
+		if ( ! is_scalar( $value ) ) {
+			return $default;
+		}
+
+		$items = explode( ',', (string) $value );
+		$clean_items = [];
+
+		foreach ( $items as $item ) {
+			$clean_item = sanitize_text_field( trim( $item ) );
+
+			if ( ! empty( $clean_item ) ) {
+				$clean_items[] = $clean_item;
+			}
+		}
+
+		return ! empty( $clean_items ) ? implode( ', ', $clean_items ) : $default;
+	}
+
+	/**
 	 * Retrieves a value and sanitizes it as a safe inline CSS string.
 	 * Wrapper for safecss_filter_attr().
 	 *
@@ -669,6 +703,7 @@ class ParamsHelper {
 				'html_class' => $handler->getHtmlClass( $id ),
 				'kses_post' => $handler->getKsesPost( $id ),
 				'custom_code' => $handler->getCustomCode( $id ),
+				'comma_list'  => $handler->getCommaSeparatedString( $id ),
 				'safe_css' => $handler->getSafeCss( $id ),
 				'hex_color' => $handler->getHexColor( $id ),
 				default =>

@@ -1,5 +1,6 @@
 (() => {
 	let isAdblockEnabled = null;
+	let isChecking = false;
 	const callbacks = [];
 
 	function testBaitMethod() {
@@ -33,19 +34,38 @@
 			callbacks.shift()( result );
 		}
 	};
+
 	window.adpresso = window.adpresso || {};
+
 	window.adpresso.checkAdblocker = function ( cb ) {
-		if ( isAdblockEnabled === null ) {
-			callbacks.push( cb );
-			detectAdblock().then( ( result ) => {
-				isAdblockEnabled = result;
-				executeCallbacks( result );
-			} );
-		} else {
-			cb( isAdblockEnabled );
-			window.adpresso.notifications?.add?.( 'adblock-detected', 'Adblocker detected. Ads could be blocked.', {
-				type: 'warning'
-			} );
+		if ( isAdblockEnabled !== null ) {
+			if ( typeof cb === 'function' ) {
+				cb( isAdblockEnabled );
+			}
+			return;
 		}
+
+		if ( typeof cb === 'function' ) {
+			callbacks.push( cb );
+		}
+
+		if ( isChecking ) {
+			return;
+		}
+
+		isChecking = true;
+
+		detectAdblock().then( ( result ) => {
+			isAdblockEnabled = result;
+			isChecking = false;
+
+			if ( result === true && window.adpresso.notifications?.add ) {
+				window.adpresso.notifications.add( 'adblock-detected', 'Adblocker detected. Ads could be blocked.', {
+					type: 'warning'
+				} );
+			}
+
+			executeCallbacks( result );
+		} );
 	};
 })();

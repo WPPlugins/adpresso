@@ -350,12 +350,12 @@ abstract class Entity {
 		$data = [
 			'id'              => $this->get_id(),
 			'title'           => $this->get_title(),
-			'content'         => $this->post->post_content,
-			'readable_status' => get_post_status_object( $this->post->post_status )->label ?? $this->post->post_status,
-			'status'          => $this->post->post_status,
-			'date_modified'   => mysql2date( 'Y-m-d\TH:i:s', $this->post->post_modified ),
-			'author'          => get_the_author_meta( 'display_name', $this->post->post_author ),
-			'edit_link'       => html_entity_decode( get_edit_post_link( $this->get_id(), 'raw' ) ),
+			'content'         => $this->post ? $this->post->post_content : '',
+			'readable_status' => $this->post ? ( get_post_status_object( $this->post->post_status )->label ?? $this->post->post_status ) : __( 'Virtual', 'adpresso' ),
+			'status'          => $this->post ? $this->post->post_status : 'virtual',
+			'date_modified'   => $this->post ? mysql2date( 'Y-m-d\TH:i:s', $this->post->post_modified ) : current_time( 'Y-m-d\TH:i:s' ),
+			'author'          => $this->post ? get_the_author_meta( 'display_name', $this->post->post_author ) : '',
+			'edit_link'       => $this->post ? html_entity_decode( get_edit_post_link( $this->get_id(), 'raw' ) ) : '',
 		];
 
 		$conditions_summary = [];
@@ -507,6 +507,10 @@ abstract class Entity {
 	 * @return array A key-value array of all metadata (without prefix).
 	 */
 	protected function get_all_meta_for_response(): array {
+		if ( $this->is_virtual ) {
+			return $this->virtual_data;
+		}
+
 		$all_meta      = get_post_meta( $this->get_id() );
 		$prepared_meta = [];
 		if ( empty( $all_meta ) ) {

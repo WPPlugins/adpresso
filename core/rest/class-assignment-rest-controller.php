@@ -138,7 +138,8 @@ class AssignmentController {
 		}
 		$placements_response = [];
 
-		foreach ( $placements as $placement_id => $placement ) {
+		foreach ( $placements as $placement ) {
+			$placement_id          = $placement->get_id();
 			$item                  = $placement->get_item();
 			$placements_response[] = [
 				'id'         => $placement_id,

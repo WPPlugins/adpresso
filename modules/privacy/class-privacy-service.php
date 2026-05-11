@@ -37,6 +37,7 @@ class PrivacyService {
 	 * @return void
 	 */
 	public function hooks(): void {
+		add_action( 'adpresso_register_assets', [ $this, 'register_assets' ] );
 		add_action( 'admin_bar_menu', function( $wp_admin_bar ) {
 			$no_cookies = (bool) Settings::get_setting( 'no_cookies' );
 			if ( $no_cookies ) {
@@ -80,21 +81,29 @@ class PrivacyService {
 			return;
 		}
 
-		$script_handle = 'adpresso-privacy';
+		wp_enqueue_script( 'adpresso-privacy' );
+	}
+
+	/**
+	 * Registers the assets for the Privacy module.
+	 *
+	 * @param \AdPresso\Core\Assets $assets The Assets service instance.
+	 */
+	public function register_assets( \AdPresso\Core\Assets $assets ): void {
+		if ( ! ModuleManager::is_active( self::MODULE_ID ) ) {
+			return;
+		}
 
 		$dependencies = [
 			'adpresso-core-events',
 		];
 
-		wp_register_script(
-			$script_handle,
-			plugin_dir_url( __FILE__ ) . 'assets/js/privacy-manager.js',
+		$assets->register_script(
+			'privacy',
+			'modules/privacy/assets/js/privacy-manager.js',
 			$dependencies,
-			'1.0',
 			true
 		);
-
-		wp_enqueue_script( $script_handle );
 	}
 
 	/**
@@ -185,35 +194,15 @@ class PrivacyService {
 			return $data;
 		}
 
-		$parse_int_array = function( string $key, array $default = [] ) {
-			$setting = Settings::get_setting( $key );
-			if ( $setting === null || $setting === '' ) {
-				return $default;
-			}
-			if ( is_array( $setting ) ) {
-				return array_map( 'intval', $setting );
-			}
-			$array    = explode( ',', (string) $setting );
-			$filtered = array_filter( $array, 'strlen' );
-
-			if ( empty( $filtered ) ) {
-				return $default;
-			}
-
-			return array_map( 'intval', $filtered );
-		};
-
 		// Prepare the JavaScript configuration for the Privacy module.
 		$js_config = [
-			'consent_method'            => Settings::get_setting( 'consent_method', 'auto' ),
-			'tcf_require_vendors'       => ! empty( Settings::get_setting( 'tcf_require_vendors' ) ),
-			'tcf_vendor_ids'            => $parse_int_array( 'tcf_vendor_ids', [] ), // Standard ist ein leeres Array
-			'tcf_purposes_personalized' => $parse_int_array( 'tcf_purposes_personalized', [ 1, 3, 4 ] ),
-			'tcf_purposes_npa'          => $parse_int_array( 'tcf_purposes_npa', [ 1 ] ),
+			'consent_method'            => Settings::get_setting( 'privacy_consent_method', 'auto' ),
+			'tcf_purposes_personalized' => apply_filters( 'adpresso_privacy_tcf_purposes_personalized', [ 1, 3, 4 ] ),
+			'tcf_purposes_npa'          => apply_filters( 'adpresso_privacy_tcf_purposes_npa', [ 1 ] ),
+			'allow_npa_fallback'        => (bool) Settings::get_setting( 'tcf_personalized_purpose', 1 ),
 			'cookie_name'               => sanitize_text_field( Settings::get_setting( 'cookie_name', 'cookie_consent' ) ),
 			'cookie_value_accepted'     => sanitize_text_field( Settings::get_setting( 'cookie_value_accepted', 'accepted' ) ),
 			'cookie_value_partial'      => sanitize_text_field( Settings::get_setting( 'cookie_value_partial', 'partial' ) ),
-			'allow_npa_fallback'        => ! empty( Settings::get_setting( 'allow_npa_fallback' ) ),
 		];
 
 		$data['privacyConfig'] = $js_config;

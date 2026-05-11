@@ -33,6 +33,7 @@ class SettingsTab extends AbstractSettingsTab {
 	 * @return string[] section_id => title
 	 */
 	public function get_sections(): array {
+
 		$sections = [
 			'tracking_module_activation' => [
 				'title'       => __( 'Tracking Settings', 'adpresso' ),
@@ -42,12 +43,15 @@ class SettingsTab extends AbstractSettingsTab {
 				'title'       => __( 'Activate Tracking', 'adpresso' ),
 				'description' => '',
 			],
-			//			'tracking_external' => [
-			//				'title'       => __( 'External', 'adpresso' ),
-			//				'description' => __( 'Send your clicks and impressions to external analytics providers.', 'adpresso' ),
-			//				'premium' => true,
-			//			],
+
 		];
+
+		if ( adpresso_fs()->is_premium() ) {
+			$sections['tracking_external'] = [
+				'title'       => __( 'External', 'adpresso' ),
+				'description' => __( 'Send your clicks and impressions to external analytics providers.', 'adpresso' ),
+			];
+		}
 
 		return apply_filters( "adpresso_tab_{$this->get_id()}_sections", $sections, $this );
 	}
@@ -76,6 +80,7 @@ class SettingsTab extends AbstractSettingsTab {
 			'activate_tracking'                => [
 				'section'    => 'tracking_frontend',
 				'type'       => 'toggle_list',
+				'sanitize_type' => 'array:key',
 				'label'      => __( 'Activate Tracking', 'adpresso' ),
 				'options'    => [
 					'frontend' => [
@@ -112,31 +117,41 @@ class SettingsTab extends AbstractSettingsTab {
 					],
 				],
 			],
-			//			'activate_external' => [
-			//				'section' => 'tracking_external',
-			//				'type' => 'toggle_list',
-			//				'label' => __( 'External tracking', 'adpresso' ),
-			//				'options' => [
-			//					'external' => [
-			//						'label' => __( 'External', 'adpresso' ),
-			//						'default' => 1,
-			//						'description' => __('Allow ads to be tracked via external services.', 'adpresso'),
-			//						'children' => [
-			//							'google_analytics' => ['label' => __('Google Analytics', 'adpresso'), 'default' => 1],
-			//							'matomo' => ['label' => __('Matomo', 'adpresso'), 'default' => 1],
-			//							'clarity' => ['label' => __('Clarity', 'adpresso'), 'default' => 1],
-			//						]
-			//					]
-			//				],
-			//				'depends_on' => [
-			//					[
-			//						'field_id' => 'enable_module_' . $this->get_id(),
-			//						'operator' => 'is',
-			//						'value'    => 1,
-			//					]
-			//				],
-			//				'premium' => true,
-			//			],
+			'activate_external'                => [
+				'section'    => 'tracking_frontend',
+				'type'       => 'toggle_list',
+				'sanitize_type' => 'array:key',
+				'label'      => __( 'External tracking', 'adpresso' ),
+				'options'    => [
+					'external' => [
+						'label'       => __( 'External', 'adpresso' ),
+						'default'     => 1,
+						'description' => __( 'Allow ads to be tracked via external services.', 'adpresso' ),
+						'children'    => [
+							'google_analytics' => [ 'label' => __( 'Google Analytics', 'adpresso' ), 'default' => 0 ],
+							//										'matomo' => ['label' => __('Matomo', 'adpresso'), 'default' => 1],
+							//										'clarity' => ['label' => __('Clarity', 'adpresso'), 'default' => 1],
+						],
+					],
+				],
+				'depends_on' => [
+					[
+						'field_id' => 'enable_module_' . $this->get_id(),
+						'operator' => 'is',
+						'value'    => 1,
+					],
+				],
+				'premium'    => $show_premium_upsells,
+			],
+			'analytics_ids'                    => [
+				'section'       => 'tracking_external',
+				'type'          => 'text',
+				'sanitize_type' => 'comma_list',
+				'label'         => __( 'Analytics IDs', 'adpresso' ),
+				'description'   => __( 'One or more Google Analytics properties to which you want the data to be sent. Separate multiple properties with commas. G-A12BC3D456', 'adpresso' ),
+				'placeholder'   => 'G-A12BC3D456, G-A12BC3D457',
+				'premium'       => $show_premium_upsells,
+			],
 		];
 
 		return apply_filters( "adpresso_tab_{$this->get_id()}_options", $options, $this );

@@ -16,7 +16,7 @@ window.AdPresso = window.AdPresso || {};
 		adpressoDebugActive: debugActiveRaw,
 		conditionNonce:      conditionNonce,
 		ajaxURL:             ajaxURL
-	} = window.adpressoData;
+	} = window.adpressoData || {};
 
 	const adpressoDebugActive = Number( debugActiveRaw );
 	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
@@ -146,7 +146,7 @@ window.AdPresso = window.AdPresso || {};
 			return true; // No user roles selected, condition is trivially true.
 		}
 
-		const cacheKey = `user_role_${operator}_${selectedRoles.sort().join( '-' )}`;
+		const cacheKey = `user_role_${operator}_${[...selectedRoles].sort().join('-')}`;
 		const params = {
 			operator:       operator,
 			selected_roles: selectedRoles

@@ -80,7 +80,7 @@ class FrontendAttributes {
 
 			if ( ! empty( $context ) ) {
 				foreach ( $context as $key => $value ) {
-					if ( ! is_string( $value ) ) {
+					if ( ! is_scalar( $value ) ) {
 						continue;
 					}
 					// Translate keys in neutral ones.

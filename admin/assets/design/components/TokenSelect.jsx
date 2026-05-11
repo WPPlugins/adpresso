@@ -12,7 +12,8 @@ const TokenSelect = ( {
 						  isLoading,
 						  isSingle = false,
 						  className = '',
-						  tokenClassName = ''
+						  tokenClassName = '',
+						  disabled = false,
 					  } ) => {
 	const [isOpen, setIsOpen] = useState( false );
 	const [query, setQuery] = useState( '' );
@@ -130,6 +131,7 @@ const TokenSelect = ( {
 					type="text"
 					className="adpresso-token-select__input"
 					value={query}
+					disabled={disabled}
 					onChange={( e ) => {
 						setQuery( e.target.value );
 						onSearch && onSearch( e.target.value );

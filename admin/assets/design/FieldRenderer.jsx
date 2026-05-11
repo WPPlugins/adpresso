@@ -26,6 +26,7 @@ import GroupAdsAssignmentField from './form-fields/GroupAdsAssignmentField';
 import FieldControl from './components/FieldControl';
 import Html5UploadField from './form-fields/Html5UploadField';
 import ColorPickerField from './form-fields/ColorPickerField';
+import LinkMaskingPreview from './components/LinkMaskingPreview';
 
 /**
 
@@ -169,7 +170,7 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 			return <HeadingField field={field}/>;
 
 		case 'token_select':
-			return <TokenSelectField field={field} value={value} onChange={handleChange} variantClass={variantClass}/>;
+			return renderWithWrapper(<TokenSelectField field={field} value={value} onChange={handleChange} variantClass={variantClass}/>);
 
 		case 'token_input':
 			return <TokenInputField field={field} value={value} onChange={handleChange}/>;
@@ -194,10 +195,13 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 			return <HtmlField field={field} value={value}/>;
 
 		case 'html-editor':
-			return <HtmlEditorField field={field} value={value} onChange={handleChange}/>;
+			return <HtmlEditorField field={field} value={value} onChange={handleChange} allMetaData={allMetaData}/>;
 
 		case 'image_upload':
 			return renderWithWrapper(<ImageUploadField field={field} value={value} onChange={handleChange}/>);
+
+		case 'link_preview':
+			return renderWithWrapper(<LinkMaskingPreview isMaskingActive={true} allMetaData={allMetaData}/>);
 
 		case 'html5-upload':
 			return renderWithWrapper(<Html5UploadField field={field} value={value} onChange={handleChange}/>);

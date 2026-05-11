@@ -1,68 +1,35 @@
-import {useState, useRef} from '@wordpress/element';
 import {__} from '@wordpress/i18n';
 import Button from '../components/Button';
 import '../scss/_html5_upload.scss';
 
 const Html5UploadField = ( {field, value, onChange} ) => {
-	const [isUploading, setIsUploading] = useState( false );
-	const [errorMsg, setErrorMsg] = useState( '' );
-	const fileInputRef = useRef( null );
-	const restUrl = window.adpressoAdminData?.restUrl || window.adpresso?.restUrl || '/wp-json/';
-	const apiNonce = window.adpressoAdminData?.apiNonce || window.adpresso?.apiNonce || '';
 
-	const handleFileChange = ( event ) => {
-		const file = event.target.files[0];
-		if ( !file ) {
-			return;
-		}
+	const openMediaLibrary = () => {
+		const frame = wp.media( {
+			title:    __( 'Select HTML5 ZIP File', 'adpresso' ),
+			button:   {text: __( 'Use this ZIP', 'adpresso' )},
+			multiple: false,
+			library:  {
+				type: 'application/zip'
+			}
+		} );
 
-		// Validate the zip file.
-		if ( file.type !== 'application/zip' && file.type !== 'application/x-zip-compressed' && !file.name.endsWith( '.zip' ) ) {
-			setErrorMsg( __( 'Please upload a valid ZIP file.', 'adpresso' ) );
-			// Show an error message for 3 seconds.
-			setTimeout( () => setErrorMsg( '' ), 3000 );
-			return;
-		}
+		frame.on( 'select', () => {
+			const attachment = frame.state().get( 'selection' ).first().toJSON();
 
-		uploadFile( file );
-	};
-
-	const uploadFile = ( file ) => {
-		setIsUploading( true );
-		setErrorMsg( '' );
-
-		const formData = new FormData();
-		formData.append( 'file', file );
-
-		fetch( `${restUrl}wp/v2/media`, {
-			method:  'POST',
-			headers: {
-				'X-WP-Nonce':          apiNonce,
-				'Content-Disposition': `attachment; filename="${file.name}"`
-			},
-			body:    formData
-		} )
-			.then( response => {
-				if ( !response.ok ) {
-					throw new Error( 'Upload failed' );
-				}
-				return response.json();
-			} )
-			.then( media => {
-				// We save the URL, if we need the ID, we should take media.id
-				onChange( field.id, media.source_url );
-				// Reset the input field.
-				if ( fileInputRef.current ) {
-					fileInputRef.current.value = '';
-				}
-			} )
-			.catch( err => {
-				console.error( err );
-				setErrorMsg( __( 'Upload failed.', 'adpresso' ) );
-			} )
-			.finally( () => {
-				setIsUploading( false );
+			wp.apiFetch( {
+				path:   '/adpresso/v1/extract-html5',
+				method: 'POST',
+				data:   {attachment_id: attachment.id}
+			} ).then( response => {
+				onChange( field.id, response.directory );
+			} ).catch( error => {
+				console.error( error );
+			} ).finally( () => {
 			} );
+		} );
+
+		frame.open();
 	};
 
 	const getFileName = ( url ) => {
@@ -74,29 +41,16 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 
 	return (
 		<div className="adpresso-html5-upload-wrapper">
-			{/* Hidden Input for HTML5 Upload */}
-			<input
-				type="file"
-				accept=".zip,application/zip,application/x-zip-compressed"
-				ref={fileInputRef}
-				style={{display: 'none'}}
-				onChange={handleFileChange}
-			/>
-
 			<div className="adpresso-html5-preview">
-				{isUploading && <span className="spinner is-active" style={{float: 'none', margin: 'auto'}}></span>}
-
-				{!isUploading && value ? (
+				{value ? (
 					<div className="adpresso-file-display">
 						<span className="dashicons dashicons-media-archive adpresso-file-icon"></span>
 						<span className="adpresso-file-name">{getFileName( value )}</span>
 					</div>
 				) : (
-					!isUploading && (
-						<div className="adpresso-image-placeholder">
-							{errorMsg ? <span style={{color: '#d63638'}}>{errorMsg}</span> : __( 'No ZIP file selected', 'adpresso' )}
-						</div>
-					)
+					<div className="adpresso-image-placeholder">
+						{__( 'No ZIP file selected', 'adpresso' )}
+					</div>
 				)}
 			</div>
 
@@ -104,10 +58,9 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 				<Button
 					variant="primary"
 					className="adpresso-btn adpresso-btn-action"
-					onClick={() => fileInputRef.current.click()}
-					disabled={isUploading}
+					onClick={openMediaLibrary}
 				>
-					{isUploading ? __( 'Uploading...', 'adpresso' ) : __( 'Select ZIP file', 'adpresso' )}
+					{__( 'Select ZIP file', 'adpresso' )}
 				</Button>
 
 				{value && (
@@ -116,7 +69,6 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 						className="adpresso-btn adpresso-btn-action"
 						isDestructive
 						onClick={() => onChange( field.id, '' )}
-						disabled={isUploading}
 					>
 						{__( 'Remove ZIP', 'adpresso' )}
 					</Button>

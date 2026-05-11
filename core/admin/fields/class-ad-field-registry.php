@@ -9,6 +9,7 @@ use AdPresso\Admin\Metaboxes\Ad_Type_Box;
 use AdPresso\Admin\Metaboxes\Ad_URL_Box;
 use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Ads\AdTypeRegistry;
+use AdPresso\Constants;
 use AdPresso\Infrastructure\Settings;
 
 /**
@@ -63,6 +64,39 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'label'         => __( 'Target URL', 'adpresso' ),
 				'description'   => __( 'The URL where the ad should link to.', 'adpresso' ),
 				'box'           => Ad_URL_Box::class,
+			],
+			[
+				'id'            => 'link_masking',
+				'type'          => 'toggle',
+				'label'         => __( 'Link Masking', 'adpresso' ),
+				'description'   => __( 'Whether to cloak the ad link using a custom URL.', 'adpresso' ),
+				'premium'       => $show_premium_upsells,
+				'sanitize_type' => 'uint',
+				'default'       => false,
+				'box'           => Ad_URL_Box::class,
+			],
+			[
+				'id'            => 'target_url_preview',
+				'type'          => 'link_preview',
+				'label'         => __( 'Preview of your URL', 'adpresso' ),
+				'box'           => Ad_URL_Box::class,
+				'depends_on'    => [
+					[ 'field_id' => 'link_masking', 'operator' => 'is', 'value' => '1' ],
+				],
+				'premium'       => $show_premium_upsells,
+			],
+			[
+				'id'            => 'linkbase_override',
+				'type'          => 'text',
+				'sanitize_type' => 'text',
+				'label'         => __( 'Override Linkbase', 'adpresso' ),
+				'description'   => __( 'Override the global linkbase with a custom one.', 'adpresso' ),
+				'box'           => Ad_URL_Box::class,
+				'depends_on'    => [
+					[ 'field_id' => 'link_masking', 'operator' => 'is', 'value' => '1' ],
+				],
+				'premium'       => $show_premium_upsells,
+				'placeholder' => Settings::get_setting( 'linkbase', Constants::LINK_MASKING_LINKBASE ),
 			],
 			[
 				'id'            => 'target_blank',

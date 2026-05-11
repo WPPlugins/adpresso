@@ -6,6 +6,7 @@ use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Admin\Metaboxes\Placement_General_Box;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Admin\Metaboxes\Conditions_Box;
+use AdPresso\Admin\Metaboxes\Fallback_Box;
 use AdPresso\Admin\Metaboxes\Placement_Type_Box;
 
 defined( 'ABSPATH' ) || exit;
@@ -53,6 +54,7 @@ class Placement_Metaboxes_Orchestrator {
 			Placement_Type_Box::class,
 			Placement_General_Box::class,
 			Conditions_Box::class,
+			Fallback_Box::class,
 			Layout_Box::class,
 		];
 

@@ -9,6 +9,7 @@ const {restUrl, apiNonce} = window.adpressoAdminData || {};
 
 const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName} ) => {
 	const isValueEmpty = value === undefined || value === null || value === '';
+	const disabled = (field.premium || field.disabled) ?? false;
 
 	useEffect( () => {
 		if ( isValueEmpty && field.default !== undefined ) {
@@ -96,19 +97,18 @@ const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName
 	};
 
 	return (
-		<FieldControl label={field.label} help={field.description} id={field.id} link={field.link}>
-			<TokenSelect
-				options={availableOptions}
-				selectedOptions={selectedOptions}
-				onChange={handleSelectionChange}
-				onSearch={setSearchQuery}
-				placeholder={field.placeholder || 'Select...'}
-				isLoading={isLoading}
-				isSingle={field.isSingle}
-				className={variantClass}
-				tokenClassName={tokenClassName}
-			/>
-		</FieldControl>
+		<TokenSelect
+			options={availableOptions}
+			selectedOptions={selectedOptions}
+			onChange={handleSelectionChange}
+			onSearch={setSearchQuery}
+			placeholder={field.placeholder || 'Select...'}
+			isLoading={isLoading}
+			isSingle={field.isSingle}
+			className={variantClass}
+			tokenClassName={tokenClassName}
+			disabled={disabled}
+		/>
 	);
 };
 

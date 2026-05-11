@@ -11,6 +11,7 @@ use AdPresso\Fields\AbstractFieldRegistry;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Fields\GroupFieldRegistry;
 use AdPresso\Fields\PlacementFieldRegistry;
+use AdPresso\Notifications\NotificationManager;
 use Exception;
 use WP_Post;
 
@@ -137,11 +138,11 @@ final class Util {
 	public static function get_field_registry( Entity $entity ): ?AbstractFieldRegistry {
 		$post = $entity->get_post();
 
-		if ( $entity instanceof Ad || $post->post_type === Constants::POST_TYPE_AD ) {
+		if ( $entity instanceof Ad || ( $post && $post->post_type === Constants::POST_TYPE_AD ) ) {
 			return AdFieldRegistry::get();
-		} elseif ( $entity instanceof Placement || $post->post_type === Constants::POST_TYPE_PLACEMENT ) {
+		} elseif ( $entity instanceof Placement || ( $post && $post->post_type === Constants::POST_TYPE_PLACEMENT ) ) {
 			return PlacementFieldRegistry::get();
-		} elseif ( $entity instanceof Group || $post->post_type === Constants::POST_TYPE_GROUP ) {
+		} elseif ( $entity instanceof Group || ( $post && $post->post_type === Constants::POST_TYPE_GROUP ) ) {
 			return GroupFieldRegistry::get();
 		}
 
@@ -156,7 +157,6 @@ final class Util {
 	 * @param int|WP_Post $post The post-ID or the WP_Post object.
 	 *
 	 * @return Entity|null The entity object or null in case of error.
-
 	 */
 	public static function get_entity_from_post( int|WP_Post $post, $process_data = true ): ?Entity {
 		if ( is_int( $post ) ) {
@@ -428,5 +428,46 @@ final class Util {
 		}
 
 		return $code . '-';
+	}
+
+	/**
+	 * Tries to load the global fallback entity.
+	 *
+	 * @param string $fallback_key
+	 * @param int    $current_item_id The ID of the item that couldn't be loaded.
+	 *
+	 * @return Entity|null
+	 */
+	public static function get_global_fallback_entity( string $fallback_key = 'general_fallback', int $current_item_id = 0 ): ?Entity {
+		$fallback_id = absint( Settings::get_setting( $fallback_key, 0 ) );
+
+		if ( $fallback_id === 0 ) {
+			return null;
+		}
+
+		if ( $current_item_id > 0 && $fallback_id === $current_item_id ) {
+			NotificationManager::get()->register(
+				'adpresso-fallback-misconfiguration',
+				sprintf(
+				/* translators: %s is the title of the ad or group */
+					__( 'The fallback item you registered for %s is the same as the item that could not be loaded.', 'adpresso' ),
+					esc_html( get_the_title( $current_item_id ) )
+				),
+				[
+					'location' => 'dashboard',
+					'context'  => 'adpresso-conditional-root',
+				]
+			);
+
+			return null;
+		}
+
+		$entity = Util::get_entity_from_post( $fallback_id );
+
+		if ( ! $entity || ! $entity->is_backend_valid ) {
+			return null;
+		}
+
+		return $entity;
 	}
 }

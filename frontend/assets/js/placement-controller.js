@@ -134,6 +134,27 @@
 				reason:      'Placeholder found in DOM.'
 			} );
 
+			// Handle automatic refresh when privacy consent is granted after initial timeout.
+			AdPresso.events.on( 'adpresso:privacyStateChange', ( event ) => {
+				const newState = event.detail.status;
+				const oldState = this.consentInfo?.status;
+
+				// If we were previously skipped or showing a fallback due to privacy rejection/timeout
+				// and now we have consent (accepted or partial), we should refresh the placement.
+				const wasBlockedByPrivacy = ( oldState === 'rejected' || oldState === 'unknown' );
+				const nowHasConsent = ( newState === 'accepted' || newState === 'partial' );
+
+				if ( wasBlockedByPrivacy && nowHasConsent ) {
+					if ( IS_DEBUG_MODE ) {
+						console.log( `AdPresso Controller [P#${this.placementId}]: Late consent detected (${newState}). Refreshing placement...` );
+					}
+					this.refresh();
+				}
+
+				// Update internal consentInfo for future reference.
+				this.consentInfo = event.detail;
+			} );
+
 			this.status = 'initialized';
 			AdPresso.events.dispatch( 'adpresso:placementInitialized', {
 				placementId:        this.placementId,
@@ -174,8 +195,36 @@
 					}
 
 					if ( this.consentInfo.status === 'rejected' ) {
+
+						// 1. Prüfe auf das globale Privacy Fallback aus dem Pro-Plugin
+						const globalPrivacyFallback = window.adpressoData?.globalFallbacks?.privacy;
+
+						if ( globalPrivacyFallback && globalPrivacyFallback.config ) {
+							if ( IS_DEBUG_MODE ) {
+								console.log( `AdPresso Controller [P#${this.placementId}]: Consent rejected. Evaluating global privacy fallback...` );
+							}
+
+							const fallbackConfig = { ...globalPrivacyFallback.config, type_slug: globalPrivacyFallback.type };
+							const fallbackAds = await this.evaluateItem( fallbackConfig );
+
+							if ( fallbackAds && fallbackAds.length > 0 ) {
+								this.adsToRenderConfigs = fallbackAds;
+								this.status = 'ready_to_render';
+
+								AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
+									placementId:        this.placementId,
+									controller:         this,
+									adsToRenderConfigs: this.adsToRenderConfigs,
+									placeholderElement: this.placeholderElement,
+									isFallback:         true
+								} );
+
+								return;
+							}
+						}
+
+						// Wenn kein Privacy-Fallback da ist oder es leere Ads zurückgibt -> Hart blockieren
 						this.skipProcessing( `Consent rejected: ${this.consentInfo.reason}` );
-						// Optional: this.renderFallback('privacy_rejected', { reason: this.consentInfo.reason });
 						return;
 					}
 					if ( this.consentInfo.status === 'unknown' ) {
@@ -208,25 +257,33 @@
 				let selectedAds = await this.evaluateItem( this.itemConfig );
 				let usingFallback = false;
 
-				// If the main item failes (is empty), try the fallback.
-				if ( (!selectedAds || selectedAds.length === 0) && this.config.fallback_item ) {
+				// If the primary item doesn't work, try to load a fallback.
+				if ( !selectedAds || selectedAds.length === 0 ) {
 					if ( IS_DEBUG_MODE ) {
-						console.log( `AdPresso Controller [P#${this.placementId}]: Primary item failed. Trying fallback...` );
+						console.log( `AdPresso Controller [P#${this.placementId}]: Primary item failed. Looking for fallbacks...` );
 					}
 
-					// Use the fallback item like a normal item.
-					const fallbackConfig = this.config.fallback_item;
-					selectedAds = await this.evaluateItem( fallbackConfig );
+					let fallbackConfig = this.config.fallback_item;
 
-					if ( selectedAds && selectedAds.length > 0 ) {
-						usingFallback = true;
-						if ( IS_DEBUG_MODE ) {
-							console.log( `AdPresso Controller [P#${this.placementId}]: Fallback item selected.` );
+					if ( !fallbackConfig ) {
+						const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
+						if ( globalGeneralFallback && globalGeneralFallback.config ) {
+							fallbackConfig = { ...globalGeneralFallback.config, type_slug: globalGeneralFallback.type };
+						}
+					}
+
+					if ( fallbackConfig ) {
+						selectedAds = await this.evaluateItem( fallbackConfig );
+
+						if ( selectedAds && selectedAds.length > 0 ) {
+							usingFallback = true;
+							if ( IS_DEBUG_MODE ) {
+								console.log( `AdPresso Controller [P#${this.placementId}]: Fallback item successfully selected.` );
+							}
 						}
 					}
 				}
 
-				// If there is still nothing useful => skip.
 				if ( !selectedAds || selectedAds.length === 0 ) {
 					this.skipProcessing( 'No suitable ad found (Primary and Fallback failed)' );
 					return;

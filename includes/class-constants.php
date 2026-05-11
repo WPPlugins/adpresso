@@ -80,4 +80,9 @@ class Constants {
 	 * @var string
 	 */
 	public const AD_STATUS_EXPIRING = 'adpresso_expiring';
+
+	/**
+	 * Link basis for cloaked links
+	 */
+	public const LINK_MASKING_LINKBASE = 'go';
 }

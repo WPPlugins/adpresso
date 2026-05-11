@@ -7,8 +7,10 @@ use AdPresso\Entities\Ad;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Frontend\FrontendAttributes;
 use AdPresso\Frontend\FrontendHooks;
+use AdPresso\Infrastructure\LinkHandler;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\AdTypeInterface;
 
@@ -82,9 +84,11 @@ class Html implements AdTypeInterface {
 		if ( ! $ad ) {
 			return '';
 		}
+
 		$processed_content     = $ad->get_content();
 		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
 		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
+
 		if ( ! $author_can_unfiltered ) {
 			$processed_content = wp_kses_post( $processed_content );
 			$custom_ad_code    = wp_kses_post( $custom_ad_code );
@@ -126,12 +130,8 @@ class Html implements AdTypeInterface {
 			$processed_content = $this->do_shortcode_safe( $processed_content );
 		}
 
-		$content = sprintf(
-			'<div %s>%s</div>%s',
-			$item_attributes, // Contains ID, classes, style and data attributes.
-			$processed_content,
-			$custom_ad_code
-		);
+		$wrapped_content = LinkHandler::wrap( $ad, $processed_content, $item_attributes );
+		$content         = $wrapped_content . $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}
@@ -194,14 +194,74 @@ class Html implements AdTypeInterface {
 	 * @return void
 	 */
 	public function register_fields(): void {
-		AdFieldRegistry::get()->register_type_fields( $this->get_id(), [
+		$privacy              = Settings::get_setting( 'enable_module_privacy', false );
+		$method               = Settings::get_setting( 'privacy_consent_method', '' );
+		$tcf                  = false;
+		$plugin_mode          = false;
+		$show_premium_upsells = true;
+		if ( adpresso_fs()->is_premium() ) {
+			$show_premium_upsells = false;
+		}
+		$fields = [
 			[
 				'id'      => 'content',
 				'type'    => 'html-editor',
 				'label'   => __( 'Ad Content', 'adpresso' ),
 				'default' => '',
 			],
-		] );
+		];
+		if ( $privacy ) {
+			if ( $method === 'automatic' ) {
+				$tcf         = true;
+				$plugin_mode = true;
+			} elseif ( $method === 'tcf' ) {
+				$tcf = true;
+			} elseif ( $method === 'plugin_mode' ) {
+				$plugin_mode = true;
+			}
+			$fields[] = [
+				'id'            => 'show_privacy_options',
+				'label'         => __( 'Show privacy options', 'adpresso' ),
+				'type'          => 'toggle',
+				'sanitize_type' => 'uint',
+				'default'       => '0',
+			];
+			$fields[] = [
+				'id'          => 'privacy_tcf_vendor',
+				'type'        => 'token_select',
+				'label'       => __( 'TCF Vendor', 'adpresso' ),
+				'description' => __( 'Select the IAB Vendor required for this ad to run.', 'adpresso' ),
+				'section'     => 'content',
+				'options'     => [
+					['value' => '0', 'label'   => __( 'None / No TCF Vendor', 'adpresso' )],
+					['value' => '755', 'label' => 'Google Advertising Products'],
+					['value' => '102', 'label' => 'Taboola'],
+					['value' => '10', 'label'  => 'Index Exchange'],
+				],
+				'default'     => '0',
+				'isSingle'      => true,
+				'disabled'     => $show_premium_upsells || ! $tcf,
+				'depends_on'  => [
+					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
+				],
+			];
+
+			$fields[] = [
+				'id'          => 'privacy_custom_service_id',
+				'type'        => 'text',
+				'label'       => __( 'CMP Service ID', 'adpresso' ),
+				'placeholder' => 'z.B. google-adsense',
+				'description' => __( 'Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run.', 'adpresso' ),
+				'section'     => 'content',
+				'default'     => '',
+				'disabled'     => $show_premium_upsells || ! $plugin_mode,
+				'depends_on'  => [
+					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
+				],
+			];
+		}
+
+		AdFieldRegistry::get()->register_type_fields( $this->get_id(), $fields );
 	}
 
 	/**

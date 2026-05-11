@@ -4,6 +4,7 @@ namespace AdPresso\Core\Rest;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
+use AdPresso\Placements\PlacementRepository;
 use WP_Error;
 use WP_Query;
 use WP_REST_Request;
@@ -162,7 +163,9 @@ final class AdController extends AbstractEntityController {
 		$assignment_changes = $request->get_param( 'assignment_changes' );
 
 		if ( ! empty( $assignment_changes ) && is_array( $assignment_changes ) ) {
+			/** @var GroupRepository $group_repository */
 			$group_repository     = adpresso_get_group_repository();
+			/** @var PlacementRepository $placement_repository */
 			$placement_repository = adpresso_get_placement_repository();
 
 			foreach ( $assignment_changes as $change ) {

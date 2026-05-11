@@ -58,10 +58,12 @@ class FilterOptionsController {
 
 	/**
 	 * Permission check for the endpoint.
+	 *
+	 * @param WP_REST_Request $request
+	 * @return bool
 	 */
 	public function get_items_permissions_check( WP_REST_Request $request ): bool {
-		$post_id = (int) $request['id'];
-		return current_user_can( 'edit_posts', $post_id );
+		return current_user_can( 'edit_posts' );
 	}
 
 	/**

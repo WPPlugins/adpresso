@@ -44,8 +44,8 @@ class FallbackTab extends AbstractSettingsTab {
 	public function get_sections(): array {
 		return [
 			'activate_fallback' => [
-				'title'          => __( 'Activate Fallback Ads', 'adpresso' ),
-				'description'    => 'Set placeholder items for unfilled ad slots.',
+				'title'          => __( 'Fallback Ads', 'adpresso' ),
+				'description'    => '',
 				'link'           => 'https://wpadpresso.com/docs/fallback-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=fallback-ads&utm_content=settings-page',
 				'controlled_by'  => '',
 				'initially_open' => true,
@@ -60,7 +60,29 @@ class FallbackTab extends AbstractSettingsTab {
 	 */
 	protected function define_options(): array {
 		$options = [
-			'general_fallback' => [
+
+			'enable_module_' . $this->get_id() => [
+				'section'     => 'activate_fallback',
+				'label'       => __( 'Activate Fallback Ads', 'adpresso' ),
+				'type'        => 'toggle',
+				'description' => __( 'Set placeholder items for unfilled ad slots.', 'adpresso' ),
+				'default'     => '0',
+				'highlighted' => '1',
+			],
+			'privacy_fallback'                 => [
+				'section'       => 'activate_fallback',
+				'label'         => __( 'Privacy fallback item', 'adpresso' ),
+				'type'          => 'placement-item-select',
+				'sanitize_type' => 'key',
+				'default'       => '0',
+				'description'   => __( 'Choose a fallback for slots an ad is not available due to missing consent.', 'adpresso' ),
+				'options'       => [
+					'0' => __( 'No fallback item', 'adpresso' ),
+				],
+				'premium'       => true,
+				'disabled'      => true,
+			],
+			'general_fallback'                 => [
 				'section'       => 'activate_fallback',
 				'label'         => __( 'General fallback item', 'adpresso' ),
 				'type'          => 'placement-item-select',

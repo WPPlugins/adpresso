@@ -4,6 +4,7 @@ namespace AdPresso\Core\Tools;
 
 use AdPresso\Core\Tools\Exporters\JSONExporter;
 use AdPresso\Core\Tools\Importers\AbstractImporter;
+use AdPresso\Core\Tools\Importers\AdvancedAdsImporter;
 use AdPresso\Core\Tools\Importers\NativeJSONImporter;
 use AdPresso\Infrastructure\Params;
 use AdPresso\RuntimeDebugger;
@@ -42,6 +43,7 @@ class ImportExportManager {
 	private function register_importers(): void {
 		$core_importers = [
 			NativeJSONImporter::class,
+//			AdvancedAdsImporter::class,
 		];
 
 		// Allow third-party plugins to add their own importer classes.
@@ -123,10 +125,8 @@ class ImportExportManager {
 					<?php wp_nonce_field( 'adpresso_import_nonce', 'adpresso_import_nonce_field' ); ?>
 
 					<?php
-					// Get the first (and currently only) importer
-					$native_importer = $this->importers['adpresso_json'] ?? null;
-					if ( $native_importer ) {
-						$native_importer->render_form();
+					foreach ( $this->importers as $importer ) {
+						$importer->render_form();
 					}
 					?>
 
@@ -213,7 +213,7 @@ class ImportExportManager {
 
 			$content_to_export = [];
 			if ( isset( $_POST['export_content'] ) && is_array( $_POST['export_content'] ) ) {
-				$selected_items = array_filter( wp_unslash( $_POST['export_content'] ) );
+				$selected_items    = array_filter( wp_unslash( $_POST['export_content'] ) );
 				$content_to_export = array_map( 'sanitize_key', array_keys( $selected_items ) );
 			}
 

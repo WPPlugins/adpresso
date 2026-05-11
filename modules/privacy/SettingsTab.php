@@ -51,9 +51,14 @@ class SettingsTab extends AbstractSettingsTab {
 	 * @return array
 	 */
 	protected function define_options(): array {
+
+		$show_premium_upsells = true;
+		if ( adpresso_fs()->is_premium() ) {
+			$show_premium_upsells = false;
+		}
 		$options                             = [
 			'enable_module_' . $this->get_id() => [
-				'type'        => 'checkbox',
+				'type'        => 'toggle',
 				'label'       => __( 'Enable privacy', 'adpresso' ),
 				'description' => __( 'Show ads only to users who give their permission to cookies and ads.', 'adpresso' ),
 				'default'     => 0,
@@ -63,14 +68,14 @@ class SettingsTab extends AbstractSettingsTab {
 				'section'     => 'cookies',
 				'label'       => __( 'Prevent cookies at all', 'adpresso' ),
 				'description' => __( 'AdPresso won´t set any cookies. This will impact the functionality of the plugin', 'adpresso' ),
-				'type'        => 'checkbox',
+				'type'        => 'toggle',
 				'default'     => '0',
 			],
 			'show_cookie_notices'              => [
 				'section'     => 'cookies',
 				'label'       => __( 'Mark cookie or privacy relevant features in AdPresso.', 'adpresso' ),
 				'description' => __( 'Features in AdPresso will be marked as privacy relevant and inform you in which whey they affect privacy.', 'adpresso' ),
-				'type'        => 'checkbox',
+				'type'        => 'toggle',
 				'default'     => '0',
 			],
 			'update_profile_button'            => [
@@ -82,7 +87,7 @@ class SettingsTab extends AbstractSettingsTab {
 			'update_profile_login'             => [
 				'section' => 'cookies',
 				'label'   => __( 'Update visitor profile when user logs in or out', 'adpresso' ),
-				'type'    => 'checkbox',
+				'type'    => 'toggle',
 				'default' => '0',
 			],
 		];
@@ -91,7 +96,7 @@ class SettingsTab extends AbstractSettingsTab {
 			'label'       => __( 'Consent method', 'adpresso' ),
 			'description' => __( 'Chose a method to define consent', 'adpresso' ),
 			'options'     => [
-				'automatic'     => __( 'Automatic detection (TCF, Plugin mode', 'adpresso' ),
+				'automatic'     => __( 'Automatic detection (TCF, Plugin mode, cookie)', 'adpresso' ),
 				'tcf'           => __( 'IAB Transparency and Consent Framework (TCF)', 'adpresso' ),
 				'plugin_mode'   => __( 'Borlabs, Complianz, Real Cookie Banner, etc.', 'adpresso' ),
 				'custom_cookie' => __( 'Cookie', 'adpresso' ),
@@ -99,19 +104,17 @@ class SettingsTab extends AbstractSettingsTab {
 			'default'     => 'automatic',
 			'section'     => 'gdpr',
 		];
-		$options['tcf_vendor_check']         = [
-			'type'        => 'checkbox',
-			'label'       => __( 'Check TCF vendor', 'adpresso' ),
-			'description' => __( 'Check if the user has given consent to the TCF vendor', 'adpresso' ),
-			'default'     => 1,
-			'section'     => 'gdpr',
-		];
 		$options['tcf_personalized_purpose'] = [
-			'type'        => 'checkbox',
-			'label'       => __( 'Only show personalized ads, when user accepts purpose.', 'adpresso' ),
-			'description' => __( 'Loads Google AdSense non-personalized version, if this one is enabled and user does not accept purpose.', 'adpresso' ),
+			'type'        => 'toggle',
+			'label'       => __( 'Allow Non-Personalized Ads (NPA) Fallback', 'adpresso' ),
+			'description' => __( 'If the user rejects personalized advertising but accepts basic cookies, allow AdPresso to load a non-personalized version of the ad (e.g., Google AdSense NPA) instead of blocking it completely.', 'adpresso' ),
 			'default'     => 1,
 			'section'     => 'gdpr',
+			'depends_on'  => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'tcf', 'automatic' ] ],
+			],
+			'disable'     => $show_premium_upsells,
 		];
 		$options['cookie_name']              = [
 			'type'        => 'text',
@@ -119,6 +122,10 @@ class SettingsTab extends AbstractSettingsTab {
 			'description' => __( 'Name of the cookie to check for consent.', 'adpresso' ),
 			'default'     => 'cookie_consent',
 			'section'     => 'gdpr',
+			'depends_on'  => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'custom_cookie' ] ],
+			],
 		];
 		$options['cookie_value']             = [
 			'type'        => 'text',
@@ -126,6 +133,10 @@ class SettingsTab extends AbstractSettingsTab {
 			'description' => __( 'Value of the cookie to check for consent.', 'adpresso' ),
 			'default'     => 'accepted',
 			'section'     => 'gdpr',
+			'depends_on'  => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'custom_cookie' ] ],
+			],
 		];
 
 		return $options;

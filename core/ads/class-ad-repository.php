@@ -230,6 +230,9 @@ class AdRepository {
 		}
 
 		$this->clear_request_cache_for( $post_id );
+		adpresso_get_placement_repository()->clear_request_cache();
+		adpresso_get_group_repository()->clear_request_cache();
+
 		return $this->get( $post_id );
 	}
 

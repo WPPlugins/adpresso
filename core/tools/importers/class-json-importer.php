@@ -268,6 +268,17 @@ class NativeJSONImporter extends AbstractImporter {
 			if ( $post_id > 0 && ! empty( $ad_data['meta_data'] ) ) {
 				foreach ( $ad_data['meta_data'] as $meta_key => $meta_value ) {
 					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
+						// Special handling for media IDs: try to remap by URL.
+						if ( $meta_key === Constants::META_PREFIX . 'image_id' ) {
+							$url = $ad_data['meta_data'][ $meta_key . '_url' ] ?? '';
+							if ( ! empty( $url ) ) {
+								$new_attachment_id = attachment_url_to_postid( $url );
+								if ( $new_attachment_id ) {
+									$meta_value = $new_attachment_id;
+								}
+							}
+						}
+
 						update_post_meta( $post_id, $meta_key, $meta_value );
 					}
 				}

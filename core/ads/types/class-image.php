@@ -8,6 +8,7 @@ use AdPresso\Entities\Ad;
 use AdPresso\Entities\Placement;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Frontend\FrontendAttributes;
+use AdPresso\Infrastructure\LinkHandler;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
@@ -96,7 +97,7 @@ class Image implements AdTypeInterface {
 	 */
 	public function get_frontend_config( Ad $ad ): array {
 		$image_id   = $ad->get_meta( 'image_id', null );
-		$target_url = $ad->get_meta( 'link_url', '#' );
+		$target_url = $ad->get_meta( 'target_url', '#' );
 
 		if ( ! $image_id || ! wp_attachment_is_image( $image_id ) ) {
 			return [];
@@ -176,8 +177,6 @@ class Image implements AdTypeInterface {
 			PerformanceOptimizer::add_preload_url( $src );
 		}
 
-		$link = trim( $ad->get_meta( 'link_url', '' ) );
-
 		// Responsive support.
 		$srcset = wp_get_attachment_image_srcset( $image_id, 'full' );
 		$sizes  = wp_get_attachment_image_sizes( $image_id, 'full' );
@@ -200,33 +199,22 @@ class Image implements AdTypeInterface {
 			$loading_attributes = 'fetchpriority="high"';
 		}
 
+		$link = trim( $ad->get_meta( 'target_url', '' ) );
 		// If there is no link, put the tracking attributes to the <img tag.
 		if ( empty( $link ) ) {
 			$content = sprintf( '<img %s %s %s/>', $attributes, $loading_attributes, $item_attributes );
 			return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 		}
 
-		$img_tag = sprintf( '<img %s %s/>', $attributes, $loading_attributes );
-
-		$target                = Util::get_effective_setting( $ad, 'target_blank' ) ? '_blank' : '_self';
-		$sponsored             = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
-		$nofollow              = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
+		$img_tag               = sprintf( '<img %s %s/>', $attributes, $loading_attributes );
 		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
 		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
 		if ( ! $author_can_unfiltered ) {
 			$custom_ad_code = wp_kses_post( $custom_ad_code );
 		}
 
-		$content = sprintf(
-			'<a href="%s" target="%s" rel="noopener noreferrer%s%s" %s>%s</a>',
-			esc_url( $link ),
-			$target,
-			$sponsored,
-			$nofollow,
-			$item_attributes,
-			$img_tag
-		);
-		$content .= $custom_ad_code;
+		$wrapped_content = LinkHandler::wrap( $ad, $img_tag, $item_attributes );
+		$content         = $wrapped_content . $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 	}

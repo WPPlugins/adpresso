@@ -489,6 +489,7 @@ window.AdPresso = window.AdPresso || {};
 		createElement,
 		renderImageAd,
 		renderHtmlAd,
+		renderHtml5Ad,
 		renderAdNode,
 		shuffleArray,
 		selectAdsFromGroup,

@@ -146,7 +146,13 @@ class JSONExporter extends AbstractExporter {
 			// as WordPress treats keys starting with an underscore as "private".
 			if ( str_starts_with( $key, Constants::META_PREFIX ) || str_starts_with( $key, '_' . Constants::META_PREFIX ) ) {
 				// get_post_meta returns an array of values, we usually want the first one.
-				$meta_data[ $key ] = maybe_unserialize( $value[0] );
+				$value = maybe_unserialize( $value[0] );
+				$meta_data[ $key ] = $value;
+
+				// Special handling for media IDs: export the URL to allow remapping on import.
+				if ( $key === Constants::META_PREFIX . 'image_id' && ! empty( $value ) ) {
+					$meta_data[ $key . '_url' ] = wp_get_attachment_url( (int) $value );
+				}
 			}
 		}
 		return $meta_data;

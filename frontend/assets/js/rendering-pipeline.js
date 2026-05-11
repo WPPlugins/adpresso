@@ -106,13 +106,13 @@
 			let isMixedLabels = false;
 			let unifiedLabel = globalLabelText;
 
-			if (adsToRenderConfigs && adsToRenderConfigs.length > 0) {
-				const getAdLabel = (adConf) => adConf.label_override || placementLabelOverride || globalLabelText;
-				const firstLabel = getAdLabel(adsToRenderConfigs[0]);
+			if ( adsToRenderConfigs && adsToRenderConfigs.length > 0 ) {
+				const getAdLabel = ( adConf ) => adConf.label_override || placementLabelOverride || globalLabelText;
+				const firstLabel = getAdLabel( adsToRenderConfigs[0] );
 				unifiedLabel = firstLabel;
 
-				for (let i = 1; i < adsToRenderConfigs.length; i++) {
-					if (getAdLabel(adsToRenderConfigs[i]) !== firstLabel) {
+				for ( let i = 1; i < adsToRenderConfigs.length; i ++ ) {
+					if ( getAdLabel( adsToRenderConfigs[i] ) !== firstLabel ) {
 						isMixedLabels = true;
 						break;
 					}
@@ -122,20 +122,19 @@
 			// Wir merken uns den Originalwert, falls ein Refresh kommt
 			const originalLabelText = config.ad_label_text;
 
-			if (isMixedLabels) {
+			if ( isMixedLabels ) {
 				config.ad_label_text = false; // Haupt-Wrapper ruhigstellen
 			} else {
 				config.ad_label_text = unifiedLabel; // Unified Label dem Wrapper geben
 			}
 
-
 			let mainPlacementWrapper = null;
 
 			// WENN REFRESH: Bestehenden Wrapper suchen und leeren
 			if ( isRefresh ) {
-				mainPlacementWrapper = document.querySelector(`[data-${prefix}-wrap="${config.public_id}"]`);
+				mainPlacementWrapper = document.querySelector( `[data-${prefix}-wrap="${config.public_id}"]` );
 				if ( mainPlacementWrapper ) {
-					const oldContent = mainPlacementWrapper.querySelectorAll(`.${prefix}-item, .${prefix}-grid, .${prefix}-mixed-label-wrap`);
+					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-grid, .${prefix}-mixed-label-wrap` );
 					oldContent.forEach( node => node.remove() );
 				}
 			} else {
@@ -185,7 +184,7 @@
 					if ( isMixedLabels ) {
 						const adLabelText = adConfig.label_override || placementLabelOverride || globalLabelText;
 						if ( adLabelText ) {
-							const labelDiv = AdPresso.utils.createElement( 'div', { class: `${prefix}-label`, style: 'margin-bottom:5px;' } );
+							const labelDiv = AdPresso.utils.createElement( 'div', {class: `${prefix}-label`, style: 'margin-bottom:5px;'} );
 							if ( allowHtml ) {
 								labelDiv.innerHTML = adLabelText;
 							} else {
@@ -193,7 +192,7 @@
 							}
 
 							// Wir wrappen Bild und Label in einen Container
-							const wrapDiv = AdPresso.utils.createElement( 'div', { class: `${prefix}-mixed-label-wrap` } );
+							const wrapDiv = AdPresso.utils.createElement( 'div', {class: `${prefix}-mixed-label-wrap`} );
 							wrapDiv.appendChild( labelDiv );
 							wrapDiv.appendChild( innerAdNode );
 							finalNodeToAppend = wrapDiv;
@@ -218,10 +217,20 @@
 			} );
 
 			if ( renderedCount > 0 && !isRefresh ) {
-				if ( mainPlacementWrapper ) fragment.appendChild( mainPlacementWrapper );
-				if ( config.custom_placement_code ) fragment.appendChild( config.custom_placement_code );
+				if ( mainPlacementWrapper ) {
+					fragment.appendChild( mainPlacementWrapper );
+				}
+				if ( config.custom_placement_code ) {
+					try {
+						const customCodeFragment = document.createRange().createContextualFragment( config.custom_placement_code );
+						fragment.appendChild( customCodeFragment );
+					} catch ( e ) {
+						if ( IS_DEBUG_MODE ) {
+							console.error( 'AdPresso CoreRenderer: Error parsing custom_placement_code', e );
+						}
+					}
+				}
 
-				// Nur einmal ins DOM einfügen
 				placeholderElement.parentNode.insertBefore( fragment, placeholderElement );
 			}
 

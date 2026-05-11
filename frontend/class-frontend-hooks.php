@@ -114,10 +114,25 @@ class FrontendHooks {
 
 		// RENDERING LOGIK
 		if ( ! $placement_data ) {
-			// Fallback-Loading
-			$renderer                             = PlacementRenderer::get_instance();
-			$output                               = $renderer->render( $placement, '' );
-			$snapshot['execution']['output_mode'] = 'fallback';
+			// Fallback-Loading for physical manual placements that haven't been processed yet.
+			$item                    = $placement->get_item();
+			$requires_frontend_logic = apply_filters( 'adpresso_requires_frontend_logic', $placement->requires_frontend_logic || ( $item && $item->requires_frontend_logic ), $placement, $item );
+
+			if ( $requires_frontend_logic ) {
+				$output                               = $placement->get_placeholder_html();
+				$snapshot['execution']['output_mode'] = 'js';
+
+				// We need to make sure, that virtual config is available here.
+				$uid                                       = adpresso_get_uid( 'manual', $placement_id );
+				$config                                    = $placement->frontend_config_data;
+				$config['uid']                             = $uid;
+				$config['item']                            = $item ? $item->frontend_config_data : null;
+				FrontendHooks::$virtual_js_configs[ $uid ] = $config;
+			} else {
+				$renderer                             = PlacementRenderer::get_instance();
+				$output                               = $renderer->render( $placement, '' );
+				$snapshot['execution']['output_mode'] = 'fallback';
+			}
 		} else {
 			$snapshot['execution']['output_mode'] = $placement_data['output_mode'] ?? 'unknown';
 
@@ -173,25 +188,32 @@ class FrontendHooks {
 
 		$output = '';
 		if ( $entity->is_backend_valid ) {
-			if ( $entity->requires_frontend_logic ) {
+			$requires_frontend_logic = apply_filters( 'adpresso_requires_frontend_logic', $entity->requires_frontend_logic, $placement, $entity );
+
+			if ( $requires_frontend_logic ) {
 				$output = $placement->get_placeholder_html();
 				// We need to make sure, that virtual config is available here.
 				FrontendHooks::$virtual_js_configs[ $uid ] = $placement->frontend_config_data;
 				$entity->mark_as_rendered();
 			} else {
 				$renderer = PlacementRenderer::get_instance();
-				$inner_content = $entity->get_type_object()->output( $entity, $context );
-				$output   = $renderer->render( $placement, $inner_content );
+				try {
+					$inner_content = $entity->get_type_object()->output( $entity, $context );
+					$output        = $renderer->render( $placement, $inner_content );
 
-				if ( ! empty( $inner_content ) ) {
-					$entity->mark_as_rendered();
+					if ( ! empty( $inner_content ) ) {
+						$entity->mark_as_rendered();
+					}
+				} catch ( \Exception $e ) {
+					$output              = '';
+					$entity->skip_reason = 'Rendering exception: ' . $e->getMessage();
 				}
 			}
 		}
 
 		$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $entity );
 		$snapshot['execution']['trigger']     = $trigger . '_virtual';
-		$snapshot['execution']['output_mode'] = $entity->requires_frontend_logic ? 'js' : 'ssr';
+		$snapshot['execution']['output_mode'] = ( $requires_frontend_logic ?? $entity->requires_frontend_logic ) ? 'js' : 'ssr';
 		$snapshot['execution']['hook_fired']  = true;
 
 		RuntimeDebugger::add_log_entry( $uid, $snapshot );

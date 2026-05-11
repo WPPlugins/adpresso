@@ -67,7 +67,9 @@ class Injector {
 		}
 		$dom = new DOMDocument( '1.0', $charset );
 		libxml_use_internal_errors( true );
-		$success = $dom->loadHTML( '<!DOCTYPE html><html><body>' . $html . '</body>' );
+		$html_wrapper = '<!DOCTYPE html><html><head><meta charset="' . esc_attr( $charset ) . '"></head><body>' . $html . '</body></html>';
+		$success = $dom->loadHTML( $html_wrapper );
+//		$success = $dom->loadHTML( '<!DOCTYPE html><html><body>' . $html . '</body>' );
 		libxml_clear_errors();
 		if ( ! $success ) {
 			return null;
@@ -286,15 +288,18 @@ class Injector {
 			return null;
 		}
 
+		$charset = $dom->encoding ?: 'UTF-8';
+
 		$tmp = new DOMDocument(
 			$dom->xmlVersion ?: '1.0',
-			$dom->encoding ?: 'UTF-8'
+			$charset
 		);
 		libxml_use_internal_errors( true );
 
-		// HTML in temporäres Dokument laden
+		$html_wrapper = '<!DOCTYPE html><html><head><meta charset="' . esc_attr( $charset ) . '"></head><body>' . $html . '</body></html>';
+
 		$success = $tmp->loadHTML(
-			'<!DOCTYPE html><html><body>' . $html . '</body>',
+			$html_wrapper,
 			LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD
 		);
 		libxml_clear_errors();

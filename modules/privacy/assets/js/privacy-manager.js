@@ -11,8 +11,7 @@ window.AdPresso = window.AdPresso || {};
 	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 
 	if ( !AdPresso.events ) {
-		if(IS_DEBUG_MODE)
-		{
+		if ( IS_DEBUG_MODE ) {
 			console.error( 'AdPresso Privacy Manager: AdPresso.events (Event Bus) is not available. Privacy module cannot function.' );
 		}
 		return;
@@ -32,7 +31,7 @@ window.AdPresso = window.AdPresso || {};
 		allow_npa_fallback:        true,
 		consent_timeout:           5000, // Timeout for getEffectiveConsentDetails
 		tcf_init_timeout:          3000, // shorter Timeout for the initial TCF API reply
-		...(window.adpressoData?.moduleConfigs?.privacy || {})
+		...(window.adpressoData?.privacyConfig || {})
 	};
 
 	let currentConsentDetails = {
@@ -380,6 +379,37 @@ window.AdPresso = window.AdPresso || {};
 					updateConsentState( 'rejected', 'plugin-termly', 'Termly: Consent cookie not found or value is not "1".' );
 				}
 				return true;
+			},
+			realCookieBanner:     () => {
+				if ( typeof window.consentApi === 'undefined' || typeof window.consentApi.consentSync !== 'function' ) {
+					return false;
+				}
+
+				if ( IS_DEBUG_MODE ) {
+					console.log( 'AdPresso Privacy (Plugin): Real Cookie Banner detected.' );
+				}
+
+				let hasMarketingConsent = false;
+				let hasStatisticsConsent = false;
+
+				try {
+					hasMarketingConsent = window.consentApi.consentSync( 'marketing' );
+					hasStatisticsConsent = window.consentApi.consentSync( 'statistics' );
+				} catch ( e ) {
+					if ( IS_DEBUG_MODE ) {
+						console.warn( 'AdPresso Privacy (RCB): Error checking consentSync', e );
+					}
+				}
+
+				if ( hasMarketingConsent ) {
+					updateConsentState( 'accepted', 'plugin-rcb', 'Real Cookie Banner: "marketing" consent given.' );
+				} else if ( privacyConfig.allow_npa_fallback && hasStatisticsConsent ) {
+					updateConsentState( 'partial', 'plugin-rcb', 'Real Cookie Banner: "statistics" consent given (NPA).', null, true );
+				} else {
+					updateConsentState( 'rejected', 'plugin-rcb', 'Real Cookie Banner: No required consent given.' );
+				}
+
+				return true;
 			}
 		};
 
@@ -396,6 +426,48 @@ window.AdPresso = window.AdPresso || {};
 		return false; // No known plugin was detected.
 	}
 
+	let lateConsentWatcherTimer = null;
+
+	/**
+	 * Actively monitors non-TCF methods for late consent (e.g. user clicks accept later).
+	 */
+	function startLateConsentWatcher( force = false ) {
+		if ( ! force && lateConsentWatcherTimer ) {
+			return;
+		}
+		if ( lateConsentWatcherTimer ) {
+			clearInterval( lateConsentWatcherTimer );
+		}
+
+		if ( privacyConfig.consent_method === 'tcf' ) {
+			return;
+		}
+
+		if ( IS_DEBUG_MODE ) {
+			console.log( 'AdPresso Privacy: Starting late consent watcher (Polling)...' );
+		}
+
+		lateConsentWatcherTimer = setInterval( () => {
+			let stateChanged = false;
+
+			if ( privacyConfig.consent_method === 'custom_cookie' ) {
+				stateChanged = checkCookieConsent();
+			} else if ( privacyConfig.consent_method === 'plugin_mode' ) {
+				stateChanged = checkPluginConsent();
+			} else if ( privacyConfig.consent_method === 'automatic' && !window.__tcfapi ) {
+				stateChanged = checkPluginConsent() || checkCookieConsent();
+			}
+
+			if ( currentConsentDetails.status === 'accepted' || currentConsentDetails.status === 'partial' ) {
+				if ( IS_DEBUG_MODE ) {
+					console.log( 'AdPresso Privacy: Late consent detected by watcher. Stopping watcher.' );
+				}
+				clearInterval( lateConsentWatcherTimer );
+				lateConsentWatcherTimer = null;
+			}
+		}, 1000 );
+	}
+
 	/**
 	 * Initialises the Privacy Manager.
 	 * TCF is asynchronous, so in auto mode we shouldn't continue with other methods immediately.
@@ -408,8 +480,8 @@ window.AdPresso = window.AdPresso || {};
 	 * If the state is 'rejected' due to a timeout, we do not write it to sessionStorage
 	 * to allow re-evaluation on the next page load.
 	 */
-	function initializePrivacyManager() {
-		if ( AdPresso.privacy && AdPresso.privacy.initialized ) {
+	function initializePrivacyManager( force = false ) {
+		if ( ! force && AdPresso.privacy && AdPresso.privacy.initialized ) {
 			return;
 		}
 		if ( AdPresso.privacy ) {
@@ -464,13 +536,13 @@ window.AdPresso = window.AdPresso || {};
 			case 'tcf':
 				methodAttempted = checkTCFAPI();
 				break;
-			case 'cookie':
+			case 'custom_cookie':
 				methodAttempted = checkCookieConsent();
 				break;
-			case 'plugin':
+			case 'plugin_mode':
 				methodAttempted = checkPluginConsent();
 				break;
-			case 'auto':
+			case 'automatic':
 				if ( checkTCFAPI() ) {
 					methodAttempted = true;
 				}
@@ -489,8 +561,12 @@ window.AdPresso = window.AdPresso || {};
 				updateConsentState( 'unknown', 'config-error', `Unknown consent method: ${privacyConfig.consent_method}` );
 		}
 
-		if ( !methodAttempted && privacyConfig.consent_method === 'auto' && currentConsentDetails.status === 'unknown' ) {
+		if ( !methodAttempted && privacyConfig.consent_method === 'automatic' && currentConsentDetails.status === 'unknown' ) {
 			updateConsentState( 'unknown', 'auto-no-method', 'No CMP or configured method detected/successful in auto mode.' );
+		}
+
+		if ( currentConsentDetails.status !== 'accepted' && currentConsentDetails.status !== 'partial' && currentConsentDetails.status !== 'not_needed' ) {
+			startLateConsentWatcher();
 		}
 	}
 

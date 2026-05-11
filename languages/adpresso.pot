@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-04-21T07:20:04+00:00\n"
+"POT-Creation-Date: 2026-05-11T11:06:32+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: adpresso\n"
@@ -75,236 +75,257 @@ msgstr ""
 msgid "AdPresso Usage"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:52
+#: core/admin/fields/class-ad-field-registry.php:53
 #: core/admin/metaboxes/class-ad-type-box.php:23
 msgid "Ad Type"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:53
+#: core/admin/fields/class-ad-field-registry.php:54
 msgid "Choose the type of this ad."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:63
+#: core/admin/fields/class-ad-field-registry.php:64
 #: core/admin/metaboxes/class-ad-url-box.php:23
+#: core/admin/screens/class-list-table.php:333
 msgid "Target URL"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:64
+#: core/admin/fields/class-ad-field-registry.php:65
 msgid "The URL where the ad should link to."
 msgstr ""
 
 #: core/admin/fields/class-ad-field-registry.php:71
+msgid "Link Masking"
+msgstr ""
+
+#: core/admin/fields/class-ad-field-registry.php:72
+msgid "Whether to cloak the ad link using a custom URL."
+msgstr ""
+
+#: core/admin/fields/class-ad-field-registry.php:81
+msgid "Preview of your URL"
+msgstr ""
+
+#: core/admin/fields/class-ad-field-registry.php:92
+msgid "Override Linkbase"
+msgstr ""
+
+#: core/admin/fields/class-ad-field-registry.php:93
+msgid "Override the global linkbase with a custom one."
+msgstr ""
+
+#: core/admin/fields/class-ad-field-registry.php:105
 #: admin/assets/modal/src/utils/summary-functions.js:119
 msgid "Open in New Tab"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:72
+#: core/admin/fields/class-ad-field-registry.php:106
 msgid "Whether to open the ad link in a new tab."
 msgstr ""
 
 #. translators: %s is the default value for target_blank from the settings.
 #. translators: %s is the default value for adding nofollow from the settings.
 #. translators: %s is the default value for adding sponsored from the settings.
-#: core/admin/fields/class-ad-field-registry.php:74
-#: core/admin/fields/class-ad-field-registry.php:77
-#: core/admin/fields/class-ad-field-registry.php:89
-#: core/admin/fields/class-ad-field-registry.php:92
-#: core/admin/fields/class-ad-field-registry.php:104
-#: core/admin/fields/class-ad-field-registry.php:107
+#: core/admin/fields/class-ad-field-registry.php:108
+#: core/admin/fields/class-ad-field-registry.php:111
+#: core/admin/fields/class-ad-field-registry.php:123
+#: core/admin/fields/class-ad-field-registry.php:126
+#: core/admin/fields/class-ad-field-registry.php:138
+#: core/admin/fields/class-ad-field-registry.php:141
 msgid "Yes"
 msgstr ""
 
 #. translators: %s is the default value for target_blank from the settings.
 #. translators: %s is the default value for adding nofollow from the settings.
 #. translators: %s is the default value for adding sponsored from the settings.
-#: core/admin/fields/class-ad-field-registry.php:75
-#: core/admin/fields/class-ad-field-registry.php:77
-#: core/admin/fields/class-ad-field-registry.php:90
-#: core/admin/fields/class-ad-field-registry.php:92
-#: core/admin/fields/class-ad-field-registry.php:105
-#: core/admin/fields/class-ad-field-registry.php:107
+#: core/admin/fields/class-ad-field-registry.php:109
+#: core/admin/fields/class-ad-field-registry.php:111
+#: core/admin/fields/class-ad-field-registry.php:124
+#: core/admin/fields/class-ad-field-registry.php:126
+#: core/admin/fields/class-ad-field-registry.php:139
+#: core/admin/fields/class-ad-field-registry.php:141
 msgid "No"
 msgstr ""
 
 #. translators: %s is the default value for target_blank from the settings.
 #. translators: %s is the default value for adding nofollow from the settings.
 #. translators: %s is the default value for adding sponsored from the settings.
-#: core/admin/fields/class-ad-field-registry.php:77
-#: core/admin/fields/class-ad-field-registry.php:92
-#: core/admin/fields/class-ad-field-registry.php:107
+#: core/admin/fields/class-ad-field-registry.php:111
+#: core/admin/fields/class-ad-field-registry.php:126
+#: core/admin/fields/class-ad-field-registry.php:141
 msgid "Global Setting (%s)"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:86
+#: core/admin/fields/class-ad-field-registry.php:120
 #: admin/assets/modal/src/utils/summary-functions.js:127
 msgid "Add nofollow"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:87
+#: core/admin/fields/class-ad-field-registry.php:121
 msgid "Whether to add the nofollow attribute to programmatically created links."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:101
+#: core/admin/fields/class-ad-field-registry.php:135
 #: admin/assets/modal/src/utils/summary-functions.js:134
 msgid "Add sponsored"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:102
+#: core/admin/fields/class-ad-field-registry.php:136
 msgid "Whether to add the sponsored attribute to programmatically created links."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:117
+#: core/admin/fields/class-ad-field-registry.php:151
 msgid "Single Appearance"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:118
+#: core/admin/fields/class-ad-field-registry.php:152
 msgid "Ensures this ad is delivered only once per page."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:125
-#: core/admin/fields/class-placement-field-registry.php:105
+#: core/admin/fields/class-ad-field-registry.php:159
+#: core/admin/fields/class-placement-field-registry.php:106
 #: views/admin/fields/spacing.php:12
 msgid "Margin"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:126
+#: core/admin/fields/class-ad-field-registry.php:160
 msgid "Define the ad margin in pixels."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:131
-#: core/admin/fields/class-placement-field-registry.php:111
+#: core/admin/fields/class-ad-field-registry.php:165
+#: core/admin/fields/class-placement-field-registry.php:112
 #: core/admin/metaboxes/class-layout-box.php:45
 msgctxt "Ad positioning spacing label"
 msgid "Top"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:132
-#: core/admin/fields/class-placement-field-registry.php:112
+#: core/admin/fields/class-ad-field-registry.php:166
+#: core/admin/fields/class-placement-field-registry.php:113
 #: core/admin/metaboxes/class-layout-box.php:46
 msgctxt "Ad positioning spacing label"
 msgid "Right"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:133
-#: core/admin/fields/class-placement-field-registry.php:113
+#: core/admin/fields/class-ad-field-registry.php:167
+#: core/admin/fields/class-placement-field-registry.php:114
 #: core/admin/metaboxes/class-layout-box.php:47
 msgctxt "Ad positioning spacing label"
 msgid "Bottom"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:134
-#: core/admin/fields/class-placement-field-registry.php:114
+#: core/admin/fields/class-ad-field-registry.php:168
+#: core/admin/fields/class-placement-field-registry.php:115
 #: core/admin/metaboxes/class-layout-box.php:48
 msgctxt "Ad positioning spacing label"
 msgid "Left"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:141
+#: core/admin/fields/class-ad-field-registry.php:175
 #: admin/assets/modal/src/utils/summary-functions.js:201
 msgid "Custom HTML ID"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:142
+#: core/admin/fields/class-ad-field-registry.php:176
 msgid "Set a custom HTML ID to style or control this ad using CSS or JavaScript."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:143
-#: core/admin/fields/class-ad-field-registry.php:152
-#: core/admin/fields/class-ad-field-registry.php:161
+#: core/admin/fields/class-ad-field-registry.php:177
+#: core/admin/fields/class-ad-field-registry.php:186
+#: core/admin/fields/class-ad-field-registry.php:195
 msgid "e.g., \"ad-123\""
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:150
-#: core/admin/fields/class-placement-field-registry.php:130
+#: core/admin/fields/class-ad-field-registry.php:184
+#: core/admin/fields/class-placement-field-registry.php:131
 #: admin/assets/modal/src/utils/summary-functions.js:208
 msgid "Custom HTML Classes"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:151
+#: core/admin/fields/class-ad-field-registry.php:185
 msgid "Add one or more custom class names to style or control this ad using CSS or JavaScript."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:159
-#: core/admin/fields/class-placement-field-registry.php:138
+#: core/admin/fields/class-ad-field-registry.php:193
+#: core/admin/fields/class-placement-field-registry.php:139
 #: admin/assets/modal/src/utils/summary-functions.js:215
 msgid "Inline CSS"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:160
+#: core/admin/fields/class-ad-field-registry.php:194
 msgid "Optional inline CSS for individual styling."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:168
-#: core/admin/fields/class-placement-field-registry.php:146
+#: core/admin/fields/class-ad-field-registry.php:202
+#: core/admin/fields/class-placement-field-registry.php:147
 #: admin/assets/modal/src/utils/summary-functions.js:239
 msgid "Custom Code"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:169
+#: core/admin/fields/class-ad-field-registry.php:203
 msgid "Optional field for custom scripts or code snippets to be injected immediately after the ad unit."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:176
-#: core/admin/fields/class-placement-field-registry.php:120
+#: core/admin/fields/class-ad-field-registry.php:210
+#: core/admin/fields/class-placement-field-registry.php:121
 #: admin/assets/modal/src/utils/summary-functions.js:222
 msgid "Label override"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:177
-#: core/admin/fields/class-placement-field-registry.php:121
+#: core/admin/fields/class-ad-field-registry.php:211
+#: core/admin/fields/class-placement-field-registry.php:122
 msgid "Override the ad label with a custom one."
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:187
-#: core/admin/screens/class-list-table.php:320
-#: core/admin/screens/class-list-table.php:399
-#: core/admin/screens/class-list-table.php:474
+#: core/admin/fields/class-ad-field-registry.php:221
+#: core/admin/screens/class-list-table.php:336
+#: core/admin/screens/class-list-table.php:415
+#: core/admin/screens/class-list-table.php:490
 #: core/conditions/author-condition.php:25
 msgid "Author"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:197
+#: core/admin/fields/class-ad-field-registry.php:231
 #: core/admin/metaboxes/class-group-ads-box.php:20
 msgid "Assignment"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:206
+#: core/admin/fields/class-ad-field-registry.php:240
 msgid "Set the active period for this ad"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:213
+#: core/admin/fields/class-ad-field-registry.php:247
 msgid "Schedule for specific days of the week"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:215
+#: core/admin/fields/class-ad-field-registry.php:249
 msgid "Mon"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:216
+#: core/admin/fields/class-ad-field-registry.php:250
 msgid "Tue"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:217
+#: core/admin/fields/class-ad-field-registry.php:251
 msgid "Wed"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:218
+#: core/admin/fields/class-ad-field-registry.php:252
 msgid "Thu"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:219
+#: core/admin/fields/class-ad-field-registry.php:253
 msgid "Fri"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:220
+#: core/admin/fields/class-ad-field-registry.php:254
 msgid "Sat"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:221
+#: core/admin/fields/class-ad-field-registry.php:255
 msgid "Sun"
 msgstr ""
 
-#: core/admin/fields/class-ad-field-registry.php:230
+#: core/admin/fields/class-ad-field-registry.php:264
 msgid "Schedule for specific hours of the day"
 msgstr ""
 
@@ -379,129 +400,145 @@ msgstr ""
 msgid "Below this browser width, columns are disabled, and ads are displayed at full width one below the other. Enter 0 if you want to disable automatic stacking."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:35
+#: core/admin/fields/class-placement-field-registry.php:36
 msgid "Select where you want to insert ads on your website."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:44
+#: core/admin/fields/class-placement-field-registry.php:45
 msgid "Item (Ad/Group)"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:45
+#: core/admin/fields/class-placement-field-registry.php:46
 msgid "Choose an ad or group to show in this placement."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:49
+#: core/admin/fields/class-placement-field-registry.php:50
+#: core/admin/fields/class-placement-field-registry.php:163
 #: core/admin/screens/class-ads.php:38
-#: core/admin/screens/class-list-table.php:394
+#: core/admin/screens/class-list-table.php:410
 #: core/ads/class-registrar.php:38
 #: core/blocks/class-block.php:105
-#: core/tools/class-import-export-manager.php:70
+#: core/tools/class-import-export-manager.php:72
+#: core/tools/importers/class-advanced-ads-importer.php:98
+#: pro/modules/fallback/class-fallback-service.php:61
 #: views/admin/fields/placement-item-select.php:46
 #: admin/assets/app/src/TabNavigation.js:14
 #: modules/tracking/assets/src/DrilldownStatus.jsx:19
 msgid "Ads"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:54
+#: core/admin/fields/class-placement-field-registry.php:55
+#: core/admin/fields/class-placement-field-registry.php:168
 #: core/admin/screens/class-groups.php:30
-#: core/admin/screens/class-list-table.php:309
+#: core/admin/screens/class-list-table.php:324
 #: core/blocks/class-block.php:106
 #: core/groups/class-registrar.php:77
-#: core/tools/class-import-export-manager.php:71
+#: core/tools/class-import-export-manager.php:73
+#: core/tools/importers/class-advanced-ads-importer.php:99
+#: pro/modules/fallback/class-fallback-service.php:66
 #: views/admin/fields/placement-item-select.php:56
-#: admin/assets/app/src/DataTable.js:99
+#: admin/assets/app/src/DataTable.js:100
 #: admin/assets/app/src/TabNavigation.js:15
 #: modules/tracking/assets/src/DrilldownStatus.jsx:20
 msgid "Groups"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:65
+#: core/admin/fields/class-placement-field-registry.php:66
 msgid "Placement Type Options"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:66
+#: core/admin/fields/class-placement-field-registry.php:67
 msgid "Options for the selected placement type."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:71
+#: core/admin/fields/class-placement-field-registry.php:72
 msgid "Defines how the ad interacts with surrounding content."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:77
+#: core/admin/fields/class-placement-field-registry.php:78
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:30
 msgid "Theme Default"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:78
+#: core/admin/fields/class-placement-field-registry.php:79
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:31
 msgid "Inherits alignment from your active website theme."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:80
+#: core/admin/fields/class-placement-field-registry.php:81
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:33
 #: admin/assets/modal/src/utils/summary-functions.js:28
 #: admin/assets/modal/src/utils/summary-functions.js:50
 msgid "None"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:84
+#: core/admin/fields/class-placement-field-registry.php:85
 #: core/admin/metaboxes/class-layout-box.php:66
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:37
 msgctxt "Layout options \"Text Flow\" heading"
 msgid "Float"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:85
+#: core/admin/fields/class-placement-field-registry.php:86
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:38
 msgid "The ad is embedded into the text, allowing content to wrap around it."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:87
-#: core/admin/fields/class-placement-field-registry.php:95
+#: core/admin/fields/class-placement-field-registry.php:88
+#: core/admin/fields/class-placement-field-registry.php:96
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:40
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:48
 msgid "Left"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:88
-#: core/admin/fields/class-placement-field-registry.php:97
+#: core/admin/fields/class-placement-field-registry.php:89
+#: core/admin/fields/class-placement-field-registry.php:98
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:41
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:50
 msgid "Right"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:92
+#: core/admin/fields/class-placement-field-registry.php:93
 #: core/admin/metaboxes/class-layout-box.php:71
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:45
 msgctxt "Layout options \"Text Flow\" heading"
 msgid "Block"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:93
+#: core/admin/fields/class-placement-field-registry.php:94
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:46
 msgid "The ad stands alone. The following content starts below."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:96
+#: core/admin/fields/class-placement-field-registry.php:97
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:49
 msgid "Center"
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:106
+#: core/admin/fields/class-placement-field-registry.php:107
 msgid "Define the margin around the ad in pixels."
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:131
+#: core/admin/fields/class-placement-field-registry.php:132
 msgid "e.g., \"placement-123\""
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:139
+#: core/admin/fields/class-placement-field-registry.php:140
 msgid "e.g., \"color:white;\""
 msgstr ""
 
-#: core/admin/fields/class-placement-field-registry.php:147
+#: core/admin/fields/class-placement-field-registry.php:148
 msgid "Optional field for custom scripts or code snippets to be injected immediately after the placement."
+msgstr ""
+
+#: core/admin/fields/class-placement-field-registry.php:158
+#: core/admin/settings/class-fallback-tab.php:87
+msgid "General fallback item"
+msgstr ""
+
+#: core/admin/fields/class-placement-field-registry.php:159
+#: core/admin/settings/class-fallback-tab.php:91
+msgid "Choose a fallback for slots where no ad is available due to configuration."
 msgstr ""
 
 #: core/admin/metaboxes/class-ad-assignment.box.php:23
@@ -520,11 +557,16 @@ msgid "Scheduling"
 msgstr ""
 
 #: core/admin/metaboxes/class-conditions-box.php:28
-#: core/admin/screens/class-list-table.php:286
-#: core/admin/screens/class-list-table.php:366
-#: core/admin/screens/class-list-table.php:462
+#: core/admin/screens/class-list-table.php:301
+#: core/admin/screens/class-list-table.php:382
+#: core/admin/screens/class-list-table.php:478
 #: admin/assets/design/form-fields/GroupAdsAssignmentField.jsx:366
 msgid "Conditions"
+msgstr ""
+
+#: core/admin/metaboxes/class-fallback-box.php:20
+#: core/admin/settings/class-fallback-tab.php:27
+msgid "Fallback"
 msgstr ""
 
 #: core/admin/metaboxes/class-group-banner-blindness-box.php:17
@@ -571,99 +613,100 @@ msgstr ""
 msgid "AdPresso Dashboard"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:51
+#: core/admin/screens/class-list-table.php:52
 msgid "Ads, Groups & Placements"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:52
+#: core/admin/screens/class-list-table.php:53
 msgid "List View"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:239
-#: core/admin/screens/class-list-table.php:342
-#: core/admin/screens/class-list-table.php:421
+#: core/admin/screens/class-list-table.php:254
+#: core/admin/screens/class-list-table.php:358
+#: core/admin/screens/class-list-table.php:437
 #: admin/assets/design/form-fields/GroupAdsAssignmentField.jsx:364
 #: admin/assets/design/form-fields/GroupAdsAssignmentField.jsx:461
 msgid "Name"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:248
-#: core/admin/screens/class-list-table.php:351
-#: core/admin/screens/class-list-table.php:430
+#: core/admin/screens/class-list-table.php:263
+#: core/admin/screens/class-list-table.php:367
+#: core/admin/screens/class-list-table.php:446
 msgid "ID"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:257
-#: core/admin/screens/class-list-table.php:360
-#: core/admin/screens/class-list-table.php:439
+#: core/admin/screens/class-list-table.php:272
+#: core/admin/screens/class-list-table.php:376
+#: core/admin/screens/class-list-table.php:455
 #: core/notifications/class-notification-manager.php:256
 #: admin/assets/design/form-fields/GroupAdsAssignmentField.jsx:363
 #: admin/assets/design/form-fields/GroupAdsAssignmentField.jsx:460
 msgid "Type"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:268
-#: core/admin/screens/class-list-table.php:377
-#: core/admin/screens/class-list-table.php:450
+#: core/admin/screens/class-list-table.php:283
+#: core/admin/screens/class-list-table.php:393
+#: core/admin/screens/class-list-table.php:466
 #: modules/adblocker-asset-masking/class-asset-masking-admin.php:106
 #: admin/assets/design/form-fields/GroupAdsAssignmentField.jsx:365
 msgid "Status"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:280
-#: core/admin/screens/class-list-table.php:389
-#: core/admin/screens/class-list-table.php:497
+#: core/admin/screens/class-list-table.php:295
+#: core/admin/screens/class-list-table.php:405
+#: core/admin/screens/class-list-table.php:513
 msgid "Shortcode"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:297
+#: core/admin/screens/class-list-table.php:312
 msgid "Used In"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:305
+#: core/admin/screens/class-list-table.php:320
 #: core/admin/screens/class-placements.php:29
-#: core/tools/class-import-export-manager.php:72
-#: admin/assets/app/src/DataTable.js:87
+#: core/tools/class-import-export-manager.php:74
+#: core/tools/importers/class-advanced-ads-importer.php:100
+#: admin/assets/app/src/DataTable.js:88
 #: admin/assets/app/src/TabNavigation.js:16
 #: modules/tracking/assets/src/DrilldownStatus.jsx:21
 msgid "Placements"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:317
+#: core/admin/screens/class-list-table.php:332
 msgid "Preview"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:331
-#: core/admin/screens/class-list-table.php:410
-#: core/admin/screens/class-list-table.php:485
+#: core/admin/screens/class-list-table.php:347
+#: core/admin/screens/class-list-table.php:426
+#: core/admin/screens/class-list-table.php:501
 msgid "Last Modified"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:393
-#: core/admin/settings/class-general-tab.php:49
+#: core/admin/screens/class-list-table.php:409
+#: core/admin/settings/class-general-tab.php:50
 msgid "Output"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:395
-#: pro/class-plugin-pro.php:115
+#: core/admin/screens/class-list-table.php:411
+#: pro/class-plugin-pro.php:116
 msgid "Refresh"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:396
+#: core/admin/screens/class-list-table.php:412
 msgid "Concurrent ads"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:471
+#: core/admin/screens/class-list-table.php:487
 msgid "Ad / Group"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:506
+#: core/admin/screens/class-list-table.php:522
 msgid "Move to Trash"
 msgstr ""
 
-#: core/admin/screens/class-list-table.php:510
+#: core/admin/screens/class-list-table.php:526
 #: core/entities/class-entity.php:446
-#: admin/assets/modal/src/components/ModalFooter.js:37
+#: admin/assets/modal/src/components/ModalFooter.js:39
 msgid "Clone"
 msgstr ""
 
@@ -700,6 +743,10 @@ msgstr ""
 msgid "Export"
 msgstr ""
 
+#: core/admin/screens/class-tools.php:75
+msgid "Migration Tools"
+msgstr ""
+
 #: core/admin/screens/class-tools.php:130
 msgid "Migration tools for other plugins will be displayed here."
 msgstr ""
@@ -716,238 +763,252 @@ msgstr ""
 msgid "AdBlocker"
 msgstr ""
 
-#: core/admin/settings/class-fallback-tab.php:27
-msgid "Fallback"
+#: core/admin/settings/class-fallback-tab.php:47
+msgid "Fallback Ads"
 msgstr ""
 
-#: core/admin/settings/class-fallback-tab.php:47
+#: core/admin/settings/class-fallback-tab.php:66
 msgid "Activate Fallback Ads"
 msgstr ""
 
-#: core/admin/settings/class-fallback-tab.php:65
-msgid "General fallback item"
+#: core/admin/settings/class-fallback-tab.php:68
+msgid "Set placeholder items for unfilled ad slots."
 msgstr ""
 
-#: core/admin/settings/class-fallback-tab.php:69
-msgid "Choose a fallback for slots where no ad is available due to configuration."
+#: core/admin/settings/class-fallback-tab.php:74
+#: pro/modules/fallback/class-fallback-service.php:56
+msgid "Privacy fallback item"
 msgstr ""
 
-#: core/admin/settings/class-fallback-tab.php:71
+#: core/admin/settings/class-fallback-tab.php:78
+msgid "Choose a fallback for slots an ad is not available due to missing consent."
+msgstr ""
+
+#: core/admin/settings/class-fallback-tab.php:80
+#: core/admin/settings/class-fallback-tab.php:93
 msgid "No fallback item"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:29
+#: core/admin/settings/class-general-tab.php:30
 msgid "General"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:55
+#: core/admin/settings/class-general-tab.php:56
 msgid "Admin"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:61
-#: core/admin/settings/class-general-tab.php:171
+#: core/admin/settings/class-general-tab.php:62
+#: core/admin/settings/class-general-tab.php:182
 msgid "Activate Ads"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:62
+#: core/admin/settings/class-general-tab.php:63
 msgid "Configure global rules for ad delivery by page type and audience."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:68
+#: core/admin/settings/class-general-tab.php:69
 msgid "Ad Label"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:89
+#: core/admin/settings/class-general-tab.php:90
 msgid "CSS Prefix"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:92
+#: core/admin/settings/class-general-tab.php:93
 msgid "This prefix is added to all class and ID values of all AdPresso elements on your website’s front end. By default, the prefix is based on the first five characters of your website’s domain."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:98
+#: core/admin/settings/class-general-tab.php:99
 msgid "Open Ad Links in a New Tab"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:102
+#: core/admin/settings/class-general-tab.php:103
 msgid "Add the target=\"_blank\" attribute to your ad links to open them in a new tab by default. You can adjust this setting for each ad separately."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:106
+#: core/admin/settings/class-general-tab.php:107
 msgid "Add Link Attributes "
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:110
+#: core/admin/settings/class-general-tab.php:111
 msgid "Append an attribute like rel=\"nofollow\" to your links to control how search engines treat them. You can set a default for all links here, which can be overridden for each ad individually. Use sponsored for all paid or promotional content to follow best practices."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:113
+#: core/admin/settings/class-general-tab.php:114
 msgid "Sponsored"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:114
+#: core/admin/settings/class-general-tab.php:115
 msgid "No Follow"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:119
+#: core/admin/settings/class-general-tab.php:120
+msgid "Linkbase"
+msgstr ""
+
+#: core/admin/settings/class-general-tab.php:126
+msgid "Set a base URL for all cloaked links generated by AdPresso. This can be useful for maintaining consistent link structure across your site."
+msgstr ""
+
+#: core/admin/settings/class-general-tab.php:130
 msgid "Debug Mode"
 msgstr ""
 
 #. translators: %s is the hint that WP_DEBUG is active
-#: core/admin/settings/class-general-tab.php:128
+#: core/admin/settings/class-general-tab.php:139
 msgid "%sEnable the AdPresso debug mode and choose the desired level to reveal detailed information and errors."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:129
+#: core/admin/settings/class-general-tab.php:140
 msgid "<strong>WP_DEBUG is active and therefore forcing debug level 2.</strong><br /> "
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:132
-#: pro/class-plugin-pro.php:107
+#: core/admin/settings/class-general-tab.php:143
+#: pro/class-plugin-pro.php:108
 #: pro/modules/lazy-loading/class-lazyloading-admin.php:108
 msgid "Disabled"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:133
+#: core/admin/settings/class-general-tab.php:144
 msgid "Level 1: Admin Bar"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:134
+#: core/admin/settings/class-general-tab.php:145
 msgid "Level 2: Log and Console"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:144
+#: core/admin/settings/class-general-tab.php:155
 msgid "Technical details will only be visible to you and other logged-in administrators."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:155
+#: core/admin/settings/class-general-tab.php:166
 msgid "Keep Ad Setup Data"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:159
+#: core/admin/settings/class-general-tab.php:170
 msgid "Disable this option if you want all ad setup data to be automatically and irreversibly removed upon uninstall."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:164
+#: core/admin/settings/class-general-tab.php:175
 msgid "Keep Assigned Media"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:168
+#: core/admin/settings/class-general-tab.php:179
 msgid "Disable this option if you want all supplementary ad media (images and HTML5 files) to be automatically and irreversibly removed upon uninstall."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:178
+#: core/admin/settings/class-general-tab.php:189
 msgid "Activate all ads in the frontend"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:181
+#: core/admin/settings/class-general-tab.php:192
 msgid "Allow ads to be displayed on the frontend of your website. Disabling this setting can be useful for testing or debugging without deactivating the plugin."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:184
+#: core/admin/settings/class-general-tab.php:195
 msgid "Pages"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:188
-#: core/admin/settings/class-general-tab.php:194
+#: core/admin/settings/class-general-tab.php:199
+#: core/admin/settings/class-general-tab.php:205
 msgid "Allow ads to be displayed on specific archive and post list pages, such as categories, tags, or authors."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:190
+#: core/admin/settings/class-general-tab.php:201
 msgid "404 Error Pages"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:190
+#: core/admin/settings/class-general-tab.php:201
 msgid "Allow ads to be displayed on 404 error pages. Excluding ads from these pages is recommended to improve user experience and comply with ad network policies."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:191
+#: core/admin/settings/class-general-tab.php:202
 msgid "Homepage"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:192
+#: core/admin/settings/class-general-tab.php:203
 msgid "Media Pages"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:193
+#: core/admin/settings/class-general-tab.php:204
 msgid "Search Pages"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:194
+#: core/admin/settings/class-general-tab.php:205
 msgid "Archive Pages"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:198
+#: core/admin/settings/class-general-tab.php:209
 msgid "Custom Post Types"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:199
+#: core/admin/settings/class-general-tab.php:210
 msgid "Allow ads to be displayed on specific post types. This enables you to exclude ads from pages like product listings to maintain a clean layout."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:232
+#: core/admin/settings/class-general-tab.php:243
 msgid "Feeds & API"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:235
+#: core/admin/settings/class-general-tab.php:246
 msgid "RSS Feeds"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:235
+#: core/admin/settings/class-general-tab.php:246
 msgid "Allow ads to be displayed in your RSS feeds."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:236
+#: core/admin/settings/class-general-tab.php:247
 msgid "REST API"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:236
+#: core/admin/settings/class-general-tab.php:247
 msgid "Allow ads to be served via the REST API. Disabling this setting will prevent ads from being included in your API output."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:245
+#: core/admin/settings/class-general-tab.php:256
 msgid "Show ads for specific user roles"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:248
+#: core/admin/settings/class-general-tab.php:259
 msgid "Allow ads to be displayed only for specific user roles. This is useful on community sites or multi-author blogs where you want to hide ads from logged-in members. Please note that customizing this setting from the default may have a slight impact on your page speed."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:258
+#: core/admin/settings/class-general-tab.php:269
 msgid "Hide ads for IP Addresses"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:262
+#: core/admin/settings/class-general-tab.php:273
 msgid "Enter one IP address (IPv4 or IPv6) per line to block ads for those users. Note that this feature will switch to a dynamic ad serving method, which can have a slight negative impact on page speed."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:306
+#: core/admin/settings/class-general-tab.php:317
 msgid "Enable Caption"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:310
+#: core/admin/settings/class-general-tab.php:321
 msgid "Add a customizable label above your ad placements, e.g., “Advertisement.”"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:315
+#: core/admin/settings/class-general-tab.php:326
 msgid "Default Text"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:319
+#: core/admin/settings/class-general-tab.php:330
 msgid "This text will appear on any ad that doesn’t have a custom label."
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:320
+#: core/admin/settings/class-general-tab.php:331
 #: core/entities/class-placement.php:122
 #: core/groups/types/class-default.php:177
 msgid "Advertisement"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:332
+#: core/admin/settings/class-general-tab.php:343
 msgid "Allow HTML"
 msgstr ""
 
-#: core/admin/settings/class-general-tab.php:336
+#: core/admin/settings/class-general-tab.php:347
 msgid "The ad label can be formatted using HTML tags, e.g., for bold or italic text."
 msgstr ""
 
@@ -1004,16 +1065,40 @@ msgstr ""
 msgid "Displays a placeholder image for testing."
 msgstr ""
 
-#: core/ads/types/class-html.php:35
+#: core/ads/types/class-html.php:37
 msgid "HTML / Code"
 msgstr ""
 
-#: core/ads/types/class-html.php:44
+#: core/ads/types/class-html.php:46
 msgid "Insert HTML, JavaScript, shortcodes or other ad code. Rich Editor and Block Editor coming soon."
 msgstr ""
 
-#: core/ads/types/class-html.php:201
+#: core/ads/types/class-html.php:209
 msgid "Ad Content"
+msgstr ""
+
+#: core/ads/types/class-html.php:224
+msgid "Show privacy options"
+msgstr ""
+
+#: core/ads/types/class-html.php:232
+msgid "TCF Vendor"
+msgstr ""
+
+#: core/ads/types/class-html.php:233
+msgid "Select the IAB Vendor required for this ad to run."
+msgstr ""
+
+#: core/ads/types/class-html.php:236
+msgid "None / No TCF Vendor"
+msgstr ""
+
+#: core/ads/types/class-html.php:252
+msgid "CMP Service ID"
+msgstr ""
+
+#: core/ads/types/class-html.php:254
+msgid "Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run."
 msgstr ""
 
 #: core/ads/types/class-html5.php:37
@@ -1028,26 +1113,26 @@ msgstr ""
 msgid "HTML5 ZIP Upload"
 msgstr ""
 
-#: core/ads/types/class-image.php:34
+#: core/ads/types/class-image.php:35
 msgid "Image Ad"
 msgstr ""
 
-#: core/ads/types/class-image.php:57
+#: core/ads/types/class-image.php:58
 msgid "Simple image banner ad."
 msgstr ""
 
-#: core/ads/types/class-image.php:77
+#: core/ads/types/class-image.php:78
 #: views/admin/fields/image_upload.php:17
 #: admin/assets/design/form-fields/ImageUploadField.jsx:34
 #: admin/assets/design/form-fields/ImageUploadField.jsx:59
 msgid "Select Image"
 msgstr ""
 
-#: core/ads/types/class-image.php:78
+#: core/ads/types/class-image.php:79
 msgid "Choose an image from your media library."
 msgstr ""
 
-#: core/ads/types/class-image.php:83
+#: core/ads/types/class-image.php:84
 msgid "Image Size"
 msgstr ""
 
@@ -1354,21 +1439,21 @@ msgstr ""
 msgid "Show ads based on selected post types."
 msgstr ""
 
-#: core/entities/class-ad.php:101
+#: core/entities/class-ad.php:102
 msgid "Not scheduled"
 msgstr ""
 
-#: core/entities/class-ad.php:108
+#: core/entities/class-ad.php:109
 msgid "Ready for output"
 msgstr ""
 
-#: core/entities/class-ad.php:129
+#: core/entities/class-ad.php:130
 msgid "(No Name)"
 msgstr ""
 
 #: core/entities/class-entity.php:99
 #: core/placements/class-placement-repository.php:179
-#: admin/assets/app/src/DataTable.js:200
+#: admin/assets/app/src/DataTable.js:201
 msgid "(No Title)"
 msgstr ""
 
@@ -1380,6 +1465,10 @@ msgstr ""
 msgid "Backend conditions not met"
 msgstr ""
 
+#: core/entities/class-entity.php:354
+msgid "Virtual"
+msgstr ""
+
 #: core/entities/class-entity.php:428
 #: views/admin/entity-card.php:22
 #: admin/assets/design/components/AssignmentSourceColumn.jsx:96
@@ -1389,7 +1478,7 @@ msgstr ""
 
 #: core/entities/class-entity.php:437
 #: admin/assets/modal/src/components/ModalFooter.js:15
-#: admin/assets/modal/src/components/ModalFooter.js:24
+#: admin/assets/modal/src/components/ModalFooter.js:26
 msgid "Trash"
 msgstr ""
 
@@ -1465,25 +1554,31 @@ msgstr ""
 msgid "No Groups found in Trash"
 msgstr ""
 
-#: core/infrastructure/class-util.php:123
+#: core/infrastructure/class-util.php:124
 msgid "Thumbnail"
 msgstr ""
 
-#: core/infrastructure/class-util.php:124
+#: core/infrastructure/class-util.php:125
 msgid "Medium"
 msgstr ""
 
-#: core/infrastructure/class-util.php:125
+#: core/infrastructure/class-util.php:126
 msgid "Large"
 msgstr ""
 
-#: core/infrastructure/class-util.php:126
+#: core/infrastructure/class-util.php:127
 msgid "Full Size"
 msgstr ""
 
 #: core/infrastructure/class-util.php:325
 #: admin/assets/design/partials/ManualLink.jsx:17
 msgid "Learn more."
+msgstr ""
+
+#. translators: %s is the title of the ad or group
+#: core/infrastructure/class-util.php:453
+#: core/pipeline/class-processor.php:350
+msgid "The fallback item you registered for %s is the same as the item that could not be loaded."
 msgstr ""
 
 #: core/notifications/class-notification-manager.php:134
@@ -1527,13 +1622,8 @@ msgstr ""
 msgid "Dismiss"
 msgstr ""
 
-#: core/pipeline/class-processor.php:218
+#: core/pipeline/class-processor.php:255
 msgid "SSR rendering failed. Empty content."
-msgstr ""
-
-#. translators: %s is the title of the ad or group
-#: core/pipeline/class-processor.php:313
-msgid "The fallback item you registered for %s is the same as the item that could not be loaded."
 msgstr ""
 
 #: core/pipeline/class-runtime-debugger.php:394
@@ -1544,47 +1634,47 @@ msgstr ""
 msgid "Hide non-visible placements"
 msgstr ""
 
-#: core/pipeline/class-runtime.php:79
+#: core/pipeline/class-runtime.php:80
 msgid "All frontend ads globally disabled via settings."
 msgstr ""
 
-#: core/pipeline/class-runtime.php:82
+#: core/pipeline/class-runtime.php:83
 msgid "Ads disabled on 404 pages via settings."
 msgstr ""
 
-#: core/pipeline/class-runtime.php:85
+#: core/pipeline/class-runtime.php:86
 msgid "Ads disabled in RSS feeds via settings."
 msgstr ""
 
-#: core/pipeline/class-runtime.php:88
+#: core/pipeline/class-runtime.php:89
 msgid "Ads disabled for REST API requests via settings."
 msgstr ""
 
-#: core/pipeline/class-runtime.php:91
+#: core/pipeline/class-runtime.php:92
 msgid "Ads disabled for the current post type via settings."
 msgstr ""
 
-#: core/pipeline/class-runtime.php:94
+#: core/pipeline/class-runtime.php:95
 msgid "Ads disabled on the front page"
 msgstr ""
 
-#: core/pipeline/class-runtime.php:97
+#: core/pipeline/class-runtime.php:98
 msgid "Ads disabled on search pages"
 msgstr ""
 
-#: core/pipeline/class-runtime.php:100
+#: core/pipeline/class-runtime.php:101
 msgid "Ads disabled on archive pages"
 msgstr ""
 
-#: core/pipeline/class-runtime.php:103
+#: core/pipeline/class-runtime.php:104
 msgid "Ads disabled on posts"
 msgstr ""
 
-#: core/pipeline/class-runtime.php:106
+#: core/pipeline/class-runtime.php:107
 msgid "Ads disabled on pages"
 msgstr ""
 
-#: core/pipeline/class-runtime.php:129
+#: core/pipeline/class-runtime.php:130
 msgid "Ads globally disabled by a filter."
 msgstr ""
 
@@ -1933,30 +2023,30 @@ msgstr ""
 msgid "Enable this to inject into custom loops (e.g., related posts widgets)."
 msgstr ""
 
-#: core/rest/class-ad-rest-controller.php:119
-#: core/rest/class-ad-rest-controller.php:158
-#: core/rest/class-ad-rest-controller.php:224
+#: core/rest/class-ad-rest-controller.php:120
+#: core/rest/class-ad-rest-controller.php:159
+#: core/rest/class-ad-rest-controller.php:227
 msgid "Ad not found."
 msgstr ""
 
-#: core/rest/class-ad-rest-controller.php:139
+#: core/rest/class-ad-rest-controller.php:140
 msgid "Failed to create ad."
 msgstr ""
 
-#: core/rest/class-ad-rest-controller.php:208
+#: core/rest/class-ad-rest-controller.php:211
 msgid "Failed to update ad."
 msgstr ""
 
-#: core/rest/class-ad-rest-controller.php:233
+#: core/rest/class-ad-rest-controller.php:236
 msgid "Failed to delete ad."
 msgstr ""
 
 #: core/rest/class-assignment-rest-controller.php:83
-#: core/rest/class-assignment-rest-controller.php:185
+#: core/rest/class-assignment-rest-controller.php:186
 msgid "Sorry, you are not allowed to view these assignments."
 msgstr ""
 
-#: core/rest/class-bulk-rest-controller.php:101
+#: core/rest/class-bulk-rest-controller.php:129
 msgid "You do not have permission to perform this action."
 msgstr ""
 
@@ -1978,6 +2068,22 @@ msgstr ""
 msgid "Failed to delete group."
 msgstr ""
 
+#: core/rest/class-html5-extract-controller.php:49
+msgid "Attachment ID is missing."
+msgstr ""
+
+#: core/rest/class-html5-extract-controller.php:55
+msgid "ZIP file not found on server."
+msgstr ""
+
+#: core/rest/class-html5-extract-controller.php:75
+msgid "Could not create target directory."
+msgstr ""
+
+#: core/rest/class-html5-extract-controller.php:84
+msgid "Failed to extract ZIP."
+msgstr ""
+
 #: core/rest/class-placement-rest-controller.php:100
 #: core/rest/class-placement-rest-controller.php:136
 #: core/rest/class-placement-rest-controller.php:158
@@ -1996,19 +2102,19 @@ msgstr ""
 msgid "Failed to delete placement."
 msgstr ""
 
-#: core/tools/class-import-export-manager.php:73
+#: core/tools/class-import-export-manager.php:75
 msgid "Plugin Settings"
 msgstr ""
 
-#: core/tools/class-import-export-manager.php:77
+#: core/tools/class-import-export-manager.php:79
 msgid "Export your AdPresso data as a JSON file for backup or migration, or import data from a file."
 msgstr ""
 
-#: core/tools/class-import-export-manager.php:83
+#: core/tools/class-import-export-manager.php:85
 msgid "Select data to export:"
 msgstr ""
 
-#: core/tools/class-import-export-manager.php:101
+#: core/tools/class-import-export-manager.php:103
 msgid "Download Export File"
 msgstr ""
 
@@ -2052,6 +2158,35 @@ msgstr ""
 msgid "AdPresso JSON"
 msgstr ""
 
+#: core/tools/importers/class-advanced-ads-importer.php:49
+msgid "Advanced Ads"
+msgstr ""
+
+#: core/tools/importers/class-advanced-ads-importer.php:93
+msgid "Import data directly from your existing Advanced Ads installation."
+msgstr ""
+
+#: core/tools/importers/class-advanced-ads-importer.php:96
+msgid "Found Data:"
+msgstr ""
+
+#: core/tools/importers/class-advanced-ads-importer.php:103
+msgid "Note: Only Placements created with Advanced Ads 2.0 or newer are supported."
+msgstr ""
+
+#: core/tools/importers/class-advanced-ads-importer.php:124
+#: core/tools/importers/class-json-importer.php:102
+msgid "Security check failed. Please try again."
+msgstr ""
+
+#: core/tools/importers/class-advanced-ads-importer.php:145
+msgid "Import from Advanced Ads successful. Processed: %1$d Ads, %2$d Groups, %3$d Placements."
+msgstr ""
+
+#: core/tools/importers/class-advanced-ads-importer.php:156
+msgid "Nothing was imported. No compatible Advanced Ads data was found."
+msgstr ""
+
 #: core/tools/importers/class-json-importer.php:49
 msgid "AdPresso JSON File"
 msgstr ""
@@ -2070,10 +2205,6 @@ msgstr ""
 
 #: core/tools/importers/class-json-importer.php:79
 msgid "If unchecked, new items will always be created with new IDs."
-msgstr ""
-
-#: core/tools/importers/class-json-importer.php:102
-msgid "Security check failed. Please try again."
 msgstr ""
 
 #: core/tools/importers/class-json-importer.php:108
@@ -2177,7 +2308,7 @@ msgstr ""
 msgid "Could not create new asset directory."
 msgstr ""
 
-#: modules/adblocker-asset-masking/class-asset-masking-admin.php:298
+#: modules/adblocker-asset-masking/class-asset-masking-admin.php:302
 msgid "Asset folder rebuilt successfully!"
 msgstr ""
 
@@ -2364,7 +2495,7 @@ msgid "Your AdSense Publisher ID is already part of your physical ads.txt."
 msgstr ""
 
 #: modules/adsense/class-settings-tab.php:169
-msgid "<strong>Attention:</strong> Your AdSense Publisher ID is not part of your physical ads.txt."
+msgid "<strong>Attention:</strong>&nbsp;Your AdSense Publisher ID is not part of your physical ads.txt."
 msgstr ""
 
 #: modules/adsense/class-settings-tab.php:177
@@ -2431,12 +2562,12 @@ msgstr ""
 msgid "Modules"
 msgstr ""
 
-#: modules/privacy/class-privacy-service.php:45
+#: modules/privacy/class-privacy-service.php:46
 msgid "Cookies are disabled"
 msgstr ""
 
 #. translators: %s is the selected privacy method
-#: modules/privacy/class-privacy-service.php:56
+#: modules/privacy/class-privacy-service.php:57
 msgid "Privacy method: %s"
 msgstr ""
 
@@ -2452,92 +2583,84 @@ msgstr ""
 msgid "Cookie Handling"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:57
+#: modules/privacy/SettingsTab.php:62
 msgid "Enable privacy"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:58
+#: modules/privacy/SettingsTab.php:63
 msgid "Show ads only to users who give their permission to cookies and ads."
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:64
+#: modules/privacy/SettingsTab.php:69
 msgid "Prevent cookies at all"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:65
+#: modules/privacy/SettingsTab.php:70
 msgid "AdPresso won´t set any cookies. This will impact the functionality of the plugin"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:71
+#: modules/privacy/SettingsTab.php:76
 msgid "Mark cookie or privacy relevant features in AdPresso."
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:72
+#: modules/privacy/SettingsTab.php:77
 msgid "Features in AdPresso will be marked as privacy relevant and inform you in which whey they affect privacy."
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:78
-#: modules/privacy/SettingsTab.php:79
+#: modules/privacy/SettingsTab.php:83
+#: modules/privacy/SettingsTab.php:84
 msgid "Update visitor profile"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:84
+#: modules/privacy/SettingsTab.php:89
 msgid "Update visitor profile when user logs in or out"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:91
+#: modules/privacy/SettingsTab.php:96
 msgid "Consent method"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:92
+#: modules/privacy/SettingsTab.php:97
 msgid "Chose a method to define consent"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:94
-msgid "Automatic detection (TCF, Plugin mode"
+#: modules/privacy/SettingsTab.php:99
+msgid "Automatic detection (TCF, Plugin mode, cookie)"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:95
+#: modules/privacy/SettingsTab.php:100
 msgid "IAB Transparency and Consent Framework (TCF)"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:96
+#: modules/privacy/SettingsTab.php:101
 msgid "Borlabs, Complianz, Real Cookie Banner, etc."
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:97
+#: modules/privacy/SettingsTab.php:102
 msgid "Cookie"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:104
-msgid "Check TCF vendor"
+#: modules/privacy/SettingsTab.php:109
+msgid "Allow Non-Personalized Ads (NPA) Fallback"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:105
-msgid "Check if the user has given consent to the TCF vendor"
+#: modules/privacy/SettingsTab.php:110
+msgid "If the user rejects personalized advertising but accepts basic cookies, allow AdPresso to load a non-personalized version of the ad (e.g., Google AdSense NPA) instead of blocking it completely."
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:111
-msgid "Only show personalized ads, when user accepts purpose."
-msgstr ""
-
-#: modules/privacy/SettingsTab.php:112
-msgid "Loads Google AdSense non-personalized version, if this one is enabled and user does not accept purpose."
-msgstr ""
-
-#: modules/privacy/SettingsTab.php:118
+#: modules/privacy/SettingsTab.php:121
 msgid "Cookie name"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:119
+#: modules/privacy/SettingsTab.php:122
 msgid "Name of the cookie to check for consent."
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:125
+#: modules/privacy/SettingsTab.php:132
 msgid "Cookie value"
 msgstr ""
 
-#: modules/privacy/SettingsTab.php:126
+#: modules/privacy/SettingsTab.php:133
 msgid "Value of the cookie to check for consent."
 msgstr ""
 
@@ -2545,44 +2668,73 @@ msgstr ""
 msgid "Tracking"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:38
+#: modules/tracking/class-settings-tab.php:39
 msgid "Tracking Settings"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:42
-#: modules/tracking/class-settings-tab.php:79
+#: modules/tracking/class-settings-tab.php:43
+#: modules/tracking/class-settings-tab.php:84
 msgid "Activate Tracking"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:69
+#: modules/tracking/class-settings-tab.php:51
+#: modules/tracking/class-settings-tab.php:127
+msgid "External"
+msgstr ""
+
+#: modules/tracking/class-settings-tab.php:52
+msgid "Send your clicks and impressions to external analytics providers."
+msgstr ""
+
+#: modules/tracking/class-settings-tab.php:73
 msgid "Enable Tracking Module"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:70
+#: modules/tracking/class-settings-tab.php:74
 msgid "Enables Tracking functionality"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:82
+#: modules/tracking/class-settings-tab.php:87
 msgid "Local"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:84
+#: modules/tracking/class-settings-tab.php:89
 msgid "Allow ads to be tracked on the frontend of your website."
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:87
+#: modules/tracking/class-settings-tab.php:92
 msgid "Active View"
 msgstr ""
 
-#: modules/tracking/class-settings-tab.php:88
+#: modules/tracking/class-settings-tab.php:93
 msgid "Measure the percentage of impressions in which at least 50% of the ad was visible for 1 second in the user's viewport."
 msgstr ""
 
-#: modules/tracking/class-tracking-admin.php:240
+#: modules/tracking/class-settings-tab.php:124
+msgid "External tracking"
+msgstr ""
+
+#: modules/tracking/class-settings-tab.php:129
+msgid "Allow ads to be tracked via external services."
+msgstr ""
+
+#: modules/tracking/class-settings-tab.php:131
+msgid "Google Analytics"
+msgstr ""
+
+#: modules/tracking/class-settings-tab.php:150
+msgid "Analytics IDs"
+msgstr ""
+
+#: modules/tracking/class-settings-tab.php:151
+msgid "One or more Google Analytics properties to which you want the data to be sent. Separate multiple properties with commas. G-A12BC3D456"
+msgstr ""
+
+#: modules/tracking/class-tracking-admin.php:286
 msgid "AdPresso Statistics"
 msgstr ""
 
-#: modules/tracking/class-tracking-admin.php:241
+#: modules/tracking/class-tracking-admin.php:287
 #: modules/tracking/assets/src/StatisticsApp.jsx:533
 msgid "Statistics"
 msgstr ""
@@ -2591,19 +2743,19 @@ msgstr ""
 msgid "Could not delete default view."
 msgstr ""
 
-#: pro/class-plugin-pro.php:107
+#: pro/class-plugin-pro.php:108
 msgid "Enabled"
 msgstr ""
 
-#: pro/class-plugin-pro.php:116
+#: pro/class-plugin-pro.php:117
 msgid "Refresh ads on the same spot."
 msgstr ""
 
-#: pro/class-plugin-pro.php:130
+#: pro/class-plugin-pro.php:131
 msgid "Refresh Interval"
 msgstr ""
 
-#: pro/class-plugin-pro.php:131
+#: pro/class-plugin-pro.php:132
 msgid "Ad Refresh interval in ms"
 msgstr ""
 
@@ -2893,14 +3045,16 @@ msgstr ""
 msgid "Show close button"
 msgstr ""
 
+#: pro/modules/fallback/class-fallback-service.php:57
+msgid "Choose a fallback for slots where an ad is not available due to missing consent."
+msgstr ""
+
 #: pro/modules/fallback/module.php:18
-#: pro/modules/lazy-loading/module.php:18
-msgid "Lazy Loading for Ads"
+msgid "Fallbacks"
 msgstr ""
 
 #: pro/modules/fallback/module.php:19
-#: pro/modules/lazy-loading/module.php:19
-msgid "Improves page load speed by loading ads only when they enter the viewport."
+msgid "Allows you to define a fallback ad or group to display when the primary ad or group cannot be loaded."
 msgstr ""
 
 #: pro/modules/lazy-loading/class-lazyloading-admin.php:34
@@ -2940,6 +3094,14 @@ msgstr ""
 
 #: pro/modules/lazy-loading/class-placement-performance-box.php:23
 msgid "Performance"
+msgstr ""
+
+#: pro/modules/lazy-loading/module.php:18
+msgid "Lazy Loading for Ads"
+msgstr ""
+
+#: pro/modules/lazy-loading/module.php:19
+msgid "Improves page load speed by loading ads only when they enter the viewport."
 msgstr ""
 
 #: views/admin/fields/checkbox.php:22
@@ -3012,32 +3174,39 @@ msgid_plural "%d items selected"
 msgstr[0] ""
 msgstr[1] ""
 
-#: admin/assets/app/src/DataTable.js:152
-msgid "Shortcode copied to clipboard!"
+#: admin/assets/app/src/DataTable.js:153
+#: admin/assets/modal/src/components/ShortcodeBuilder.jsx:96
+msgid "Copied to clipboard!"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:158
-msgid "Failed to copy shortcode."
+#: admin/assets/app/src/DataTable.js:159
+msgid "Failed to copy."
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:281
+#: admin/assets/app/src/DataTable.js:282
 msgid "Ad preview"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:310
+#: admin/assets/app/src/DataTable.js:304
+#: admin/assets/app/src/DataTable.js:312
+#: admin/assets/app/src/DataTable.js:347
 msgid "Copy to clipboard"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:519
-#: admin/assets/app/src/DataTable.js:520
+#: admin/assets/app/src/DataTable.js:318
+msgid "Copy masked URL"
+msgstr ""
+
+#: admin/assets/app/src/DataTable.js:556
+#: admin/assets/app/src/DataTable.js:557
 msgid "Clear filter"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:579
+#: admin/assets/app/src/DataTable.js:616
 msgid "Loading items..."
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:642
+#: admin/assets/app/src/DataTable.js:679
 msgid "No items found for the current selection."
 msgstr ""
 
@@ -3059,6 +3228,7 @@ msgid "Reset"
 msgstr ""
 
 #: admin/assets/app/src/FilterPopover.js:502
+#: modules/tracking/assets/src/ChartRenderer.jsx:113
 msgid "Count"
 msgstr ""
 
@@ -3207,16 +3377,16 @@ msgstr ""
 msgid "To"
 msgstr ""
 
-#: admin/assets/design/components/TokenSelect.jsx:155
+#: admin/assets/design/components/TokenSelect.jsx:157
 msgid "Loading..."
 msgstr ""
 
-#: admin/assets/design/components/TokenSelect.jsx:158
+#: admin/assets/design/components/TokenSelect.jsx:160
 #: admin/assets/global-search/src/GlobalSearch.js:183
 msgid "No results found."
 msgstr ""
 
-#: admin/assets/design/FieldRenderer.jsx:295
+#: admin/assets/design/FieldRenderer.jsx:299
 msgid "Unknown field type: %s"
 msgstr ""
 
@@ -3268,28 +3438,24 @@ msgstr ""
 msgid "No ads found."
 msgstr ""
 
-#: admin/assets/design/form-fields/Html5UploadField.jsx:21
-msgid "Please upload a valid ZIP file."
+#: admin/assets/design/form-fields/Html5UploadField.jsx:9
+msgid "Select HTML5 ZIP File"
 msgstr ""
 
-#: admin/assets/design/form-fields/Html5UploadField.jsx:61
-msgid "Upload failed."
+#: admin/assets/design/form-fields/Html5UploadField.jsx:10
+msgid "Use this ZIP"
 msgstr ""
 
-#: admin/assets/design/form-fields/Html5UploadField.jsx:97
+#: admin/assets/design/form-fields/Html5UploadField.jsx:52
 #: admin/assets/modal/src/utils/summary-functions.js:92
 msgid "No ZIP file selected"
 msgstr ""
 
-#: admin/assets/design/form-fields/Html5UploadField.jsx:110
-msgid "Uploading..."
-msgstr ""
-
-#: admin/assets/design/form-fields/Html5UploadField.jsx:110
+#: admin/assets/design/form-fields/Html5UploadField.jsx:63
 msgid "Select ZIP file"
 msgstr ""
 
-#: admin/assets/design/form-fields/Html5UploadField.jsx:121
+#: admin/assets/design/form-fields/Html5UploadField.jsx:73
 msgid "Remove ZIP"
 msgstr ""
 
@@ -3365,12 +3531,28 @@ msgstr ""
 msgid "Dashboard"
 msgstr ""
 
-#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:13
+#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:12
 msgid "Plain Text"
 msgstr ""
 
-#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:14
+#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:13
 msgid "Classic Editor"
+msgstr ""
+
+#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:30
+msgid "You're using the %link% parameter in the code, but you haven't defined a target URL. The link will lead nowhere."
+msgstr ""
+
+#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:37
+msgid "Your code already contains its own links (<a> tags). Since you’ve also specified a target URL, your code is being wrapped again. This results in invalid HTML. Please insert %link% at the desired location in the code or remove the target URL."
+msgstr ""
+
+#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:56
+msgid "Error"
+msgstr ""
+
+#: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:56
+msgid "Notice"
 msgstr ""
 
 #: admin/assets/modal/src/components/ModalEntityEditor.jsx:32
@@ -3422,26 +3604,30 @@ msgid "Saving..."
 msgstr ""
 
 #: admin/assets/modal/src/components/ModalFooter.js:17
-msgid "Publish"
-msgstr ""
-
-#: admin/assets/modal/src/components/ModalFooter.js:19
 msgid "Save as draft"
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalFooter.js:20
+#: admin/assets/modal/src/components/ModalFooter.js:19
+msgid "Save as pending"
+msgstr ""
+
+#: admin/assets/modal/src/components/ModalFooter.js:21
+msgid "Publish"
+msgstr ""
+
+#: admin/assets/modal/src/components/ModalFooter.js:22
 msgid "Save"
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalFooter.js:26
+#: admin/assets/modal/src/components/ModalFooter.js:28
 msgid "Draft"
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalFooter.js:27
+#: admin/assets/modal/src/components/ModalFooter.js:29
 msgid "Pending Review"
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalFooter.js:28
+#: admin/assets/modal/src/components/ModalFooter.js:30
 msgid "Published"
 msgstr ""
 
@@ -3489,10 +3675,6 @@ msgstr ""
 
 #: admin/assets/modal/src/components/ShortcodeBuilder.jsx:89
 msgid "Copy this shortcode and paste it anywhere in your content."
-msgstr ""
-
-#: admin/assets/modal/src/components/ShortcodeBuilder.jsx:96
-msgid "Copied to clipboard!"
 msgstr ""
 
 #: admin/assets/modal/src/components/SummaryRenderer.jsx:25
@@ -3651,6 +3833,7 @@ msgid "Impressions"
 msgstr ""
 
 #: modules/tracking/assets/src/ChartRenderer.jsx:39
+#: modules/tracking/assets/src/ChartRenderer.jsx:136
 #: modules/tracking/assets/src/DataTable.jsx:191
 #: modules/tracking/assets/src/MetricToggles.jsx:12
 #: modules/tracking/assets/src/StatisticsApp.jsx:175
@@ -3676,6 +3859,18 @@ msgstr ""
 #: modules/tracking/assets/src/MetricToggles.jsx:15
 #: modules/tracking/assets/src/StatisticsApp.jsx:178
 msgid "Active View Impressions"
+msgstr ""
+
+#: modules/tracking/assets/src/ChartRenderer.jsx:97
+msgid "Previous"
+msgstr ""
+
+#: modules/tracking/assets/src/ChartRenderer.jsx:119
+msgid "Rate (%)"
+msgstr ""
+
+#: modules/tracking/assets/src/ChartRenderer.jsx:161
+msgid "Performance Overview"
 msgstr ""
 
 #: modules/tracking/assets/src/DataTable.jsx:150

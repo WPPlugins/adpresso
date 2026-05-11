@@ -21,6 +21,10 @@ window.AdPresso = window.AdPresso || {};
 	 */
 	function pushEvent( eventData ) {
 		batchQueue.push( eventData );
+
+		if ( AdPresso.events && typeof AdPresso.events.dispatch === 'function' ) {
+			AdPresso.events.dispatch( 'adpresso:trackEvent', eventData );
+		}
 	}
 
 	/**

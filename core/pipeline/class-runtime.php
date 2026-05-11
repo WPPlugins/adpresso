@@ -3,6 +3,7 @@
 namespace AdPresso;
 
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
+use AdPresso\Entities\Group;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Pipeline\AdPipelineProcessor;
@@ -220,10 +221,18 @@ class Runtime {
 		// Guarantee that the processor has run before localizing data.
 		self::maybe_execute_processor();
 
+		$general_fallback = Util::get_global_fallback_entity();
+		$general_fallback_data = [
+			'config' => $general_fallback->frontend_config_data,
+			'type'=> ( $general_fallback instanceof Group ) ? 'group' : 'ad'
+		];
 		$localize_data = [
 			'frontendPrefix' => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
 			'ajaxURL'        => admin_url( 'admin-ajax.php' ),
 			'conditionNonce' => wp_create_nonce( UserRoleConditionAjaxHandler::NONCE_ACTION ),
+			'globalFallbacks' => apply_filters('adpresso_global_fallbacks', [
+				'general' => $general_fallback_data,
+			])
 		];
 
 		if ( adpresso_fs()->is_premium() ) {

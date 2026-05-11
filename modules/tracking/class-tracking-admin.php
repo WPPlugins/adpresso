@@ -196,30 +196,76 @@ class TrackingAdmin {
 			true
 		);
 
-		if ( adpresso_fs()->is_premium() ) {
-			wp_enqueue_script(
-				'adpresso-tracking-pro',
-				ADPRESSO_BASE_URL . 'pro/core/tracking/assets/js/impression-tracker-pro.js',
-				[ 'adpresso-tracking' ],
-				ADPRESSO_VERSION,
-				true
-			);
-		}
+		$is_premium               = adpresso_fs()->is_premium();
+		$active_view              = false;
+		$external_tracking_config = [];
 
-		$premium     = false;
-		$active_view = (bool) Settings::get_setting( 'activate_active_view', true );
 		if ( adpresso_fs()->is_premium() ) {
-			$premium = true;
-		} else {
-			$active_view = false;
+			$active_view       = (bool) Settings::get_setting( 'activate_active_view', true );
+			$external_settings = Settings::get_setting( 'activate_external', [] );
+
+			if ( $active_view ) {
+				wp_enqueue_script(
+					'adpresso-tracking-pro',
+					ADPRESSO_BASE_URL . 'pro/core/tracking/assets/js/impression-tracker-pro.js',
+					[ 'adpresso-tracking' ],
+					ADPRESSO_VERSION,
+					true
+				);
+			}
+
+			if ( ! empty( $external_settings['external'] ) ) {
+
+				// Mapping: Provider-Key => Settings-Key in the database.
+				$providers = [
+					'google_analytics' => 'analytics_ids',
+					'matomo'           => 'matomo_ids',
+					'clarity'          => 'clarity_ids',
+				];
+
+				foreach ( $providers as $provider_key => $setting_key ) {
+					if ( ! empty( $external_settings[ $provider_key ] ) ) {
+						$ids_string = Settings::get_setting( $setting_key, '' );
+
+						if ( ! empty( $ids_string ) ) {
+							$clean_array = array_filter( array_map( 'trim', explode( ',', $ids_string ) ) );
+
+							if ( ! empty( $clean_array ) ) {
+								$external_tracking_config[ $provider_key ] = [
+									'ids' => array_values( $clean_array ),
+								];
+
+								if ( $provider_key === 'google_analytics' ) {
+									$external_tracking_config['google_analytics']['events'] = [
+										'impression'    => apply_filters( 'adpresso_tracking_google_analytics_event_impression', 'adpresso_impression' ),
+										'impression_av' => apply_filters( 'adpresso_tracking_google_analytics_event_impression_av', 'adpresso_impression_av' ),
+										'click'         => apply_filters( 'adpresso_tracking_google_analytics_event_click', 'adpresso_click' ),
+									];
+								}
+							}
+						}
+					}
+				}
+			}
+
+			if ( ! empty( $external_tracking_config ) ) {
+				wp_enqueue_script(
+					'adpresso-tracking-external',
+					ADPRESSO_BASE_URL . 'pro/core/tracking/assets/js/external-tracking.js',
+					[ 'adpresso-tracking' ],
+					ADPRESSO_VERSION,
+					true
+				);
+			}
 		}
 
 		$tracking_config = [
-			'rest_url'    => esc_url_raw( rest_url( 'adpresso/v1/track' ) ),
-			'prefix'      => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
-			'is_pro'      => $premium,
-			'batch_time'  => 3000,
-			'active_view' => [
+			'rest_url'          => esc_url_raw( rest_url( 'adpresso/v1/track' ) ),
+			'prefix'            => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
+			'is_pro'            => $is_premium,
+			'batch_time'        => 3000,
+			'external_tracking' => $external_tracking_config,
+			'active_view'       => [
 				'enabled'   => $active_view,
 				'threshold' => 0.5,
 				'time'      => 1000,
@@ -254,10 +300,16 @@ class TrackingAdmin {
 	public function render_stats_page(): void {
 		/** @var Assets $assets */
 		$assets = Plugin::get()->globals[ Assets::class ];
-		$assets->register_asset_from_manifest( 'modules/tracking/assets/build/', false, [ 'wp-element', 'wp-i18n', 'wp-api-fetch' ], [], 'analytics-app' );
+		$script_handle = 'analytics-app';
+		$assets->register_asset_from_manifest( 'modules/tracking/assets/build/', false, [ 'wp-element', 'wp-i18n', 'wp-api-fetch' ], [], $script_handle );
+		$script_handle = 'adpresso-'.$script_handle;
 
-		wp_enqueue_script( 'adpresso-analytics-app' );
-		wp_enqueue_style( 'adpresso-analytics-app' );
+		wp_enqueue_script( $script_handle );
+		wp_set_script_translations(
+			$script_handle,
+			'adpresso'
+		);
+		wp_enqueue_style( $script_handle );
 
 		$user_id      = get_current_user_id();
 		$default_view = get_user_meta( $user_id, 'adpresso_stats_default_view', true );
@@ -269,12 +321,12 @@ class TrackingAdmin {
 			'logoUrl'     => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
 			'dateFormat'  => get_option( 'date_format' ),
 			'timeFormat'  => get_option( 'time_format' ),
-			'isPro'         => adpresso_fs()->can_use_premium_code(),
-			'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
-			'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
+			'isPro'       => adpresso_fs()->can_use_premium_code(),
+			'pricingUrl'  => adpresso_fs()->get_upgrade_url(),
+			'upgradeUrl'  => admin_url( 'admin.php?page=adpresso-pricing' ),
 		];
 
-		wp_localize_script( 'adpresso-analytics-app', 'adpressoAnalyticsData', $localise_array );
+		wp_localize_script( $script_handle, 'adpressoAnalyticsData', $localise_array );
 
 		// Create the HTML root element for the React script to hook in.
 		echo '<div class="wrap" id="adpresso-analytics-app-root"></div>';

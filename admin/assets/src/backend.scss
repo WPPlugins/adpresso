@@ -144,6 +144,9 @@
 .adpresso-tooltip-wrapper {
 	position: relative;
 	cursor: pointer;
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
 
 	&.adpresso-help {
 		cursor: help;
@@ -804,5 +807,77 @@ tr.setting-field-highlight > td {
  */
 tr:target, tr.setting-field-highlight {
 	scroll-margin-top: 100px;
+}
+
+.adpresso-notification-box {
+	padding: 1em;
+	border-radius: 0.5em;
+	border: 0.12em solid $color-text-active;
+	display: flex;
+	font-size: $font-size;
+
+	> p {
+		margin: 0;
+	}
+
+	&::before {
+		font-weight: 600;
+		margin-right: 0.75em;
+	}
+
+	&.adpresso-success {
+		border-color: $color-graph-three;
+		background-color: $color-graph-three-light;
+
+		&::before {
+			content: "✓";
+			color: $color-graph-three-dark;
+		}
+	}
+
+	&.adpresso-error {
+		border-color: $color-accent2;
+		background-color: $color-accent2-light;
+
+		&::before {
+			content: "✕";
+			color: $color-accent2-dark;
+		}
+	}
+
+	&.adpresso-warning {
+		border-color: $color-accent;
+		background-color: $color-accent-superlight;
+
+		&::before {
+			content: "⚠";
+			color: $color-golden-brown-dark;
+		}
+	}
+}
+
+.adpresso-code-wrapper {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5em;
+	cursor: pointer;
+}
+
+.adpresso-code {
+	background: $color-divider;
+	padding: 0.5em 0.75em;
+	border-radius: 0.25em;
+	color: $color-text-active;
+}
+
+button.adpresso-copy-masked-link {
+	display: flex;
+	color: $color-icon;
+	background: none;
+	border: none;
+	margin: 1em 0;
+	gap: 0.5em;
+	align-items: center;
+	cursor: pointer;
 }
 

@@ -86,13 +86,15 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 
 		datasets.push( {
 			...METRIC_STYLES[key],
+			metricKey: key,
 			data: chartData.map( item => item[key] )
 		} );
 
 		if ( compareData ) {
 			datasets.push( {
 				...METRIC_STYLES[key],
-				label:           `${METRIC_STYLES[key].label} (Previous)`,
+				metricKey: key,
+				label: `${METRIC_STYLES[key].label} (${__( 'Previous', 'adpresso' )})`,
 				data:            compareData.map( item => item[key] ),
 				borderColor:     METRIC_STYLES[key].backgroundColor,
 				backgroundColor: 'transparent',
@@ -108,13 +110,13 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 			type:     'linear',
 			display:  true,
 			position: 'left',
-			title:    {display: true, text: 'Count'}
+			title:    {display: true, text: __( 'Count', 'adpresso' )}
 		},
 		yRight: {
 			type:     'linear',
 			display:  false,
 			position: 'right',
-			title:    {display: true, text: 'Rate (%)'},
+			title:    {display: true, text: __( 'Rate (%)', 'adpresso' )},
 			grid:     {drawOnChartArea: false}
 		}
 	};
@@ -125,12 +127,13 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 		visibleMetrics.includes( 'clicks' );
 
 	if ( isImpressionsAndClicks ) {
-		datasets.find( d => d.label === 'Clicks' ).yAxisID = 'yRight';
-		if ( compareData ) {
-			datasets.find( d => d.label === 'Clicks (Previous)' ).yAxisID = 'yRight';
-		}
+		datasets
+			.filter( d => d.metricKey === 'clicks' )
+			.forEach( d => {
+				d.yAxisID = 'yRight';
+			} );
 		scales.yRight.display = true;
-		scales.yRight.title.text = 'Clicks';
+		scales.yRight.title.text = __( 'Clicks', 'adpresso' );
 	} else {
 		const hasRateMetric = visibleMetrics.some( key => METRIC_STYLES[key]?.yAxisID === 'yRight' );
 		if ( hasRateMetric ) {
@@ -155,7 +158,7 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 		interaction: {mode: 'index', intersect: false},
 		plugins:     {
 			legend: false,
-			title:  {display: false, text: 'Performance Overview'}
+			title:  {display: false, text: __( 'Performance Overview', 'adpresso' )}
 		},
 		scales:      scales
 	};

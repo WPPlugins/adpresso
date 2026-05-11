@@ -70,9 +70,9 @@ class Tools extends Screen {
 		// Instantiate the manager that handles the logic and UI rendering for the forms.
 		$import_export_manager = Plugin::get()->globals[ ImportExportManager::class ] ?? new ImportExportManager();
 		$tabs                  = [
-			'import' => __( 'Import', 'adpresso' ),
-			'export' => __( 'Export', 'adpresso' ),
-			//			'migration'     => __( 'Migration Tools', 'adpresso' ),
+			'import'    => __( 'Import', 'adpresso' ),
+			'export'    => __( 'Export', 'adpresso' ),
+//			'migration' => __( 'Migration Tools', 'adpresso' ),
 			//			'history'       => __( 'Import History', 'adpresso' ),
 		];
 		// Allow add-ons to add their own tabs to the Tools page.

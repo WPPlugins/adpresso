@@ -59,6 +59,34 @@ class BulkActionsController {
 				],
 			] );
 
+			register_rest_route( $this->namespace, '/' . $rest_base . '/bulk-status', [
+				[
+					'methods'             => WP_REST_Server::CREATABLE, // = POST
+					'callback'            => [ $this, 'bulk_update_status' ],
+					'permission_callback' => [ $this, 'permissions_check' ],
+					'args'                => [
+						'ids'    => [
+							'required'          => true,
+							'type'              => 'array',
+							'items'             => [ 'type' => 'integer' ],
+							'validate_callback' => function( $param ) {
+								return is_array( $param ) && ! empty( $param );
+							},
+							'sanitize_callback' => function( $param ) {
+								return array_map( 'absint', $param );
+							},
+						],
+						'status' => [
+							'required'          => true,
+							'type'              => 'string',
+							'validate_callback' => function( $param ) {
+								return in_array( $param, [ 'publish', 'draft', 'private', 'pending' ], true );
+							},
+						],
+					],
+				],
+			] );
+
 			register_rest_route( $this->namespace, '/(?P<entity_type>[a-z_]+)/empty-trash', [
 				[
 					'methods'             => WP_REST_Server::DELETABLE, // DELETE
@@ -137,6 +165,43 @@ class BulkActionsController {
 		}
 
 		return new WP_REST_Response( [ 'success' => true, 'trashed' => $trashed_ids, 'failed' => $failed_ids ], 200 );
+	}
+
+	/**
+	 * Callback function to update status of multiple items.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function bulk_update_status( WP_REST_Request $request ): WP_REST_Response {
+		$ids    = $request->get_param( 'ids' );
+		$status = $request->get_param( 'status' );
+
+		$updated_ids = [];
+		$failed_ids  = [];
+
+		foreach ( $ids as $id ) {
+			if ( current_user_can( 'edit_post', $id ) ) {
+				$result = wp_update_post( [
+					'ID'          => $id,
+					'post_status' => $status,
+				] );
+				if ( $result ) {
+					$updated_ids[] = $id;
+				} else {
+					$failed_ids[] = $id;
+				}
+			} else {
+				$failed_ids[] = $id;
+			}
+		}
+
+		if ( empty( $updated_ids ) && ! empty( $failed_ids ) ) {
+			return new WP_REST_Response( [ 'success' => false, 'failed' => $failed_ids, 'message' => 'Could not update status. Permission denied or error.' ], 403 );
+		}
+
+		return new WP_REST_Response( [ 'success' => true, 'updated' => $updated_ids, 'failed' => $failed_ids ], 200 );
 	}
 
 	/**

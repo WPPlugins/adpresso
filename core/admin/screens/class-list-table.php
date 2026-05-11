@@ -6,6 +6,7 @@ use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Constants;
 use AdPresso\Core\Assets;
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Placements\PlacementTypeRegistry;
 use AdPresso\Plugin;
 use WP_Screen;
@@ -118,6 +119,11 @@ class ListTableViewScreen extends Screen {
 			true
 		);
 
+		wp_set_script_translations(
+			$script_handle,
+			'adpresso'
+		);
+
 		// 3. Enqueue the app's CSS
 		wp_enqueue_style(
 			$script_handle,
@@ -126,23 +132,28 @@ class ListTableViewScreen extends Screen {
 			$script_asset['version']
 		);
 
+		$admin_data = [
+			'ajaxUrl'       => esc_url_raw( rest_url( 'adpresso/v1/entities' ) ),
+			'apiNonce'      => wp_create_nonce( 'wp_rest' ),
+			'initialCounts' => $this->get_initial_entity_counts(),
+			'uiConfig'      => $this->get_list_table_ui_config(),
+			'logoUrl'       => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
+			//				'upgradeUrl' => function_exists('adpresso_fs') ? adpresso_fs()->get_upgrade_url() : 'https://wpadpresso.com/pricing',
+			'dateFormat'    => get_option( 'date_format' ),
+			'timeFormat'    => get_option( 'time_format' ),
+			'isPro'         => adpresso_fs()->can_use_premium_code(),
+			'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
+			'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
+			'homeUrl' => home_url(),
+		];
+		if ( adpresso_fs()->can_use_premium_code() ) {
+			$admin_data['linkbase'] = Settings::get_setting('linkbase', Constants::LINK_MASKING_LINKBASE);
+		}
 		// 4. Localize all necessary data for the React app
 		wp_localize_script(
 			$script_handle,
 			'adpressoAdminData',
-			[
-				'ajaxUrl'       => esc_url_raw( rest_url( 'adpresso/v1/entities' ) ),
-				'apiNonce'      => wp_create_nonce( 'wp_rest' ),
-				'initialCounts' => $this->get_initial_entity_counts(),
-				'uiConfig'      => $this->get_list_table_ui_config(),
-				'logoUrl'       => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
-				//				'upgradeUrl' => function_exists('adpresso_fs') ? adpresso_fs()->get_upgrade_url() : 'https://wpadpresso.com/pricing',
-				'dateFormat'    => get_option( 'date_format' ),
-				'timeFormat'    => get_option( 'time_format' ),
-				'isPro'         => adpresso_fs()->can_use_premium_code(),
-				'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
-				'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
-			]
+			$admin_data
 		);
 
 		$wp_scripts = wp_scripts();
@@ -150,6 +161,10 @@ class ListTableViewScreen extends Screen {
 			$wp_scripts->registered['adpresso-modal']->deps[] = $script_handle;
 		}
 		wp_enqueue_script( 'adpresso-modal' );
+		wp_set_script_translations(
+			'adpresso-modal',
+			'adpresso'
+		);
 		wp_enqueue_style( 'adpresso-modal' );
 	}
 
@@ -315,6 +330,7 @@ class ListTableViewScreen extends Screen {
 					],
 				],
 				[ 'key' => 'preview', 'label' => __( 'Preview', 'adpresso' ), 'defaultVisible' => true, 'sortable' => true ],
+				[ 'key' => 'target_url', 'label' => __( 'Target URL', 'adpresso' ), 'defaultVisible' => true, 'sortable' => true ],
 				[
 					'key'            => 'author',
 					'label'          => __( 'Author', 'adpresso' ),
