@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AdPresso 0.9.8\n"
+"Project-Id-Version: AdPresso 0.9.9\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/adpresso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-11T11:06:32+00:00\n"
+"POT-Creation-Date: 2026-05-21T08:18:11+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.11.0\n"
 "X-Domain: adpresso\n"
@@ -688,7 +688,7 @@ msgid "Output"
 msgstr ""
 
 #: core/admin/screens/class-list-table.php:411
-#: pro/class-plugin-pro.php:116
+#: pro/class-plugin-pro.php:117
 msgid "Refresh"
 msgstr ""
 
@@ -741,10 +741,6 @@ msgstr ""
 
 #: core/admin/screens/class-tools.php:74
 msgid "Export"
-msgstr ""
-
-#: core/admin/screens/class-tools.php:75
-msgid "Migration Tools"
 msgstr ""
 
 #: core/admin/screens/class-tools.php:130
@@ -864,7 +860,7 @@ msgid "<strong>WP_DEBUG is active and therefore forcing debug level 2.</strong><
 msgstr ""
 
 #: core/admin/settings/class-general-tab.php:143
-#: pro/class-plugin-pro.php:108
+#: pro/class-plugin-pro.php:109
 #: pro/modules/lazy-loading/class-lazyloading-admin.php:108
 msgid "Disabled"
 msgstr ""
@@ -1065,39 +1061,35 @@ msgstr ""
 msgid "Displays a placeholder image for testing."
 msgstr ""
 
-#: core/ads/types/class-html.php:37
+#: core/ads/types/class-html.php:39
 msgid "HTML / Code"
 msgstr ""
 
-#: core/ads/types/class-html.php:46
+#: core/ads/types/class-html.php:48
 msgid "Insert HTML, JavaScript, shortcodes or other ad code. Rich Editor and Block Editor coming soon."
 msgstr ""
 
-#: core/ads/types/class-html.php:209
+#: core/ads/types/class-html.php:211
 msgid "Ad Content"
 msgstr ""
 
-#: core/ads/types/class-html.php:224
+#: core/ads/types/class-html.php:226
 msgid "Show privacy options"
 msgstr ""
 
-#: core/ads/types/class-html.php:232
+#: core/ads/types/class-html.php:234
 msgid "TCF Vendor"
 msgstr ""
 
-#: core/ads/types/class-html.php:233
+#: core/ads/types/class-html.php:235
 msgid "Select the IAB Vendor required for this ad to run."
 msgstr ""
 
-#: core/ads/types/class-html.php:236
-msgid "None / No TCF Vendor"
-msgstr ""
-
-#: core/ads/types/class-html.php:252
+#: core/ads/types/class-html.php:248
 msgid "CMP Service ID"
 msgstr ""
 
-#: core/ads/types/class-html.php:254
+#: core/ads/types/class-html.php:250
 msgid "Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run."
 msgstr ""
 
@@ -2571,6 +2563,11 @@ msgstr ""
 msgid "Privacy method: %s"
 msgstr ""
 
+#: modules/privacy/class-privacy-service.php:220
+#: pro/core/privacy/class-tcf-vendor-api.php:34
+msgid "None / No TCF Vendor"
+msgstr ""
+
 #: modules/privacy/SettingsTab.php:23
 msgid "Privacy"
 msgstr ""
@@ -2743,19 +2740,19 @@ msgstr ""
 msgid "Could not delete default view."
 msgstr ""
 
-#: pro/class-plugin-pro.php:108
+#: pro/class-plugin-pro.php:109
 msgid "Enabled"
 msgstr ""
 
-#: pro/class-plugin-pro.php:117
+#: pro/class-plugin-pro.php:118
 msgid "Refresh ads on the same spot."
 msgstr ""
 
-#: pro/class-plugin-pro.php:131
+#: pro/class-plugin-pro.php:132
 msgid "Refresh Interval"
 msgstr ""
 
-#: pro/class-plugin-pro.php:132
+#: pro/class-plugin-pro.php:133
 msgid "Ad Refresh interval in ms"
 msgstr ""
 
@@ -3187,26 +3184,26 @@ msgstr ""
 msgid "Ad preview"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:304
-#: admin/assets/app/src/DataTable.js:312
-#: admin/assets/app/src/DataTable.js:347
+#: admin/assets/app/src/DataTable.js:302
+#: admin/assets/app/src/DataTable.js:310
+#: admin/assets/app/src/DataTable.js:345
 msgid "Copy to clipboard"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:318
+#: admin/assets/app/src/DataTable.js:316
 msgid "Copy masked URL"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:556
-#: admin/assets/app/src/DataTable.js:557
+#: admin/assets/app/src/DataTable.js:554
+#: admin/assets/app/src/DataTable.js:555
 msgid "Clear filter"
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:616
+#: admin/assets/app/src/DataTable.js:614
 msgid "Loading items..."
 msgstr ""
 
-#: admin/assets/app/src/DataTable.js:679
+#: admin/assets/app/src/DataTable.js:677
 msgid "No items found for the current selection."
 msgstr ""
 
@@ -3510,7 +3507,7 @@ msgid "Start"
 msgstr ""
 
 #: admin/assets/design/form-fields/ScheduleTimeField.jsx:88
-#: admin/assets/modal/src/utils/summary-functions.js:477
+#: admin/assets/modal/src/utils/summary-functions.js:476
 msgid "until"
 msgstr ""
 
@@ -3798,23 +3795,23 @@ msgstr ""
 msgid "Prioritising enabled"
 msgstr ""
 
-#: admin/assets/modal/src/utils/summary-functions.js:422
+#: admin/assets/modal/src/utils/summary-functions.js:421
 msgid "Always active"
 msgstr ""
 
-#: admin/assets/modal/src/utils/summary-functions.js:431
+#: admin/assets/modal/src/utils/summary-functions.js:430
 msgid "Start date on"
 msgstr ""
 
-#: admin/assets/modal/src/utils/summary-functions.js:445
+#: admin/assets/modal/src/utils/summary-functions.js:444
 msgid "End date on"
 msgstr ""
 
-#: admin/assets/modal/src/utils/summary-functions.js:459
+#: admin/assets/modal/src/utils/summary-functions.js:458
 msgid "Runs on"
 msgstr ""
 
-#: admin/assets/modal/src/utils/summary-functions.js:477
+#: admin/assets/modal/src/utils/summary-functions.js:476
 msgid "from"
 msgstr ""
 
@@ -3869,7 +3866,7 @@ msgstr ""
 msgid "Rate (%)"
 msgstr ""
 
-#: modules/tracking/assets/src/ChartRenderer.jsx:161
+#: modules/tracking/assets/src/ChartRenderer.jsx:162
 msgid "Performance Overview"
 msgstr ""
 

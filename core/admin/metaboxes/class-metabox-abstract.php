@@ -5,6 +5,7 @@ namespace AdPresso\Admin\Metaboxes;
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
+use AdPresso\Fields\FieldNormalizer;
 use AdPresso\Fields\FieldRenderer;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
@@ -63,11 +64,7 @@ abstract class AbstractMetaboxHandler {
 
 		foreach ( $all_fields as $field ) {
 			if ( isset( $field['box'] ) && $field['box'] === static::class ) {
-				if ( ! empty( $field['options_callback'] ) && is_callable( $field['options_callback'] ) ) {
-					$field['options'] = call_user_func( $field['options_callback'] );
-					unset( $field['options_callback'] );
-				}
-				$relevant[] = $field;
+				$relevant[] = FieldNormalizer::normalize( $field );
 			}
 		}
 

@@ -21,7 +21,7 @@ window.AdPresso = window.AdPresso || {};
 
 	const privacyConfig = {
 		consent_method:            'auto',
-		tcf_require_vendors:       false,
+		tcf_require_vendors:       true,
 		tcf_vendor_ids:            [],
 		tcf_purposes_personalized: [1, 3, 4],
 		tcf_purposes_npa:          [1],
@@ -432,7 +432,7 @@ window.AdPresso = window.AdPresso || {};
 	 * Actively monitors non-TCF methods for late consent (e.g. user clicks accept later).
 	 */
 	function startLateConsentWatcher( force = false ) {
-		if ( ! force && lateConsentWatcherTimer ) {
+		if ( !force && lateConsentWatcherTimer ) {
 			return;
 		}
 		if ( lateConsentWatcherTimer ) {
@@ -481,7 +481,7 @@ window.AdPresso = window.AdPresso || {};
 	 * to allow re-evaluation on the next page load.
 	 */
 	function initializePrivacyManager( force = false ) {
-		if ( ! force && AdPresso.privacy && AdPresso.privacy.initialized ) {
+		if ( !force && AdPresso.privacy && AdPresso.privacy.initialized ) {
 			return;
 		}
 		if ( AdPresso.privacy ) {

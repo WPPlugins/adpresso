@@ -13,6 +13,8 @@ use AdPresso\Infrastructure\ParamsHelper;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\AdTypeInterface;
+use AdPresso\Modules\Privacy\PrivacyService;
+use AdPresso\Placements\PlacementTypeRegistry;
 
 /**
  * HTML ad type. Contains textarea, tinymce, and Gutenberg block editor.
@@ -231,16 +233,10 @@ class Html implements AdTypeInterface {
 				'type'        => 'token_select',
 				'label'       => __( 'TCF Vendor', 'adpresso' ),
 				'description' => __( 'Select the IAB Vendor required for this ad to run.', 'adpresso' ),
-				'section'     => 'content',
-				'options'     => [
-					['value' => '0', 'label'   => __( 'None / No TCF Vendor', 'adpresso' )],
-					['value' => '755', 'label' => 'Google Advertising Products'],
-					['value' => '102', 'label' => 'Taboola'],
-					['value' => '10', 'label'  => 'Index Exchange'],
-				],
+				'options_callback'      => [ PrivacyService::class, 'get_tcf_vendor_list_options' ],
 				'default'     => '0',
-				'isSingle'      => true,
-				'disabled'     => $show_premium_upsells || ! $tcf,
+				'isSingle'    => true,
+				'disabled'    => $show_premium_upsells || ! $tcf,
 				'depends_on'  => [
 					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
 				],
@@ -254,7 +250,7 @@ class Html implements AdTypeInterface {
 				'description' => __( 'Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run.', 'adpresso' ),
 				'section'     => 'content',
 				'default'     => '',
-				'disabled'     => $show_premium_upsells || ! $plugin_mode,
+				'disabled'    => $show_premium_upsells || ! $plugin_mode,
 				'depends_on'  => [
 					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
 				],

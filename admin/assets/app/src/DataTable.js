@@ -290,8 +290,6 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 						return '';
 					}
 
-					console.log(item);
-
 					return (
 						<>
 						<span

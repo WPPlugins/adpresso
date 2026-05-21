@@ -11,7 +11,7 @@
  * @wordpress-plugin
  * Plugin Name:       AdPresso
  * Description:       Manage and optimize your ads in WordPress
- * Version:           0.9.9
+ * Version:           0.9.10
  * Plugin URI:        https://wpadpresso.com
  * Author:            AdPresso
  * Text Domain:       adpresso
@@ -32,7 +32,7 @@ if ( defined( 'ADPRESSO_FILE' ) ) {
     return;
 }
 const ADPRESSO_FILE = __FILE__;
-const ADPRESSO_VERSION = '0.9.9';
+const ADPRESSO_VERSION = '0.9.10';
 define( 'ADPRESSO_ABSPATH', dirname( ADPRESSO_FILE ) . '/' );
 define( 'ADPRESSO_PLUGIN_BASENAME', plugin_basename( ADPRESSO_FILE ) );
 define( 'ADPRESSO_BASE_URL', plugin_dir_url( ADPRESSO_FILE ) );
@@ -56,7 +56,7 @@ if ( !function_exists( 'adpresso_fs' ) ) {
             $adpresso_fs = fs_dynamic_init( [
                 'id'               => '20563',
                 'slug'             => 'adpresso',
-                'premium_slug'     => 'adpresso',
+                'premium_slug'     => 'adpresso-pro',
                 'type'             => 'plugin',
                 'public_key'       => 'pk_b098a09412793005417a629ffc69d',
                 'is_premium'       => false,

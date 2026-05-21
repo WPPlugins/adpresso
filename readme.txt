@@ -1,14 +1,14 @@
-=== AdPresso ===
+=== AdPresso – The Next-Generation Ads Manager ===
 Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
 Tested up to: 6.9
-Stable tag: 0.9.9
+Stable tag: 0.9.10
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Fast, reliable, no-bloat ad revenue engine.
+The smartest way to manage ads. Fast, reliable, no bloat.
 
 == Description ==
 
@@ -37,9 +37,9 @@ Managing your ads becomes smooth with a well-conceived UI that helps you maintai
 * Unlimited ad units for all your monetization needs
 * Ad rotation and sliders for dynamic ad content
 * Scheduling with start and expiration dates
-* Optional ad label (e.g., “Advertisements”) above each banner
+* Optional [ad label](https://wpadpresso.com/docs/ad-labels/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-labels&utm_content=description) (e.g., “Advertisements”) above each banner
 * Ads.txt with your custom content
-* Affiliate disclosures
+* [Affiliate disclosures](https://wpadpresso.com/affiliate-disclosure/?utm_source=wordpress&utm_medium=description-link&utm_campaign=affiliate-disclosure&utm_content=description)
 * A/B testing and split tests for ad optimization
 * Ad blocker counter and ad blocker shield
 * Privacy compliance
@@ -52,11 +52,49 @@ AdPresso lets you automatically inject ads into your website using a wide range 
 * All ad networks: e.g., Amazon, Google AdSense, Ezoic, Booking.com, AWIN, Tradedoubler, Mediavine, Infolinks
 * Inject ads within content after any specific paragraph, headline, image, or other HTML element
 
+**Google AdSense**
+
+AdPresso supports Google AdSense ads with [dedicated AdSense features](https://wpadpresso.com/docs/adsense-settings/?utm_source=wordpress&utm_medium=description-link&utm_campaign=adsense&utm_content=description).
+
+* Verify your website with Google AdSense
+* Easily integrate Google Auto Ads
+* Automatically add the required entry to your ads.txt file
+
 **Targeting**
 Target your ads with precision to control who sees what, when, and where. AdPresso allows you to deliver ads to specific user segments while simultaneously defining the exact content where they should appear.
 
 * Content: Individual posts, pages, categories, tags, author, and age
 * Audience: by device, user role, referrer URL, user capability, browser language, IP address
+
+**Tracking**
+
+Monitor impressions, clicks, and CTR directly inside WordPress. Analyze your ad performance statistics in the backend using versatile filtering options to track performance segmented by placement and group. 
+
+* Track impressions, clicks, and CTR in your WordPress backend
+* Analyze performance segmented by specific placements and groups
+* Active View Tracking [Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description) 
+* Google Analytics integration [Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)
+
+**Privacy** 
+
+AdPresso supports multiple consent methods to ensure your ads are delivered in full compliance with privacy regulations, and integrates with popular consent plugins.
+ 
+* Content method auto-detection
+* Cookie consent 
+* TCF consent
+
+**AdPresso Pro**
+
+The free AdPresso plugin is a complete toolkit for monetizing any website. But AdPresso Pro is the next step: a package of proven features designed to help you fine-tune your ad performance.
+
+Click here to purchase the best premium WordPress ad management plugin now!
+
+* Advanced placements and layouts (e.g., ad grids, [ad refresh](https://wpadpresso.com/docs/ad-refresh/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-refresh&utm_content=description), background ads, floating ads, page peel banners)
+* Precision targeting (e.g., [keyword targeting](https://wpadpresso.com/docs/conditions/keywords/?utm_source=wordpress&utm_medium=description-link&utm_campaign=keyword-targeting&utm_content=description), browser width)
+* Optimization tools (e.g., fallback ads, [lazy loading](https://wpadpresso.com/docs/lazy-loading/?utm_source=wordpress&utm_medium=description-link&utm_campaign=lazy-loading&utm_content=description), ad blocker features, [link masking](https://wpadpresso.com/docs/link-masking?utm_source=wordpress&utm_medium=description-link&utm_campaign=link-masking&utm_content=description))
+* Advanced tracking (active view tracking & Google Analytics)
+* Advanced [scheduling options](https://wpadpresso.com/docs/scheduling-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=scheduling&utm_content=modal) (e.g., days of the week/hours)
+
 
 == Frequently Asked Questions ==
 
@@ -75,6 +113,10 @@ If you have questions or need assistance with the free AdPresso plugin, we're he
 If you have an active AdPresso Pro license, you get a full year of premium support in addition to all updates. For dedicated and priority assistance, please reach out directly to our customer support team through your specific contact channel. Feel free to also use this channel for any pre-sale questions you may have.
 
 == Changelog ==
+
+= 0.9.10 =
+- Improvement: add specific TCF vendor check for privacy module (Pro)
+- Fix: show wp.org updates again when new versions are available
 
 = 0.9.9 =
 - Feature: add Google Analytics tracking (Pro)

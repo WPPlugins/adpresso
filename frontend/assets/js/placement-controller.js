@@ -254,7 +254,7 @@
 				}
 				AdPresso.events.dispatch( 'adpresso:placementConditionsMet', {placementId: this.placementId, controller: this} );
 
-				let selectedAds = await this.evaluateItem( this.itemConfig );
+				let selectedAds = await this.evaluateItem( this.itemConfig ) || [];
 				let usingFallback = false;
 
 				// If the primary item doesn't work, try to load a fallback.
@@ -263,12 +263,18 @@
 						console.log( `AdPresso Controller [P#${this.placementId}]: Primary item failed. Looking for fallbacks...` );
 					}
 
-					let fallbackConfig = this.config.fallback_item;
+					let fallbackConfig;
 
-					if ( !fallbackConfig ) {
-						const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
-						if ( globalGeneralFallback && globalGeneralFallback.config ) {
-							fallbackConfig = { ...globalGeneralFallback.config, type_slug: globalGeneralFallback.type };
+					const globalPrivacyFallback = window.adpressoData?.globalFallbacks?.privacy;
+					if (globalPrivacyFallback && globalPrivacyFallback.config) {
+						fallbackConfig = { ...globalPrivacyFallback.config, type_slug: globalPrivacyFallback.type };
+					} else {
+						fallbackConfig = this.config.fallback_item;
+						if ( !fallbackConfig ) {
+							const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
+							if ( globalGeneralFallback && globalGeneralFallback.config ) {
+								fallbackConfig = { ...globalGeneralFallback.config, type_slug: globalGeneralFallback.type };
+							}
 						}
 					}
 
@@ -277,9 +283,6 @@
 
 						if ( selectedAds && selectedAds.length > 0 ) {
 							usingFallback = true;
-							if ( IS_DEBUG_MODE ) {
-								console.log( `AdPresso Controller [P#${this.placementId}]: Fallback item successfully selected.` );
-							}
 						}
 					}
 				}

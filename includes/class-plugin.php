@@ -262,7 +262,7 @@ class Plugin {
 	}
 
 	/**
-	 * Load all repositories that are needed and save them persistent in the globals array.
+	 * Load all repositories that are needed and save them persistently in the globals array.
 	 *
 	 * @return void
 	 */

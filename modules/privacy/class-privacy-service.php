@@ -82,6 +82,9 @@ class PrivacyService {
 		}
 
 		wp_enqueue_script( 'adpresso-privacy' );
+		if ( adpresso_fs()->can_use_premium_code() ) {
+			wp_enqueue_script( 'adpresso-privacy-pro' );
+		}
 	}
 
 	/**
@@ -104,6 +107,15 @@ class PrivacyService {
 			$dependencies,
 			true
 		);
+
+		if ( adpresso_fs()->can_use_premium_code() ) {
+			$assets->register_script(
+				'privacy-pro',
+				'pro/core/privacy/assets/js/privacy-pro.js',
+				$dependencies,
+				true
+			);
+		}
 	}
 
 	/**
@@ -208,5 +220,19 @@ class PrivacyService {
 		$data['privacyConfig'] = $js_config;
 
 		return $data;
+	}
+
+	/**
+	 *
+	 *
+	 * @return array
+	 */
+	public static function get_tcf_vendor_list_options(): array {
+		return apply_filters( 'adpresso_tcf_vendor_list_options', [
+			[ 'value' => '0', 'label' => __( 'None / No TCF Vendor', 'adpresso' ) ],
+			[ 'value' => '755', 'label' => 'Google Advertising Products' ],
+			[ 'value' => '102', 'label' => 'Taboola' ],
+			[ 'value' => '10', 'label' => 'Index Exchange' ],
+		] );
 	}
 }

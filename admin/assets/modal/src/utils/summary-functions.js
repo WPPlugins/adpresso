@@ -414,7 +414,6 @@ const getPlacementPerformanceSummary = ( section, allMetaData, entityData, i18n 
 const getSchedulingSummary = ( section, allMetaData, entityData, i18n ) => {
 	const {start_date, end_date, schedule_days, start_time, end_time} = allMetaData;
 	const summaryParts = [];
-	console.log( allMetaData, entityData );
 
 	if ( !start_date && !schedule_days ) {
 		summaryParts.push(
