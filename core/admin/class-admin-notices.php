@@ -63,7 +63,7 @@ final class AdminNotices {
 		}
 
 		// Prepare the notice content. (Content remains the same)
-		$contact_url  = 'https://wpadpresso.com/contact';
+		$contact_url  = 'https://wpadpresso.com/contact?utm_source=plugin-backend&utm_medium=description-link&utm_campaign=contact&utm_content=description';
 		$allowed_html = [ 'a' => [ 'href' => [], 'target' => [], 'rel' => [] ], 'strong' => [], 'br' => [] ];
 		$message      = sprintf(
 			wp_kses(

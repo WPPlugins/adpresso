@@ -329,9 +329,14 @@ window.AdPresso = window.AdPresso || {};
 			return null;
 		}
 
+		const wrapperTag = config.is_inline_override ? 'span' : 'div';
 		const typeClass = `${prefix}-type-${config.placement_type || 'unknown'}`;
 		const placementId = config.id;
-		const customClasses = config.custom_classes || '';
+
+		let customClasses = config.custom_classes || '';
+		if ( config.classes_override ) {
+			customClasses += ` ${config.classes_override}`;
+		}
 
 		// CSS-classes: %s-wrap %s-js %s %s-w-%d %s
 		const cssClasses = [
@@ -344,16 +349,17 @@ window.AdPresso = window.AdPresso || {};
 
 		const alignment = config.layout_styles || '';
 		const inlineCss = config.inline_css || '';
+		const cssOverride = config.css_override || '';
 
 		// Attributes of the Wrappers (Level 1)
 		const attrs = {
 			class:                       cssClasses,
-			style:                       `${inlineCss} ${alignment}`.trim(),
+			style:                       `${inlineCss} ${alignment} ${cssOverride}`.trim(),
 			[`data-${prefix}-wrap`]:     config.public_id,
 			[`data-${prefix}-instance`]: generateInstanceHash()
 		};
 
-		const wrapper = AdPresso.utils.createElement( 'div', attrs );
+		const wrapper = AdPresso.utils.createElement( wrapperTag, attrs );
 
 		// Ad-Label
 		if ( config.ad_label_text ) {

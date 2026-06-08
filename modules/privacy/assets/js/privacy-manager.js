@@ -42,6 +42,13 @@ window.AdPresso = window.AdPresso || {};
 		tcfData:   null
 	};
 
+	const debugFlags = {
+		cookieCheckStarted:   false,
+		cookieNotFound:       false,
+		noPluginDetected:     false,
+		lateWatcherStarted:   false
+	};
+
 	/**
 	 * Update the internal consent state and fire an event.
 	 * Write to sessionStorage only for definitive states or 'unknown'.
@@ -183,8 +190,9 @@ window.AdPresso = window.AdPresso || {};
 	function checkCookieConsent() {
 		// Important: only call updateConsentState if this check "wins"
 		const cookieName = privacyConfig.cookie_name;
-		if ( IS_DEBUG_MODE ) {
+		if ( IS_DEBUG_MODE && !debugFlags.cookieCheckStarted ) {
 			console.log( `AdPresso Privacy (Cookie): Starting check. Cookie: "${cookieName}", Accepted: "${privacyConfig.cookie_value_accepted}", Partial: "${privacyConfig.cookie_value_partial}"` );
+			debugFlags.cookieCheckStarted = true;
 		}
 		if ( !cookieName ) {
 			return false;
@@ -204,8 +212,9 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		if ( cookieFoundValue === null ) {
-			if ( IS_DEBUG_MODE ) {
+			if ( IS_DEBUG_MODE && !debugFlags.cookieNotFound ) {
 				console.log( `AdPresso Privacy (Cookie): Cookie "${cookieName}" not found.` );
+				debugFlags.cookieNotFound = true;
 			}
 			if ( currentConsentDetails.status === 'unknown' || currentConsentDetails.source === 'initial' ) {
 				updateConsentState( 'unknown', 'cookie-not-found', `Cookie "${cookieName}" not found.` );
@@ -420,8 +429,9 @@ window.AdPresso = window.AdPresso || {};
 			}
 		}
 
-		if ( IS_DEBUG_MODE ) {
+		if ( IS_DEBUG_MODE && !debugFlags.noPluginDetected ) {
 			console.log( 'AdPresso Privacy (Plugin): No known CMP plugin detected.' );
+			debugFlags.noPluginDetected = true;
 		}
 		return false; // No known plugin was detected.
 	}

@@ -30,6 +30,7 @@ class ModuleManager {
 			'description' => '',
 			'loader'      => null,
 			'register_ui' => null,
+			'setting'     => null,
 		] );
 	}
 
@@ -50,12 +51,14 @@ class ModuleManager {
 	 */
 	public static function is_active( string $module = '', string $setting = '' ): bool {
 		$prefix = '_' . $module;
+
 		if ( $setting === '' ) {
-			$setting = 'adpresso_settings_' . $module;
+			$registered = self::$modules[ $module ] ?? [];
+			$setting    = $registered['setting'] ?? 'adpresso_settings_' . $module;
 		}
 
 		// We need to use the option directly. Can't use settings class because the settings aren't registered yet.
-		// This is intentional, because we want to check the module status before the settings are loaded.
+		// This is intentional because we want to check the module status before the settings are loaded.
 		$module_option = get_option( $setting, [] );
 		$is_active     = (bool) ( $module_option[ 'enable_module' . $prefix ] ?? false );
 

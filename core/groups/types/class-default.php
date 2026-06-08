@@ -167,10 +167,9 @@ class DefaultGroup {
 		$placement_id = $context['placement_id'] ?? 0;
 
 		$placement = $context['placement'] ?? null;
-		if(!$placement) {
-			$placement    = $placement_id ? adpresso_get_placement_repository()->get( $placement_id ) : null;
+		if ( ! $placement ) {
+			$placement = $placement_id ? adpresso_get_placement_repository()->get( $placement_id ) : null;
 		}
-
 
 		// --- 1. LABEL KASKADEN BERECHNUNG ---
 		$labels          = [];
@@ -240,7 +239,7 @@ class DefaultGroup {
 				);
 
 				foreach ( $ads_to_render as $ad ) {
-					$inner = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
+					$inner       = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
 					$output_html .= '<div class="adpresso-grid-item">' . $inner . '</div>';
 				}
 				$output_html .= '</div>';
@@ -250,17 +249,84 @@ class DefaultGroup {
 
 			case 'flex':
 			case 'slider':
+				if ( empty( $selected_ads ) ) {
+					return '';
+				}
+
+				// Optional: Hole das Intervall aus den Gruppen-Metadaten (Default: 3000ms)
+				// Du kannst das Feld später in der Group_Output_Box registrieren
+				$interval = max( 1000, (int) $group->get_meta( 'slider_interval', 3000 ) );
+
+				$output_html .= '<div class="adpresso-slider-wrapper">';
+				$output_html .= sprintf( '<div class="adpresso-slider-container" data-interval="%d">', $interval );
+
+				foreach ( $selected_ads as $ad ) {
+					$inner       = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
+					$output_html .= '<div class="adpresso-slider-slide">' . $inner . '</div>';
+				}
+
+				$output_html .= '</div>'; // End container
+				$output_html .= '</div>'; // End wrapper
+
+				$this->enqueue_slider_assets();
+				break;
 			case 'default':
 			default:
 				// Default output as a sequence.
 				foreach ( $selected_ads as $ad ) {
-					$inner = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
+					$inner       = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
 					$output_html .= '<div class="adpresso-group-item">' . $inner . '</div>';
 				}
 				break;
 		}
 
 		return $output_html;
+	}
+
+	/**
+	 * Adds the responsive inline styles and Vanilla JS for the slider mode.
+	 *
+	 * @return void
+	 */
+	private function enqueue_slider_assets(): void {
+		$inline_css = '
+			.adpresso-slider-wrapper { position: relative; width: 100%; overflow: hidden; }
+			.adpresso-slider-container { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+			.adpresso-slider-container::-webkit-scrollbar { display: none; }
+			.adpresso-slider-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; justify-content: center; align-items: center; }
+		';
+
+		wp_add_inline_style( 'adpresso-main-frontend', $inline_css );
+
+		$inline_js = "
+			document.addEventListener('DOMContentLoaded', function() {
+				document.querySelectorAll('.adpresso-slider-container').forEach(function(slider) {
+					var intervalId;
+					var delay = parseInt(slider.getAttribute('data-interval') || 3000, 10);
+
+					var startAutoPlay = function() {
+						intervalId = setInterval(function() {
+							var maxScroll = slider.scrollWidth - slider.clientWidth;
+							if (slider.scrollLeft >= maxScroll - 10) {
+								slider.scrollTo({ left: 0, behavior: 'smooth' });
+							} else {
+								slider.scrollBy({ left: slider.clientWidth, behavior: 'smooth' });
+							}
+						}, delay);
+					};
+
+					var stopAutoPlay = function() { clearInterval(intervalId); };
+					slider.addEventListener('mouseenter', stopAutoPlay);
+					slider.addEventListener('mouseleave', startAutoPlay);
+					slider.addEventListener('touchstart', stopAutoPlay, {passive: true});
+					slider.addEventListener('touchend', startAutoPlay, {passive: true});
+
+					startAutoPlay();
+				});
+			});
+		";
+
+		wp_add_inline_script( 'adpresso-main-frontend', $inline_js );
 	}
 
 	/**

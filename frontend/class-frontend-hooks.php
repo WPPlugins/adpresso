@@ -5,6 +5,7 @@ namespace AdPresso\Frontend;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
+use AdPresso\Entities\Placement;
 use AdPresso\Factories\PlacementFactory;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Notifications\NotificationManager;
@@ -45,13 +46,14 @@ class FrontendHooks {
 	 * @return string The rendered HTML.
 	 */
 	public function render_ad_shortcode( array $atts ): string {
-		$id = absint( shortcode_atts( [ 'id' => 0 ], $atts )['id'] );
+		$atts = is_array( $atts ) ? $atts : [];
+		$id   = absint( $atts['id'] ?? 0 );
 		if ( ! $id ) {
 			return '';
 		}
 
 		$entity = Util::get_entity_from_post( $id );
-		return FrontendHooks::render_virtual_entity( $entity, 'shortcode' );
+		return FrontendHooks::render_virtual_entity( $entity, 'shortcode', $atts );
 	}
 
 	/**
@@ -62,13 +64,14 @@ class FrontendHooks {
 	 * @return string The rendered HTML.
 	 */
 	public function render_group_shortcode( array $atts ): string {
-		$id = absint( shortcode_atts( [ 'id' => 0 ], $atts )['id'] );
+		$atts = is_array( $atts ) ? $atts : [];
+		$id   = absint( $atts['id'] ?? 0 );
 		if ( ! $id ) {
 			return '';
 		}
 
 		$entity = Util::get_entity_from_post( $id );
-		return FrontendHooks::render_virtual_entity( $entity, 'shortcode' );
+		return FrontendHooks::render_virtual_entity( $entity, 'shortcode', $atts );
 	}
 
 	/**
@@ -79,7 +82,7 @@ class FrontendHooks {
 	 *
 	 * @return string The rendered HTML.
 	 */
-	public static function render_manual_placement( int $placement_id, string $trigger ): string {
+	public static function render_manual_placement( int $placement_id, string $trigger, array $shortcode_atts = [] ): string {
 		if ( ! $placement_id ) {
 			return '';
 		}
@@ -88,6 +91,7 @@ class FrontendHooks {
 		if ( ! $placement ) {
 			return '';
 		}
+		self::apply_shortcode_overrides( $placement, $shortcode_atts );
 
 		$processed_data = Runtime::get_processed_data();
 		$placement_data = $processed_data[ $placement_id ] ?? null;
@@ -98,7 +102,11 @@ class FrontendHooks {
 		$snapshot['execution']['trigger']    = $trigger;
 		$snapshot['execution']['hook_fired'] = true;
 
-		if ( $placement->get_type() !== 'manual' ) {
+		if ( $trigger === 'shortcode' && $placement->get_type() !== 'manual' ) {
+			// Wir erlauben das Rendern von nicht-manuellen Placements via Shortcode (z.B. für A2 Takeover),
+			// warnen aber im Debugger, da dies nicht der Standardweg ist.
+			$snapshot['execution']['warning'] = __( 'Rendering a non-manual placement via shortcode', 'adpresso' );
+		} elseif ( $trigger !== 'shortcode' && $placement->get_type() !== 'manual' ) {
 			$snapshot['execution']['status']      = 'error';
 			$snapshot['execution']['skip_reason'] = __( 'Wrong usage of manual placement', 'adpresso' );
 			RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
@@ -123,7 +131,7 @@ class FrontendHooks {
 				$snapshot['execution']['output_mode'] = 'js';
 
 				// We need to make sure, that virtual config is available here.
-				$uid                                       = adpresso_get_uid( 'manual', $placement_id );
+				$uid                                       = $placement->get_uid();
 				$config                                    = $placement->frontend_config_data;
 				$config['uid']                             = $uid;
 				$config['item']                            = $item ? $item->frontend_config_data : null;
@@ -164,13 +172,14 @@ class FrontendHooks {
 	 *
 	 * @return string The rendered HTML.
 	 */
-	public static function render_virtual_entity( Entity $entity, string $trigger ): string {
+	public static function render_virtual_entity( Entity $entity, string $trigger, array $shortcode_atts = [] ): string {
 		if ( ! ( $entity instanceof Ad || $entity instanceof Group ) ) {
 			return '';
 		}
 
 		$prefix    = $entity instanceof Ad ? 'ad' : 'group';
 		$placement = PlacementFactory::make_virtual( $prefix, $entity->get_id() );
+		self::apply_shortcode_overrides( $placement, $shortcode_atts );
 		$placement->processBackendData();
 		$uid                                    = $placement->get_uid();
 		$placement->frontend_config_data['uid'] = $uid;
@@ -192,7 +201,7 @@ class FrontendHooks {
 
 			if ( $requires_frontend_logic ) {
 				$output = $placement->get_placeholder_html();
-				// We need to make sure, that virtual config is available here.
+				// We need to make sure that virtual config is available here.
 				FrontendHooks::$virtual_js_configs[ $uid ] = $placement->frontend_config_data;
 				$entity->mark_as_rendered();
 			} else {
@@ -249,5 +258,45 @@ class FrontendHooks {
 			?>
 		</script>
 		<?php
+	}
+
+	/**
+	 * Wendet Shortcode-Attribute (Margin, Alignment, Inline) zur Laufzeit auf das Placement an.
+	 */
+	public static function apply_shortcode_overrides( Placement $placement, array $atts ): void {
+		if ( empty( $atts ) ) {
+			return;
+		}
+
+		if ( ! empty( $atts['class'] ) ) {
+			$placement->classes_override = sanitize_text_field( $atts['class'] );
+		}
+
+		$css = [];
+		if ( ! empty( $atts['margin'] ) ) {
+			$css[] = 'margin: ' . esc_attr( $atts['margin'] ) . ' !important;';
+		}
+
+		if ( ! empty( $atts['align'] ) ) {
+			$align = strtolower( sanitize_text_field( $atts['align'] ) );
+			if ( $align === 'center' ) {
+				$css[] = 'margin-left: auto !important; margin-right: auto !important; display: block !important;';
+				$placement->classes_override .= ' adpresso-align-center';
+			} elseif ( $align === 'left' ) {
+				$css[] = 'float: left !important;';
+				$placement->classes_override .= ' adpresso-align-left';
+			} elseif ( $align === 'right' ) {
+				$css[] = 'float: right !important;';
+				$placement->classes_override .= ' adpresso-align-right';
+			}
+		}
+
+		if ( ! empty( $css ) ) {
+			$placement->css_override = implode( ' ', $css );
+		}
+
+		if ( isset( $atts['inline'] ) || in_array( 'inline', $atts, true ) ) {
+			$placement->is_inline_override = true;
+		}
 	}
 }

@@ -103,7 +103,7 @@ const TokenSelect = ( {
 	}, [options, selection, query] );
 
 	return (
-		<div className={`adpresso-token-select ${isSingle ? 'is-single' : 'is-multi'} ${isOpen ? 'is-open' : ''}`} ref={containerRef}>
+		<div className={`adpresso-token-select ${isSingle ? 'is-single' : 'is-multi'} ${disabled ? 'is-disabled' : ''} ${isOpen ? 'is-open' : ''}`} ref={containerRef}>
 			<div className={`adpresso-token-select__control ${className}`} onClick={() => inputRef.current?.focus()}>
 				{selection.map( option => {
 					const groupClass = getGroupClass( option.value );

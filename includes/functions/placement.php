@@ -21,8 +21,8 @@ if ( ! function_exists( 'adpresso_the_placement' ) ) {
 	 * @return string
 
 	 */
-	function adpresso_the_placement( $placement_id, bool $return = false ): string {
-		$output = FrontendHooks::render_manual_placement( absint( $placement_id ), 'shortcode' );
+	function adpresso_the_placement( $placement_id, bool $return = false, array $shortcode_atts = [] ): string {
+		$output = FrontendHooks::render_manual_placement( absint( $placement_id ), 'shortcode', $shortcode_atts );
 
 		if ( ! $return ) {
 			/*

@@ -76,17 +76,18 @@ class AdsTxtService {
 	 * @return void
 	 */
 	public static function show_physical_notification(): void {
-		echo '<div style="margin: 20px 0; padding: 1em; background: #fff; border: 1.5px solid #000; border-radius: 6px;">';
+
 		if ( self::physical_ads_txt_exists() ) {
 			$file_path = ABSPATH . 'ads.txt';
 			$content   = file_get_contents( $file_path );
+			echo '<div style="margin: 20px 0; padding: 1em; background: #fff; border: 1.5px solid #000; border-radius: 6px;">';
 			echo '<p>' . esc_html__( 'AdPresso found a physical ads.txt file in the root directory of your WordPress installation. It has the following content and AdPresso will deliver it when the source "Physical file" is selected.', 'adpresso' ) . '</p>';
 			echo '<pre style="max-height: 300px; overflow: auto; padding: 1em 2em; border: 0.12em solid #aaa; font-size: 1.3em; border-radius: 6px; color: #aaa;">' . esc_html( $content ) . '</pre>';
 			echo '<button class="adpresso-btn adpresso-btn-action adpresso-color-secondary-invert" id="ads-txt-backup-button">Backup file</button><button class="adpresso-btn adpresso-btn-action" style="margin-left: calc(1em / 1.5);">View full file</button>';
+			echo '</div>';
 		} else {
-			echo esc_html__( 'AdPresso could not find a physical ads.txt file in the root directory of your WordPress installation.', 'adpresso' );
+			echo '<div style="margin: 20px 0;" class="adpresso-notification-box adpresso-warning">' . esc_html__( 'AdPresso could not find a physical ads.txt file in the root directory of your WordPress installation.', 'adpresso' ) . '</div>';
 		}
-		echo '</div>';
 	}
 
 	/**

@@ -7,6 +7,7 @@ use AdPresso\Core\Tools\Importers\AbstractImporter;
 use AdPresso\Core\Tools\Importers\AdvancedAdsImporter;
 use AdPresso\Core\Tools\Importers\NativeJSONImporter;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Notifications\NotificationManager;
 use AdPresso\RuntimeDebugger;
 use AdPresso\Tools\ImportRollback;
 
@@ -43,7 +44,7 @@ class ImportExportManager {
 	private function register_importers(): void {
 		$core_importers = [
 			NativeJSONImporter::class,
-//			AdvancedAdsImporter::class,
+			AdvancedAdsImporter::class,
 		];
 
 		// Allow third-party plugins to add their own importer classes.
@@ -119,23 +120,68 @@ class ImportExportManager {
 	public function render_import_ui(): void {
 		?>
 		<div class="adpresso-tools-section">
-			<div class="adpresso-tools-form-wrapper">
-				<form method="POST" enctype="multipart/form-data">
-					<input type="hidden" name="adpresso_action" value="import_data"/>
-					<?php wp_nonce_field( 'adpresso_import_nonce', 'adpresso_import_nonce_field' ); ?>
+			<p><?php esc_html_e( 'Restore your AdPresso data from a JSON backup file.', 'adpresso' ); ?></p>
+			<?php
+			foreach ( $this->importers as $importer ) {
+				// Zeige hier NUR native Importer an
+				if ( ! $importer->is_migration() ) {
+					$this->render_single_importer_form( $importer );
+				}
+			}
+			?>
+		</div>
+		<?php
+	}
 
-					<?php
-					foreach ( $this->importers as $importer ) {
-						$importer->render_form();
-					}
-					?>
+	/**
+	 * Renders the Migration UI for third-party plugins.
+	 */
+	public function render_migration_ui(): void {
+		?>
+		<div class="adpresso-tools-section">
+			<p><?php esc_html_e( 'Switching from another ad manager? Seamlessly migrate your existing ads, groups, and placements to AdPresso.', 'adpresso' ); ?></p>
+			<?php
+			$migration_found = false;
+			foreach ( $this->importers as $importer ) {
+				// FIX: Importer nur anzeigen, wenn es eine Migration ist UND die Fremddaten gefunden wurden
+				if ( $importer->is_migration() && $importer->is_detected() ) {
+					$this->render_single_importer_form( $importer );
+					$migration_found = true;
+				}
+			}
 
-					<?php submit_button( __( 'Start import', 'adpresso' ), 'adpresso-btn adpresso-btn-action adpresso-color-accent', 'submit', true,
-						[
-							'data-adpresso-action' => 'start-import',
-						] ); ?>
-				</form>
-			</div>
+			if ( ! $migration_found ) {
+				echo '<div style="margin: 20px 0;" class="adpresso-notification-box adpresso-warning"><em>' . esc_html__( 'No migration tools are currently active or no third-party plugins were detected.', 'adpresso' ) . '</em></div>';
+			}
+			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Helper method to render the form wrapper for a single importer.
+	 */
+	private function render_single_importer_form( AbstractImporter $importer ): void {
+		?>
+		<div class="adpresso-tools-form-wrapper" style="margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #ddd;">
+			<form method="POST" enctype="multipart/form-data">
+				<input type="hidden" name="adpresso_action" value="import_data"/>
+				<input type="hidden" name="adpresso_importer_id" value="<?php echo esc_attr( $importer->get_id() ); ?>"/>
+
+				<?php wp_nonce_field( 'adpresso_import_nonce', 'adpresso_import_nonce_field' ); ?>
+				<h2 style="font-size:1.6em;"><?php echo esc_html($importer->get_title()); ?></h2>
+				<p><?php echo sprintf( esc_html__( 'Import data directly from your existing %s installation.', 'adpresso' ), '<strong>' . esc_html( $importer->get_title() ) . '</strong>' ); ?></p>
+
+				<?php $importer->render_form(); ?>
+
+				<?php
+				$button_text = $importer->is_migration() ? __( 'Start Migration', 'adpresso' ) : __( 'Start Import', 'adpresso' );
+				submit_button( $button_text, 'adpresso-btn adpresso-btn-action adpresso-color-accent', 'submit', true,
+					[
+//						'data-adpresso-action' => 'start-import',
+					] );
+				?>
+			</form>
 		</div>
 		<?php
 	}
@@ -162,7 +208,7 @@ class ImportExportManager {
 				<th><?php esc_html_e( 'Summary', 'adpresso' ); ?></th>
 				<th><?php esc_html_e( 'Importer', 'adpresso' ); ?></th>
 				<th><?php esc_html_e( 'User', 'adpresso' ); ?></th>
-				<th><?php esc_html_e( 'Actions', 'adpresso' ); ?></th>
+				<!--				<th>--><?php //esc_html_e( 'Actions', 'adpresso' ); ?><!--</th>-->
 			</tr>
 			</thead>
 			<tbody>
@@ -172,22 +218,22 @@ class ImportExportManager {
 					<td><?php echo esc_html( $log_entry->summary_message ); ?></td>
 					<td><?php echo esc_html( $log_entry->importer_id ); ?></td>
 					<td><?php echo esc_html( get_user_by( 'id', $log_entry->user_id )->display_name ?? 'N/A' ); ?></td>
-					<td>
-						<?php if ( $log_entry->status === 'active' ) : ?>
-							<?php
-							// Link for the rollback action.
-							$rollback_url = wp_nonce_url(
-								admin_url( 'admin-post.php?action=adpresso_rollback_import&session_key=' . $log_entry->session_key ),
-								'adpresso_rollback_' . $log_entry->session_key
-							);
-							?>
-							<a href="<?php echo esc_url( $rollback_url ); ?>" class="button button-link-delete">
-								<?php esc_html_e( 'Rollback', 'adpresso' ); ?>
-							</a>
-						<?php else: ?>
-							<em><?php esc_html_e( 'Rolled Back', 'adpresso' ); ?></em>
-						<?php endif; ?>
-					</td>
+					<!--					<td>-->
+					<!--						--><?php //if ( $log_entry->status === 'active' ) : ?>
+					<!--							--><?php
+					//							// Link for the rollback action.
+					//							$rollback_url = wp_nonce_url(
+					//								admin_url( 'admin-post.php?action=adpresso_rollback_import&session_key=' . $log_entry->session_key ),
+					//								'adpresso_rollback_' . $log_entry->session_key
+					//							);
+					//							?>
+					<!--							<a href="--><?php //echo esc_url( $rollback_url ); ?><!--" class="button button-link-delete">-->
+					<!--								--><?php //esc_html_e( 'Rollback', 'adpresso' ); ?>
+					<!--							</a>-->
+					<!--						--><?php //else: ?>
+					<!--							<em>--><?php //esc_html_e( 'Rolled Back', 'adpresso' ); ?><!--</em>-->
+					<!--						--><?php //endif; ?>
+					<!--					</td>-->
 				</tr>
 			<?php endforeach; ?>
 			</tbody>
@@ -204,6 +250,10 @@ class ImportExportManager {
 		$action = Params::post()->getKey( 'adpresso_action' );
 		if ( $action === '' ) {
 			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'adpresso' ) );
 		}
 
 		if ( $action === 'export_data' ) {
@@ -234,11 +284,29 @@ class ImportExportManager {
 				wp_die( 'Security check failed.' );
 			}
 
-			// For now, we assume it's always the native JSON importer.
-			$importer = $this->importers['adpresso_json'] ?? null;
+			$importer_id = Params::post()->getKey( 'adpresso_importer_id' );
+			$importer    = $this->importers[ $importer_id ] ?? null;
 			if ( $importer ) {
 				$messages = $importer->import();
 				set_transient( 'adpresso_import_messages', $messages, 60 );
+
+				// Register persistent notifications for each message.
+				foreach ( $messages as $index => $message ) {
+					$slug = ! empty( $message['slug'] ) ? $message['slug'] : 'import-notice-' . $index;
+					// Add importer ID and timestamp to ensure uniqueness and history.
+					$unique_slug = $importer->get_id() . '-' . $slug . '-' . time();
+
+					NotificationManager::get()->register(
+						$unique_slug,
+						$message['message'],
+						[
+							'type'     => $message['type'] ?? 'info',
+							'location' => 'wp_notice',
+						]
+					);
+				}
+			} else {
+				set_transient( 'adpresso_import_messages', [ [ 'type' => 'error', 'message' => __( 'Selected importer not found or inactive.', 'adpresso' ) ] ], 60 );
 			}
 
 			// Redirect to the same page to prevent form re-submission.

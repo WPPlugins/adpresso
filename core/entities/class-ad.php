@@ -197,6 +197,7 @@ class Ad extends Entity {
 	 * @return array The prepared data array for the REST response.
 	 */
 	public function prepare_for_rest_response(): array {
+		add_filter( 'adpresso_ad_metabox_classes', [ $this, 'remove_section_from_ad_type' ] );
 		$data        = parent::prepare_for_rest_response();
 		$type_object = $this->get_type_object();
 		$id          = $this->get_id();
@@ -222,6 +223,27 @@ class Ad extends Entity {
 		}
 
 		return $data;
+	}
+
+	/**
+	 * Remove a specific section from the ad type.
+	 *
+	 * @param $sections
+	 *
+	 * @return array
+	 */
+	public function remove_section_from_ad_type( $sections ): array {
+		if ( $this->get_type() === 'html5' ) {
+			$sections = array_values(
+				array_filter(
+					$sections,
+					static function( $box ) {
+						return ! str_contains( $box, 'Ad_URL_Box' );
+					}
+				)
+			);
+		}
+		return $sections;
 	}
 
 	/**

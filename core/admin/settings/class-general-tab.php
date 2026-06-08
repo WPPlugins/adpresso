@@ -4,6 +4,7 @@ namespace AdPresso\Admin\Settings\Tabs;
 
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Util;
+use AdPresso\Core\Tools\Importers\AdvancedAdsImporter;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -80,7 +81,7 @@ class GeneralTab extends AbstractSettingsTab {
 	 * @return array
 	 */
 	protected function define_options(): array {
-		global $wp_roles;
+		global $wp_roles, $wpdb;
 		$user_roles = $wp_roles->get_names();
 		$wp_debug   = defined( 'WP_DEBUG' ) && WP_DEBUG === true;
 

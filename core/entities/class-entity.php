@@ -347,6 +347,8 @@ abstract class Entity {
 			return [ 'id' => 0, 'error' => 'Post object not loaded.' ];
 		}
 
+		$list_slug = $this->get_list_slug();
+
 		$data = [
 			'id'              => $this->get_id(),
 			'title'           => $this->get_title(),
@@ -355,7 +357,7 @@ abstract class Entity {
 			'status'          => $this->post ? $this->post->post_status : 'virtual',
 			'date_modified'   => $this->post ? mysql2date( 'Y-m-d\TH:i:s', $this->post->post_modified ) : current_time( 'Y-m-d\TH:i:s' ),
 			'author'          => $this->post ? get_the_author_meta( 'display_name', $this->post->post_author ) : '',
-			'edit_link'       => $this->post ? html_entity_decode( get_edit_post_link( $this->get_id(), 'raw' ) ) : '',
+			'edit_link'       => $this->post ? html_entity_decode( Util::get_entity_edit_url($this->get_list_slug(), $this->get_id(), $this->get_list_slug() ) ) : '',
 		];
 
 		$conditions_summary = [];
@@ -373,6 +375,20 @@ abstract class Entity {
 		$data['quick_links']            = $this->get_quick_links();
 
 		return $data;
+	}
+
+	/**
+	 * Return the list slug for the entity.
+	 *
+	 * @return string
+	 */
+	private function get_list_slug(  ):string {
+		if($this instanceof Ad){
+			return 'ads';
+		} elseif ($this instanceof Group){
+			return 'groups';
+		}
+		return 'placements';
 	}
 
 	/**

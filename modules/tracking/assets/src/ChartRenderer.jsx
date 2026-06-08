@@ -11,6 +11,7 @@ import {
 } from 'chart.js';
 import {__} from '@wordpress/i18n';
 import {dateI18n} from '@wordpress/date';
+import { useMemo } from 'react';
 
 ChartJS.register(
 	CategoryScale,
@@ -105,7 +106,18 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 	} );
 
 	const scales = {
-		x:      {},
+		x:      {
+			ticks: {
+				autoSkip: true,          // Überspringt automatisch Labels, wenn es zu eng wird
+				maxTicksLimit: 25,       // Zeigt maximal 15 Datumswerte an (der Rest wird ausgeblendet, Linie bleibt aber präzise)
+				maxRotation: 45,         // Erzwingt einen schönen 45-Grad-Winkel (verhindert wildes Hin- und Herspringen)
+				minRotation: 45,
+				padding: 10              // Gibt den Labels etwas Luft nach oben zur X-Achse
+			},
+			grid: {
+				display: false           // Optional: Blendet die vertikalen Gitterlinien aus, macht den Chart viel ruhiger
+			}
+		},
 		yLeft:  {
 			type:     'linear',
 			display:  true,
@@ -121,40 +133,29 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 		}
 	};
 
-	const isImpressionsAndClicks =
-		visibleMetrics.length === 2 &&
-		visibleMetrics.includes( 'impressions' ) &&
-		visibleMetrics.includes( 'clicks' );
-
-	if ( isImpressionsAndClicks ) {
-		datasets
-			.filter( d => d.metricKey === 'clicks' )
-			.forEach( d => {
-				d.yAxisID = 'yRight';
-			} );
-		scales.yRight.display = true;
-		scales.yRight.title.text = __( 'Clicks', 'adpresso' );
-	} else {
-		const hasRateMetric = visibleMetrics.some( key => METRIC_STYLES[key]?.yAxisID === 'yRight' );
-		if ( hasRateMetric ) {
-			scales.yRight.display = true;
-		}
-	}
-
+	// 1. Prüfen, welche Arten von Metriken aktuell ausgewählt sind
 	const hasCountMetric = visibleMetrics.some( key => METRIC_STYLES[key]?.yAxisID === 'yLeft' );
-	if ( !hasCountMetric && scales.yRight.display ) {
-		scales.yLeft.display = false;
-		datasets.forEach( d => d.yAxisID = 'yRight' );
+	const hasRateMetric  = visibleMetrics.some( key => METRIC_STYLES[key]?.yAxisID === 'yRight' );
+
+	// 2. Skalen streng nach METRIC_STYLES ein- oder ausblenden
+	scales.yLeft.display  = hasCountMetric;
+	scales.yRight.display = hasRateMetric;
+
+	// 3. UX-Verbesserung: Wenn NUR Prozentwerte gewählt sind,
+	// schieben wir die rechte Achse optisch nach links, damit der Chart dort nicht "leer" ist.
+	if ( !hasCountMetric && hasRateMetric ) {
 		scales.yRight.position = 'left';
+	} else {
+		scales.yRight.position = 'right';
 	}
 
-	const data = {
-		labels:   labels,
+	const data = useMemo(() => ({
+		labels: labels,
 		datasets: datasets
-	};
+	}), [labels, datasets]);
 
-	const options = {
-		responsive:  true,
+	const options = useMemo(() => ({
+		responsive: true,
 		maintainAspectRatio: false,
 		interaction: {mode: 'index', intersect: false},
 		plugins:     {
@@ -162,7 +163,7 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 			title:  {display: false, text: __( 'Performance Overview', 'adpresso' )}
 		},
 		scales:      scales
-	};
+	}), [visibleMetrics]);
 
 	return <Line options={options} data={data}/>;
 };

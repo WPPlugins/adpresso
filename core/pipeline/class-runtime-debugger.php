@@ -384,7 +384,7 @@ class RuntimeDebugger {
 		// top level node
 		$wp_admin_bar->add_node( [
 			'id'    => 'adpresso-debug',
-			'title' => '<span class="ab-icon dashicons-dashboard" style="vertical-align: middle; margin-right: 5px;"></span> AdPresso Placements',
+			'title' => '<span class="ab-icon dashicons-dashboard" style="vertical-align: middle; margin-right: 5px;"></span> AdPresso Status Bar',
 			'href'  => '#',
 		] );
 

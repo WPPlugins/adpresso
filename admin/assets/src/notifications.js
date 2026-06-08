@@ -1,4 +1,4 @@
-(function ( AdPresso, initialNotices ) {
+(function ( AdPresso, initialNotices, config ) {
 	'use strict';
 
 	if ( !AdPresso ) {
@@ -258,9 +258,15 @@
 	function initDismissHandlers() {
 		document.body.addEventListener( 'click', ( e ) => {
 			const button = e.target.closest( '.adpresso-dismiss-button' );
-			if ( !button || !config ) {
+			if ( !button ) {
 				return;
 			}
+
+			if ( typeof config === 'undefined' || !config ) {
+				console.warn( 'AdPresso: Dismiss config not found.' );
+				return;
+			}
+
 			e.preventDefault();
 
 			const slug = button.dataset.slug;

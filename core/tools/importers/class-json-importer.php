@@ -20,12 +20,6 @@ class NativeJSONImporter extends AbstractImporter {
 	private array $id_map = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
 
 	/**
-	 * A unique key for the current import session, used for rollback.
-	 * @var string
-	 */
-	private string $session_key = '';
-
-	/**
 	 * A flag to determine if existing posts should be updated.
 	 * @var bool
 	 */
@@ -38,6 +32,10 @@ class NativeJSONImporter extends AbstractImporter {
 	 */
 	public function get_id(): string {
 		return 'adpresso_json';
+	}
+
+	public function is_migration(): bool {
+		return false;
 	}
 
 	/**
@@ -99,23 +97,47 @@ class NativeJSONImporter extends AbstractImporter {
 		$params_files = Params::files();
 
 		if ( ! wp_verify_nonce( $params_post->getString( 'adpresso_import_nonce_field' ), 'adpresso_import_nonce' ) ) {
-			return [ [ 'type' => 'error', 'message' => __( 'Security check failed. Please try again.', 'adpresso' ) ] ];
+			return [
+				[
+					'type'    => 'error',
+					'message' => __( 'Security check failed. Please try again.', 'adpresso' ),
+					'slug'    => 'import_error_security',
+				]
+			];
 		}
 
 		$file = $params_files->getFile( 'adpresso_import_file' );
 
 		if ( ! $file ) {
-			return [ [ 'type' => 'error', 'message' => __( 'File upload failed, no file selected, or the file was not a valid upload.', 'adpresso' ) ] ];
+			return [
+				[
+					'type'    => 'error',
+					'message' => __( 'File upload failed, no file selected, or the file was not a valid upload.', 'adpresso' ),
+					'slug'    => 'import_error_no_file',
+				]
+			];
 		}
 
 		if ( strtolower( pathinfo( $file['name'], PATHINFO_EXTENSION ) ) !== 'json' ) {
-			return [ [ 'type' => 'error', 'message' => __( 'Invalid file type. Please upload a .json file.', 'adpresso' ) ] ];
+			return [
+				[
+					'type'    => 'error',
+					'message' => __( 'Invalid file type. Please upload a .json file.', 'adpresso' ),
+					'slug'    => 'import_error_invalid_type',
+				]
+			];
 		}
 
 		$content = file_get_contents( $file['tmp_name'] );
 		$data    = json_decode( $content, true );
 		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $data ) ) {
-			return [ [ 'type' => 'error', 'message' => __( 'Invalid JSON file or file could not be read.', 'adpresso' ) ] ];
+			return [
+				[
+					'type'    => 'error',
+					'message' => __( 'Invalid JSON file or file could not be read.', 'adpresso' ),
+					'slug'    => 'import_error_invalid_json',
+				]
+			];
 		}
 
 		$this->update_existing = $params_post->getBool( 'adpresso_import_update_existing' );
@@ -153,10 +175,22 @@ class NativeJSONImporter extends AbstractImporter {
 
 			$this->log_import_session( $summary );
 
-			return [ [ 'type' => 'success', 'message' => $summary ] ];
+			return [
+				[
+					'type'    => 'success',
+					'message' => $summary,
+					'slug'    => 'import_summary',
+				]
+			];
 		}
 
-		return [ [ 'type' => 'warning', 'message' => __( 'Nothing was imported. The file might be empty or contain no valid data.', 'adpresso' ) ] ];
+		return [
+			[
+				'type'    => 'warning',
+				'message' => __( 'Nothing was imported. The file might be empty or contain no valid data.', 'adpresso' ),
+				'slug'    => 'import_skipped_empty',
+			]
+		];
 	}
 
 	/**

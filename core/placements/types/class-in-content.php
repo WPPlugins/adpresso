@@ -70,6 +70,15 @@ class Content implements PlacementTypeInterface {
 	}
 
 	/**
+	 * Mark, if the ad type needs to be rendered in the Frontend or backend.
+	 *
+	 * @return bool
+	 */
+	public function requires_js_rendering(): bool {
+		return false;
+	}
+
+	/**
 	 * Uses this method to register the WordPress hooks for this placement type.
 	 *
 	 * @return void

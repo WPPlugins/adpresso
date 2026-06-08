@@ -72,8 +72,8 @@ class Tools extends Screen {
 		$tabs                  = [
 			'import'    => __( 'Import', 'adpresso' ),
 			'export'    => __( 'Export', 'adpresso' ),
-//			'migration' => __( 'Migration Tools', 'adpresso' ),
-			//			'history'       => __( 'Import History', 'adpresso' ),
+			'migration' => __( 'Migration Tools', 'adpresso' ),
+			'history'       => __( 'Import History', 'adpresso' ),
 		];
 		// Allow add-ons to add their own tabs to the Tools page.
 		$tabs        = apply_filters( 'adpresso_tools_tabs', $tabs );
@@ -126,8 +126,7 @@ class Tools extends Screen {
 					$import_export_manager->render_export_ui();
 					break;
 				case 'migration':
-					$import_export_manager->render_ui();
-					echo '<p>' . esc_html__( 'Migration tools for other plugins will be displayed here.', 'adpresso' ) . '</p>';
+					$import_export_manager->render_migration_ui();
 					break;
 				case 'history':
 					$import_export_manager->render_history_tab();

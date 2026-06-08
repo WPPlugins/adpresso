@@ -71,6 +71,15 @@ class Manual implements PlacementTypeInterface {
 	}
 
 	/**
+	 * Mark, if the ad type needs to be rendered in the Frontend or backend.
+	 *
+	 * @return bool
+	 */
+	public function requires_js_rendering(): bool {
+		return false;
+	}
+
+	/**
 	 * Uses this method to register the WordPress hooks for this placement type.
 	 *
 	 * @return void
@@ -104,8 +113,9 @@ class Manual implements PlacementTypeInterface {
 	 */
 	public function register_misc(): void {
 		add_shortcode( 'adpresso_placement', function( $attributes ) {
-			$id = absint( shortcode_atts( [ 'id' => 0 ], $attributes )['id'] );
-			return adpresso_the_placement( $id, true );
+			$atts = is_array( $attributes ) ? $attributes : [];
+			$id   = absint( $atts['id'] ?? 0 );
+			return adpresso_the_placement( $id, true, $atts );
 		} );
 	}
 }

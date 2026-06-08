@@ -179,6 +179,17 @@
 				const innerAdNode = AdPresso.utils.renderAdNode( adConfig, context );
 
 				if ( innerAdNode ) {
+					const uuid = (window.crypto && window.crypto.randomUUID)
+						? window.crypto.randomUUID()
+						: Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+
+					const adId = adConfig.id || adConfig.adId || 0;
+					const rid  = `${placementId}_${adId}_${uuid}`;
+
+					// make sure that it's a real DOM element (not a fragment)
+					if ( innerAdNode.nodeType === 1 ) {
+						innerAdNode.setAttribute( `data-${prefix}-rid`, rid );
+					}
 					let finalNodeToAppend = innerAdNode;
 
 					if ( isMixedLabels ) {
@@ -191,7 +202,7 @@
 								labelDiv.textContent = adLabelText;
 							}
 
-							// Wir wrappen Bild und Label in einen Container
+							// Wrap image and label in a container
 							const wrapDiv = AdPresso.utils.createElement( 'div', {class: `${prefix}-mixed-label-wrap`} );
 							wrapDiv.appendChild( labelDiv );
 							wrapDiv.appendChild( innerAdNode );
@@ -202,7 +213,7 @@
 					if ( isRefresh && mainPlacementWrapper ) {
 						(gridContainer || mainPlacementWrapper).appendChild( finalNodeToAppend );
 					} else {
-						// Initial: Ins Fragment für Performance
+						// Initial: in fragment for performance
 						(gridContainer || mainPlacementWrapper || fragment).appendChild( finalNodeToAppend );
 					}
 
@@ -210,7 +221,8 @@
 						adElement:   innerAdNode, // The node is our tracked element.
 						placementId: placementId,
 						groupId:     context.groupId,
-						adId:        adConfig.id || adConfig.adId || 0
+						adId:        adId,
+						rid:         rid
 					} );
 					renderedCount ++;
 				}

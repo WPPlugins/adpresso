@@ -451,7 +451,7 @@ const StatisticsApp = () => {
 	};
 
 	const viewModeOptions = [
-		{key: 'date', label: __( 'List by Date', 'adpresso' )},
+		{key: 'date', label: __( 'By Date', 'adpresso' )},
 		{key: 'ads', label: __( 'By Ad', 'adpresso' )},
 		{key: 'groups', label: __( 'By Group', 'adpresso' )},
 		{key: 'placements', label: __( 'By Placement', 'adpresso' )}

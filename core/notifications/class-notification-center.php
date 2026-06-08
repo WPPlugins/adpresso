@@ -45,7 +45,7 @@ class Notification_Center {
 			return;
 		}
 
-		$user_id = $data['user_id'] ? absint( $data['user_id'] ) : null;
+		$user_id = ! empty( $data['user_id'] ) ? absint( $data['user_id'] ) : null;
 
 		// Check if the slug/user combination already exists
 		$query = $user_id
@@ -55,14 +55,14 @@ class Notification_Center {
 		$exists_id = $this->db->get_var( $query );
 
 		$db_data = [
-			'type'            => sanitize_key( $data['type'] ),
+			'type'            => sanitize_key( $data['type'] ?? 'info' ),
 			'slug'            => sanitize_key( $data['slug'] ),
-			'location'        => sanitize_text_field( $data['location'] ),
+			'location'        => sanitize_text_field( $data['location'] ?? 'dashboard' ),
 			'message'         => wp_kses_post( $data['message'] ),
 			'link'            => esc_url_raw( $data['link'] ?? '' ),
-			'dismissible'     => intval( $data['dismissible'] ),
+			'dismissible'     => intval( $data['dismissible'] ?? 1 ),
 			'user_id'         => $user_id,
-			'context'         => sanitize_key( $data['context'] ),
+			'context'         => sanitize_key( $data['context'] ?? 'adpresso' ),
 			'status'          => 'active',
 			'dismissed_until' => null,
 		];

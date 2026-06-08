@@ -215,6 +215,7 @@ class PrivacyService {
 			'cookie_name'               => sanitize_text_field( Settings::get_setting( 'cookie_name', 'cookie_consent' ) ),
 			'cookie_value_accepted'     => sanitize_text_field( Settings::get_setting( 'cookie_value_accepted', 'accepted' ) ),
 			'cookie_value_partial'      => sanitize_text_field( Settings::get_setting( 'cookie_value_partial', 'partial' ) ),
+			'allowed_privacy_types'     => apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] ),
 		];
 
 		$data['privacyConfig'] = $js_config;

@@ -11,6 +11,7 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Conditions\ConditionHelper;
+use AdPresso\Plugin;
 use AdPresso\RuntimeDebugger;
 
 /**
@@ -39,6 +40,7 @@ class AdPipelineProcessor {
 		$placements = $this->placement_repo->get_all( [ 'publish' ] );
 
 		foreach ( $placements as $placement ) {
+			/** @var Placement $placement */
 			$placement_id = $placement->get_id();
 			RuntimeDebugger::add_log_entry( $placement_id, [
 				'id'             => $placement_id,
@@ -53,6 +55,20 @@ class AdPipelineProcessor {
 				'skip_reason'    => null,
 				'public_id'      => $placement->get_public_id(),
 			] );
+			if ( $placement->get_type() === 'post_lists' ) {
+				$context = Plugin::get()->context;
+				// Post-list placements only runs on archive/search/home pages.
+				$is_feed = ! empty( $context['is_archive'] ) || ! empty( $context['is_search'] ) || ! empty( $context['is_home'] );
+
+				if ( ! $is_feed ) {
+					RuntimeDebugger::add_log_entry( $placement_id, [
+						'id'     => $placement_id,
+						'status' => 'skipped',
+						'reason' => 'Context Hard-Block: Post List placements only run on feed/archive pages.',
+					] );
+					continue;
+				}
+			}
 			// Prepare output data for this placement.
 			$placement_data = $this->_prepare_placement_output( $placement );
 
@@ -114,7 +130,7 @@ class AdPipelineProcessor {
 		}
 
 		// Prepares the final output structure.
-		$dom_injected_types = [ 'content' ];
+		$dom_injected_types = [ 'content', 'post_lists' ];
 		$dom_injected_types = apply_filters( 'adpresso_dom_injectable_types', $dom_injected_types );
 
 		$output_data = [
@@ -129,12 +145,16 @@ class AdPipelineProcessor {
 			$config                     = $placement->frontend_config_data;
 			$config['item']             = $is_item_valid ? $item->frontend_config_data : null;
 
+			if ( $output_data['injection_rules'] !== null ) {
+				$config['injection_rules'] = $output_data['injection_rules'];
+			}
+
 			/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
 			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
 
 			// Load the privacy fallback entity if the Privacy module is active.
 			if ( apply_filters( 'adpresso_privacy_module_active', false ) ) {
-				$privacy_fallback_id = (int) $placement->get_meta( 'privacy_fallback', 0 );
+				$privacy_fallback_id     = (int) $placement->get_meta( 'privacy_fallback', 0 );
 				$privacy_fallback_entity = null;
 
 				if ( $privacy_fallback_id > 0 ) {
@@ -151,7 +171,7 @@ class AdPipelineProcessor {
 
 			// Load the general fallback entity if no privacy fallback was set (or privacy module inactive) and a general fallback is set for the placement.
 			if ( empty( $config['fallback_item'] ) ) {
-				$general_fallback_id = (int) $placement->get_meta( 'general_fallback', 0 );
+				$general_fallback_id     = (int) $placement->get_meta( 'general_fallback', 0 );
 				$general_fallback_entity = null;
 
 				if ( $general_fallback_id > 0 ) {
@@ -207,7 +227,7 @@ class AdPipelineProcessor {
 			$inner_ssr_content = '';
 			$render_context    = [
 				'placement_id'  => $placement_id,
-				'placement' => $placement,
+				'placement'     => $placement,
 				'is_raw_output' => ! $placement->should_wrap(),
 			];
 			if ( $is_item_valid ) {
@@ -233,7 +253,7 @@ class AdPipelineProcessor {
 					if ( ! empty( $inner_ssr_content ) ) {
 						RuntimeDebugger::update_log_entry( $placement_id, [
 							'fallback_used' => true,
-							'fallback_id'   => $fallback_entity->get_id()
+							'fallback_id'   => $fallback_entity->get_id(),
 						] );
 					}
 				}
@@ -278,18 +298,36 @@ class AdPipelineProcessor {
 	 * @return array|null
 	 */
 	private function _get_injection_rules( Placement $placement ): ?array {
-		$target_element = $placement->get_meta( 'position_element', 'p' );
-
-		if ( empty( $target_element ) ) {
-			return null;
-		}
-
+		$type  = $placement->get_type();
 		$rules = [
-			'target_element'   => $target_element,
-			'position_after'   => max( 1, (int) $placement->get_meta( 'position_after', 1 ) ),
-			'placement_method' => $placement->get_meta( 'injection_method', 'after' ),
-			'from_bottom'      => (bool) $placement->get_meta( 'from_bottom', 0 ),
+			'position_after'     => max( 1, (int) $placement->get_meta( 'position_after', 1 ) ),
+			'placement_method'   => $placement->get_meta( 'injection_method', 'after' ),
+			'from_bottom'        => (bool) $placement->get_meta( 'from_bottom', 0 ),
+			'is_custom_position' => false,
 		];
+
+		if ( $type === 'post_lists' || $type === 'custom_position' ) {
+			$rules['is_custom_position'] = true;
+
+			// Build selector
+			$element           = $placement->get_meta( 'position_element', 'article' );
+			$rules['selector'] = ( $element === 'custom' )
+				? $placement->get_meta( 'custom_selector', '' )
+				: $element;
+
+			// Fallback, if empty.
+			if ( empty( $rules['selector'] ) ) {
+				$rules['selector'] = 'article';
+			}
+		} else {
+			$target_element = $placement->get_meta( 'position_element', 'p' );
+
+			if ( empty( $target_element ) ) {
+				return null;
+			}
+
+			$rules['target_element'] = $target_element;
+		}
 
 		$repeat_mode = $placement->get_meta( 'repeat_mode', 'off' );
 

@@ -127,7 +127,7 @@ class Adminbar_Handler {
 				'location' => 'admin_bar',
 				'context'  => 'adpresso-notifications',
 				'type' => 'info',
-				'link'     => 'https://wpadpresso.com/support/',
+				'link'     => 'https://wpadpresso.com/contact?utm_source=plugin-backend&utm_medium=description-link&utm_campaign=contact&utm_content=description',
 			]
 		);
 	}

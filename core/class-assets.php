@@ -97,6 +97,7 @@ final class Assets {
 			// TODO: Move to group entity class and only enqueue when refresh is enabled.
 			$this->enqueue_script( 'group-refresh' );
 			$this->enqueue_script( 'display-once' );
+			$this->enqueue_script( 'custom-position' );
 		}
 	}
 
@@ -195,6 +196,13 @@ final class Assets {
 			$this->register_script(
 				'display-once',
 				'pro/core/ads/assets/js/display-once.js',
+				[ 'adpresso-main-frontend' ],
+				ADPRESSO_VERSION,
+				true
+			);
+			$this->register_script(
+				'custom-position',
+				'pro/core/placements/assets/js/custom-position.js',
 				[ 'adpresso-main-frontend' ],
 				ADPRESSO_VERSION,
 				true

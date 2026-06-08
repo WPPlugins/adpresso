@@ -33,6 +33,13 @@ interface PlacementTypeInterface {
 	public function is_premium(): bool;
 
 	/**
+	 * Mark, if the ad type needs to be rendered in the Frontend or backend.
+	 *
+	 * @return bool
+	 */
+	public function requires_js_rendering(): bool;
+
+	/**
 	 * Returns the placement type order.
 	 * @return int
 	 */

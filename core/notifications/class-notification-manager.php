@@ -94,7 +94,9 @@ class NotificationManager {
 	 */
 	public function render_wp_notices(): void {
 		$user_id        = get_current_user_id();
-		$all_wp_notices = Notification_Center::get()->get_active_notices_by_location( 'wp_notice', $user_id );
+		$wp_notices     = Notification_Center::get()->get_active_notices_by_location( 'wp_notice', $user_id );
+		$dash_notices   = Notification_Center::get()->get_active_notices_by_location( 'dashboard', $user_id );
+		$all_wp_notices = array_merge( $wp_notices, $dash_notices );
 
 		if ( empty( $all_wp_notices ) ) {
 			return;
@@ -108,6 +110,8 @@ class NotificationManager {
 			if ( $notice->context === 'all' ) {
 				$show_on_this_page = true;
 			} elseif ( $notice->context === 'adpresso' && Util::is_adpresso_admin_screen() ) {
+				$show_on_this_page = true;
+			} elseif ( $notice->context === 'dashboard' && $current_screen->id === 'dashboard' ) {
 				$show_on_this_page = true;
 			} elseif ( $notice->context === $current_screen->id ) {
 				$show_on_this_page = true;
@@ -145,7 +149,32 @@ class NotificationManager {
 	 * @return void
 	 */
 	public function enqueue_assets( string $hook_suffix ): void {
-		if ( ! str_contains( $hook_suffix, 'adpresso' ) ) {
+		$user_id        = get_current_user_id();
+		$wp_notices     = Notification_Center::get()->get_active_notices_by_location( 'wp_notice', $user_id );
+		$dash_notices   = Notification_Center::get()->get_active_notices_by_location( 'dashboard', $user_id );
+		$all_wp_notices = array_merge( $wp_notices, $dash_notices );
+
+		$has_notices_to_show = false;
+		if ( ! empty( $all_wp_notices ) ) {
+			$current_screen = get_current_screen();
+			foreach ( $all_wp_notices as $notice ) {
+				if ( $notice->context === 'all' ) {
+					$has_notices_to_show = true;
+					break;
+				} elseif ( $notice->context === 'adpresso' && Util::is_adpresso_admin_screen() ) {
+					$has_notices_to_show = true;
+					break;
+				} elseif ( $notice->context === 'dashboard' && $current_screen->id === 'dashboard' ) {
+					$has_notices_to_show = true;
+					break;
+				} elseif ( $notice->context === $current_screen->id ) {
+					$has_notices_to_show = true;
+					break;
+				}
+			}
+		}
+
+		if ( ! $has_notices_to_show && ! str_contains( $hook_suffix, 'adpresso' ) ) {
 			return;
 		}
 
@@ -157,7 +186,7 @@ class NotificationManager {
 		);
 
 		wp_localize_script( $handle, 'adpressoInitialNotices', $this->reactive_notices );
-		// Give the data for the AJAY dismiss handler.
+		// Give the data for the AJAX dismiss handler.
 		wp_localize_script( $handle, 'adpressoNoticeConfig', [
 			'ajax_url' => admin_url( 'admin-ajax.php' ),
 			'action'   => 'adpresso_dismiss_notification',

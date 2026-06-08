@@ -32,6 +32,7 @@
 			background-color: $color-golden-brown-dark;
 			border-color: $color-golden-brown-dark;
 			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-accent;
+			color: $color-white;
 		}
 	}
 }
@@ -44,6 +45,13 @@
 
 .adpresso-color-active {
 	@include color-active;
+}
+
+.adpresso-color-text-primary {
+	color: $color-primary;
+	&:hover {
+		color: $color-teal-dark;
+	}
 }
 
 @mixin color-dark {

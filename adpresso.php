@@ -11,7 +11,7 @@
  * @wordpress-plugin
  * Plugin Name:       AdPresso
  * Description:       Manage and optimize your ads in WordPress
- * Version:           0.9.10
+ * Version:           1.0.0
  * Plugin URI:        https://wpadpresso.com
  * Author:            AdPresso
  * Text Domain:       adpresso
@@ -23,6 +23,7 @@
  */
 use AdPresso\Autoloader;
 use AdPresso\Install\Installer;
+use AdPresso\Installation\Uninstall;
 use AdPresso\Plugin;
 use AdPresso\Pro\Installation\CapabilityManager;
 if ( !defined( 'ABSPATH' ) ) {
@@ -32,7 +33,7 @@ if ( defined( 'ADPRESSO_FILE' ) ) {
     return;
 }
 const ADPRESSO_FILE = __FILE__;
-const ADPRESSO_VERSION = '0.9.10';
+const ADPRESSO_VERSION = '1.0.0';
 define( 'ADPRESSO_ABSPATH', dirname( ADPRESSO_FILE ) . '/' );
 define( 'ADPRESSO_PLUGIN_BASENAME', plugin_basename( ADPRESSO_FILE ) );
 define( 'ADPRESSO_BASE_URL', plugin_dir_url( ADPRESSO_FILE ) );
@@ -65,9 +66,10 @@ if ( !function_exists( 'adpresso_fs' ) ) {
                 'has_paid_plans'   => true,
                 'has_affiliation'  => '<moderation>',
                 'menu'             => [
-                    'slug'    => 'adpresso',
-                    'contact' => false,
-                    'support' => false,
+                    'slug'        => 'adpresso',
+                    'contact'     => false,
+                    'support'     => false,
+                    'affiliation' => false,
                 ],
                 'is_live'          => true,
                 'is_org_compliant' => true,
@@ -95,6 +97,9 @@ if ( !function_exists( 'adpresso' ) ) {
 }
 $installer = new Installer();
 register_activation_hook( ADPRESSO_FILE, [$installer, 'install'] );
+register_uninstall_hook( ADPRESSO_FILE, [Uninstall::class, 'uninstall_native'] );
+$uninstaller = new Uninstall();
+$uninstaller->initialize();
 add_action( 'plugins_loaded', static function () {
     adpresso()->boot();
     do_action( 'adpresso.loaded', adpresso() );

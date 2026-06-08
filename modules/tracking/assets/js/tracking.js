@@ -88,6 +88,7 @@ window.AdPresso = window.AdPresso || {};
 		const eventData = {
 			type:        'click',
 			adId:        adId,
+			rid:         adWrapper.getAttribute( `data-${prefix}-rid` ) || 0,
 			groupId:     adWrapper.getAttribute( `data-${prefix}-c-ctx` ) || 0,
 			placementId: adWrapper.getAttribute( `data-${prefix}-w-ctx` ) || 0,
 			targetUrl:   targetUrl

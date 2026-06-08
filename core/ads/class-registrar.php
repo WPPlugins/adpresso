@@ -22,6 +22,27 @@ class Registrar {
 		} else {
 			add_action( 'init', [ $this, 'register_post_type' ] );
 		}
+
+		add_action( 'before_delete_post', [ $this, 'handle_ad_deletion' ], 10, 2 );
+	}
+
+	/**
+	 * Unassigns the ad from all groups when it is permanently deleted.
+	 *
+	 * @param int      $post_id Post ID.
+	 * @param \WP_Post $post    Post object.
+	 */
+	public function handle_ad_deletion( int $post_id, \WP_Post $post ): void {
+		if ( $post->post_type !== Constants::POST_TYPE_AD ) {
+			return;
+		}
+
+		$group_repo = adpresso_get_group_repository();
+		$groups     = $group_repo->find_by_contained_ad( $post_id, [ 'publish', 'draft', 'pending', 'private', 'future' ], false, true );
+
+		foreach ( $groups as $group_id ) {
+			$group_repo->remove_ad_from_group( $group_id, $post_id );
+		}
 	}
 
 	/**

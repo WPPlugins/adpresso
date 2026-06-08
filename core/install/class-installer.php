@@ -14,6 +14,7 @@ class Installer {
 	 */
 	public function hooks(): void {
 		register_activation_hook( ADPRESSO_FILE, [ $this, 'install' ] );
+		add_action( 'plugins_loaded', [ $this, 'check_for_updates' ] );
 	}
 
 	/**
@@ -22,11 +23,61 @@ class Installer {
 	public function install(): void {
 		$this->create_notification_table();
 		$this->create_import_log_table();
+		$this->create_cfp_log_table();
 		TrackingAdmin::activate();
+
+		update_option( 'adpresso_db_version', ADPRESSO_VERSION );
 	}
 
 	/**
-	 * Erstellt die Tabelle für das Import-Protokoll.
+	 * Prüft, ob die Version in den Dateien neuer ist als die in der Datenbank.
+	 * Falls ja: Update-Routine (install) starten.
+	 */
+	public function check_for_updates(): void {
+		$installed_version = get_option( 'adpresso_db_version', '0.0.0' );
+
+		if ( version_compare( $installed_version, ADPRESSO_VERSION, '<' ) ) {
+			$this->install();
+		}
+	}
+
+	/**
+	 * Creates the table for the CFP logs.
+	 *
+	 * @return void
+	 */
+	public function create_cfp_log_table(): void {
+		global $wpdb;
+
+		$table_name      = $wpdb->prefix . 'adpresso_cfp_logs';
+		$charset_collate = $wpdb->get_charset_collate();
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		dbDelta( "
+			CREATE TABLE $table_name (
+				id BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+				render_id VARCHAR(100) NOT NULL,
+				placement_id BIGINT(20) UNSIGNED NOT NULL,
+				ad_id BIGINT(20) UNSIGNED NOT NULL,
+				event_type VARCHAR(50) NOT NULL,
+				category VARCHAR(50) NOT NULL,
+				score INT(11) NOT NULL DEFAULT 0,
+				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+				PRIMARY KEY (id),
+				KEY render_id (render_id),
+				KEY placement_ad (placement_id, ad_id),
+				KEY event_type (event_type),
+				KEY created_at (created_at)
+			) $charset_collate;
+		" );
+	}
+
+	/**
+	 * Creates the table for the import protocol.
+	 *
+	 * @return void
 	 */
 	public function create_import_log_table(): void {
 		global $wpdb;

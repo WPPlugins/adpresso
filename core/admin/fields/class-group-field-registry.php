@@ -48,6 +48,7 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 				'options'       => [
 					'0' => [ 'label' => __( 'Sequence', 'adpresso' ), 'key' => 'default' ],
 					'1' => [ 'label' => __( 'Grid', 'adpresso' ), 'key' => 'grid' ],
+					'2' => [ 'label' => __( 'Slider', 'adpresso' ), 'key' => 'slider' ],
 				],
 				'box'           => Group_Output_Box::class,
 				'depends_on'    => [

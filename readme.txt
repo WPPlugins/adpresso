@@ -2,8 +2,8 @@
 Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
-Tested up to: 6.9
-Stable tag: 0.9.10
+Tested up to: 7.0
+Stable tag: 1.0.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -43,6 +43,7 @@ Managing your ads becomes smooth with a well-conceived UI that helps you maintai
 * A/B testing and split tests for ad optimization
 * Ad blocker counter and ad blocker shield
 * Privacy compliance
+* Advanced Ads auto-import
 
 **Auto Ad Injection**
 
@@ -72,14 +73,14 @@ Monitor impressions, clicks, and CTR directly inside WordPress. Analyze your ad 
 
 * Track impressions, clicks, and CTR in your WordPress backend
 * Analyze performance segmented by specific placements and groups
-* Active View Tracking [Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description) 
-* Google Analytics integration [Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)
+* Active View Tracking &#40;([Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
+* Google Analytics integration &#40;[Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
 
 **Privacy** 
 
 AdPresso supports multiple consent methods to ensure your ads are delivered in full compliance with privacy regulations, and integrates with popular consent plugins.
  
-* Content method auto-detection
+* Consent method auto-detection
 * Cookie consent 
 * TCF consent
 
@@ -112,7 +113,28 @@ If you have questions or need assistance with the free AdPresso plugin, we're he
 
 If you have an active AdPresso Pro license, you get a full year of premium support in addition to all updates. For dedicated and priority assistance, please reach out directly to our customer support team through your specific contact channel. Feel free to also use this channel for any pre-sale questions you may have.
 
+== Screenshots ==
+
+1. Track clicks, impressions, CTR, and active view rates to analyze performance statistics by ads, groups, or placements.
+2. Manage complex setups with many ads efficiently thanks to intuitive workflows and a scalable interface.
+3. Choose between 4 different ad types, including AdSense, affiliate banners, HTML5, or dummy ads for testing.
+4. Use flexible conditions to target your ads to specific user segments or content types.
+5. Insert ads automatically into your content, as background ads, or as sticky elements.
+
+
 == Changelog ==
+
+= 1.0.0 =
+- Feature: add Post List Placement (Pro)
+- Feature: add search bar to frontend placement admin bar
+- Feature: add slider group output type
+- Feature: add margin, positioning, and inline shortcode attributes
+- Improvement: add styling and tested version for WordPress 7.0
+- Improvement: optimize uninstall routine
+- Improvement: optimize styling, hints, notifications, and explanations
+- Improvement: add missing settings for Advanced Ads importer
+- Fix: skip image and dummy ads for privacy checks
+- Fix: correct group assignment in Advanced Ads importer
 
 = 0.9.10 =
 - Improvement: add specific TCF vendor check for privacy module (Pro)

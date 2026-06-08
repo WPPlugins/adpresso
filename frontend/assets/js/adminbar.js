@@ -76,9 +76,10 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		const isSkipped = exec.status === 'skipped';
 
 		// Check status.
+		const isManual = entry.badge && entry.badge.type === 'manual';
 		if ( isSkipped ) {
 			lines.push( `❌ SKIPPED: ${exec.skip_reason || entry.data.skip_reason || 'Condition check failed (Unknown reason)'}` );
-		} else if ( exec.status === 'success' && !hookFired && !liveStatus ) {
+		} else if ( exec.status === 'success' && !hookFired && !liveStatus && !isManual ) {
 			lines.push( `⚠️ WARNING: Output Hook did not fire!` );
 			lines.push( `   The placement is valid and active, but the theme hook` );
 			lines.push( `   was not called on this page.` );
@@ -236,14 +237,18 @@ document.addEventListener( 'DOMContentLoaded', () => {
 
 			li.append( el( 'span', 'candidate-title', `#${ad.id} ${ad.title}` ) );
 
-			if ( ad.reason ) {
-				let reasonText = ad.reason;
-				if ( !isRejected ) {
-					reasonText = reasonText.replace( ' -> Selected', '' );
-				}
+				if ( ad.reason ) {
+					let reasonText = ad.reason;
+					if ( !isRejected ) {
+						reasonText = reasonText.replace( ' -> Selected', '' );
+					}
 
-				li.append( el( 'span', 'candidate-reason', reasonText ) );
-			}
+					const reasonSpan = el( 'span', 'candidate-reason', reasonText );
+					if ( ad.status === 'selected' || ad.status === 'valid' ) {
+						reasonSpan.classList.add( 'is-success' );
+					}
+					li.append( reasonSpan );
+				}
 
 			if ( ad.edit_url ) {
 				li.append( createEditBtn( ad.edit_url, 'Edit Ad' ) );
@@ -291,13 +296,14 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			visualStatus = 'is-pending';
 		}
 
-		const isUnused = (exec.status === 'skipped') || (exec.status === 'success' && !hookFired);
+		const isManual = entry.badge && entry.badge.type === 'manual';
+		const isUnused = (exec.status === 'skipped') || (exec.status === 'success' && !hookFired && !isManual);
 
 		if ( exec.status === 'skipped' ) {
 			visualStatus = 'is-skipped';
 		} else if ( exec.status === 'error' ) {
 			visualStatus = 'is-error';
-		} else if ( exec.status === 'success' && !hookFired && exec.output_mode !== 'js' ) {
+		} else if ( exec.status === 'success' && !hookFired && exec.output_mode !== 'js' && !isManual ) {
 			// Warn when successfully processed but not fired.
 			visualStatus = 'is-warning';
 			li.classList.add( 'hook-not-fired' );
@@ -328,6 +334,72 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	};
 
 	// --- Execution ---
+	const renderSearch = () => {
+		const debugMenuRoot = document.querySelector( '#wp-admin-bar-adpresso-debug' );
+		const parentList = debugMenuRoot ? debugMenuRoot.querySelector( '.ab-submenu' ) : null;
+		if ( ! parentList ) {
+			return;
+		}
+
+		const wrap = el( 'div', 'adpresso-debug-search-wrap' );
+		const input = el( 'input' );
+		input.type = 'text';
+		input.placeholder = 'Search placements, ads or groups...';
+
+		input.addEventListener( 'input', ( e ) => {
+			const term = e.target.value.toLowerCase();
+			const items = parentList.querySelectorAll( '.adpresso-debug-item' );
+			const toggleUnusedBtn = document.getElementById( 'wp-admin-bar-adpresso-debug-toggle-placements' );
+
+			if ( term.length > 0 ) {
+				parentList.classList.add( 'is-searching' );
+				if ( toggleUnusedBtn ) {
+					toggleUnusedBtn.classList.add( 'adpresso-disabled' );
+					toggleUnusedBtn.style.opacity = '0.5';
+					toggleUnusedBtn.style.pointerEvents = 'none';
+				}
+			} else {
+				parentList.classList.remove( 'is-searching' );
+				if ( toggleUnusedBtn ) {
+					toggleUnusedBtn.classList.remove( 'adpresso-disabled' );
+					toggleUnusedBtn.style.opacity = '';
+					toggleUnusedBtn.style.pointerEvents = '';
+				}
+			}
+
+			items.forEach( item => {
+				const title = item.querySelector( '.adpresso-title' )?.textContent.toLowerCase() || '';
+				const payloadTitle = item.querySelector( '.adpresso-debug-payload span:not(.adpresso-group-info):not(.adpresso-skip-reason)' )?.textContent.toLowerCase() || '';
+				const candidateTitles = Array.from( item.querySelectorAll( '.candidate-title' ) ).map( t => t.textContent.toLowerCase() ).join( ' ' );
+
+				const matches = title.includes( term ) || payloadTitle.includes( term ) || candidateTitles.includes( term );
+
+				if ( term.length > 0 ) {
+					if ( matches ) {
+						item.style.removeProperty( 'display' );
+						item.classList.add( 'force-show' );
+					} else {
+						item.style.display = 'none';
+						item.classList.remove( 'force-show' );
+					}
+				} else {
+					item.style.removeProperty( 'display' );
+					item.classList.remove( 'force-show' );
+				}
+			} );
+
+			// Open the menu if searching
+			if ( term.length > 0 ) {
+				debugMenuRoot.classList.add( 'hover' );
+			}
+		} );
+
+		wrap.append( input );
+		parentList.prepend( wrap );
+	};
+
+	renderSearch();
+
 	Object.values( debugData ).forEach( entry => {
 		if ( entry && entry.uid ) {
 			updateDebugNode( entry );
@@ -341,7 +413,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 
 		// 1. Placement Status Updates (Processing, Skipped, Rendered, Fallback)
 		w.AdPresso.events.on( 'adpresso:debugStatusUpdate', ( e ) => {
-			const {placementId, status, reason, hookFired} = e.detail;
+			const {placementId, status, reason, hookFired, placementType} = e.detail;
 
 			console.log( `📨 AdminBar received PLACEMENT update: #${placementId} -> ${status}`, reason );
 
@@ -353,7 +425,9 @@ document.addEventListener( 'DOMContentLoaded', () => {
 				return;
 			}
 
-			if ( hookFired ) {
+			const isManual = placementType === 'manual';
+
+			if ( hookFired || isManual ) {
 				li.classList.remove( 'is-unused' );
 
 				const container = li.querySelector( '.adpresso-debug-container' );
@@ -384,13 +458,22 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			} else if ( status === 'rendered_fallback' ) {
 				// FALLBACK DETECTED!
 				li.classList.add( 'is-fallback' );
+				const header = li.querySelector( '.adpresso-debug-header' );
+				if ( header && ! header.querySelector( '.fallback-badge' ) ) {
+					const badge = el( 'span', 'adpresso-badge is-fallback-badge', 'Fallback' );
+					badge.style.backgroundColor = '#d63638';
+					badge.style.color = '#fff';
+					header.append( badge );
+				}
 			}
 
 			// Tooltip Update (append reason)
 			const container = li.querySelector( '.ab-item' );
 			if ( container ) {
 				let currentTitle = container.title || '';
-				container.title = `${currentTitle}\n[JS Live]: ${status.toUpperCase()} - ${reason}`;
+				if ( ! currentTitle.includes( `[JS Live]: ${status.toUpperCase()}` ) ) {
+					container.title = `${currentTitle}\n[JS Live]: ${status.toUpperCase()} - ${reason}`;
+				}
 			}
 		} );
 

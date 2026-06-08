@@ -6,6 +6,10 @@
 	function handleAdRendered( event ) {
 		const {adElement, adId, groupId, placementId} = event.detail;
 
+		if ( !adElement || adElement.nodeType !== 1 ) {
+			return;
+		}
+
 		const trackKey = `${placementId}-${adId}`;
 
 		if ( trackedImpressions.has( trackKey ) || adElement.hasAttribute('data-adpresso-tracked') ) {

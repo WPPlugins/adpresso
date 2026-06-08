@@ -65,6 +65,15 @@ class Footer implements PlacementTypeInterface {
 	}
 
 	/**
+	 * Mark, if the ad type needs to be rendered in the Frontend or backend.
+	 *
+	 * @return bool
+	 */
+	public function requires_js_rendering(): bool {
+		return false;
+	}
+
+	/**
 	 * True if the placement type should be wrapped in a container.
 	 * @return bool
 	 */

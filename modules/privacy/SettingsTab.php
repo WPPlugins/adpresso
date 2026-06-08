@@ -36,12 +36,12 @@ class SettingsTab extends AbstractSettingsTab {
 				'controlled_by'  => 'enable_module_' . $this->get_id(),
 				'initially_open' => true,
 			],
-			'cookies' => [
-				'title'          => __( 'Cookie Handling', 'adpresso' ),
-				'description'    => '',
-				'controlled_by'  => '',
-				'initially_open' => true,
-			],
+//			'cookies' => [
+//				'title'          => __( 'Cookie Handling', 'adpresso' ),
+//				'description'    => '',
+//				'controlled_by'  => '',
+//				'initially_open' => true,
+//			],
 		];
 	}
 
@@ -64,32 +64,32 @@ class SettingsTab extends AbstractSettingsTab {
 				'default'     => 0,
 				'section'     => 'gdpr',
 			],
-			'no_cookies'                       => [
-				'section'     => 'cookies',
-				'label'       => __( 'Prevent cookies at all', 'adpresso' ),
-				'description' => __( 'AdPresso won´t set any cookies. This will impact the functionality of the plugin', 'adpresso' ),
-				'type'        => 'toggle',
-				'default'     => '0',
-			],
-			'show_cookie_notices'              => [
-				'section'     => 'cookies',
-				'label'       => __( 'Mark cookie or privacy relevant features in AdPresso.', 'adpresso' ),
-				'description' => __( 'Features in AdPresso will be marked as privacy relevant and inform you in which whey they affect privacy.', 'adpresso' ),
-				'type'        => 'toggle',
-				'default'     => '0',
-			],
-			'update_profile_button'            => [
-				'section' => 'cookies',
-				'label'   => __( 'Update visitor profile', 'adpresso' ),
-				'text'    => __( 'Update visitor profile', 'adpresso' ),
-				'type'    => 'button',
-			],
-			'update_profile_login'             => [
-				'section' => 'cookies',
-				'label'   => __( 'Update visitor profile when user logs in or out', 'adpresso' ),
-				'type'    => 'toggle',
-				'default' => '0',
-			],
+//			'no_cookies'                       => [
+//				'section'     => 'cookies',
+//				'label'       => __( 'Prevent cookies at all', 'adpresso' ),
+//				'description' => __( 'AdPresso won´t set any cookies. This will impact the functionality of the plugin', 'adpresso' ),
+//				'type'        => 'toggle',
+//				'default'     => '0',
+//			],
+//			'show_cookie_notices'              => [
+//				'section'     => 'cookies',
+//				'label'       => __( 'Mark cookie or privacy relevant features in AdPresso.', 'adpresso' ),
+//				'description' => __( 'Features in AdPresso will be marked as privacy relevant and inform you in which whey they affect privacy.', 'adpresso' ),
+//				'type'        => 'toggle',
+//				'default'     => '0',
+//			],
+//			'update_profile_button'            => [
+//				'section' => 'cookies',
+//				'label'   => __( 'Update visitor profile', 'adpresso' ),
+//				'text'    => __( 'Update visitor profile', 'adpresso' ),
+//				'type'    => 'button',
+//			],
+//			'update_profile_login'             => [
+//				'section' => 'cookies',
+//				'label'   => __( 'Update visitor profile when user logs in or out', 'adpresso' ),
+//				'type'    => 'toggle',
+//				'default' => '0',
+//			],
 		];
 		$options['privacy_consent_method']   = [
 			'type'        => 'select',

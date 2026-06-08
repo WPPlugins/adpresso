@@ -288,8 +288,16 @@ class Group extends Entity {
 	 */
 	public function prepare_for_rest_response(): array {
 		$data        = parent::prepare_for_rest_response();
-		$type_object = $this->get_type_object();
-		$data['type']      = $type_object ? $type_object->get_label() : '';
+		$visible_ads = (int) ( $this->get_meta( 'visible_ads', 0 ) );
+		$data['type']      = match ( true ) {
+			$visible_ads === 1 => __( 'Single ', 'adpresso' ),
+			$visible_ads > 1 => match ( $this->get_meta( 'output', 'default' ) ) {
+				'slider' => __( 'Slider', 'adpresso' ),
+				'grid' => __( 'Grid', 'adpresso' ),
+				default => __( 'Sequence', 'adpresso' ),
+			},
+			default => __( 'Sequence', 'adpresso' ),
+		};
 		$data['shortcode'] = '[adpresso_group id="' . $this->get_id() . '"]';
 
 		$raw_ad_data      = $this->get_raw_ad_data();
@@ -299,7 +307,7 @@ class Group extends Entity {
 			count( $raw_ad_data ),
 			$random ? __( 'Random', 'adpresso' ) : __( 'Weighted', 'adpresso' )
 		);
-		$data['output']   = $data['meta_data']['output'] === '0' ? __( 'Sequence', 'adpresso' ) : __( 'Grid', 'adpresso' );
+		$data['output']   = $data['meta_data']['output'] === '0' || $data['meta_data']['output'] === 'default' ? __( 'Sequence', 'adpresso' ) : __( 'Grid', 'adpresso' );
 
 		$data['image']                         = SvgLoader::get( ADPRESSO_ABSPATH . $this->get_image(), [ 'class' => 'adpresso-icon-main' ] );
 		$data['preview']                       = null;
@@ -339,7 +347,8 @@ class Group extends Entity {
 		if ( empty( $ads_with_weights ) ) {
 			return [];
 		}
-		$ad_repo = adpresso_get_ad_repository();
+		$ad_repo      = adpresso_get_ad_repository();
+		$hydrated_ads = [];
 		foreach ( $ads_with_weights as $ad_id => $weight ) {
 			$ad = $ad_repo->get( $ad_id, false );
 			if ( ! $ad ) {

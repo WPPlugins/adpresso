@@ -128,10 +128,11 @@
 
 			// Tell the adminbar that the hook was fired.
 			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
-				placementId: this.placementId,
-				hookFired:   true,
-				status:      'initialized_js',
-				reason:      'Placeholder found in DOM.'
+				placementId:   this.placementId,
+				status:        'initialized_js',
+				reason:        'Placeholder found in DOM.',
+				placementType: this.config.placement_type,
+				hookFired:     true
 			} );
 
 			// Handle automatic refresh when privacy consent is granted after initial timeout.
@@ -177,18 +178,42 @@
 			}
 
 			this.status = 'processing';
-			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'processing_frontend', reason: 'Starting frontend checks...'} );
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+				placementId:   this.placementId,
+				status:        'processing_frontend',
+				reason:        'Starting frontend checks...',
+				placementType: this.config.placement_type
+			} );
 
 			try {
 				if ( AdPresso.privacy && typeof AdPresso.privacy.getEffectiveConsentDetails === 'function' ) {
-					if ( IS_DEBUG_MODE ) {
-						console.log( `AdPresso Controller [P#${this.placementId}]: Awaiting privacy consent details...` );
+					const allowedTypes = window.adpressoData?.privacyConfig?.allowed_privacy_types || [];
+					const isExceptionalType = allowedTypes.includes( this.itemConfig.type ) || allowedTypes.includes( this.itemConfig.type_slug );
+
+					if ( isExceptionalType ) {
+						if ( IS_DEBUG_MODE ) {
+							console.log( `AdPresso Controller [P#${this.placementId}]: Ad type "${this.itemConfig.type || this.itemConfig.type_slug}" is exempt from privacy consent.` );
+						}
+						this.consentInfo = {status: 'not_needed', reason: 'Ad type exempt from privacy', renderNPA: false};
+						AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+							placementId:   this.placementId,
+							status:        'consent-not_needed',
+							reason:        'Privacy: Ad type exempt from privacy',
+							placementType: this.config.placement_type,
+							hookFired:     true
+						} );
+					} else {
+						if ( IS_DEBUG_MODE ) {
+							console.log( `AdPresso Controller [P#${this.placementId}]: Awaiting privacy consent details...` );
+						}
+						this.consentInfo = await AdPresso.privacy.getEffectiveConsentDetails( this.config, this.itemConfig );
 					}
-					this.consentInfo = await AdPresso.privacy.getEffectiveConsentDetails( this.config, this.itemConfig );
+
 					AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
-						placementId: this.placementId,
-						status:      `consent-${this.consentInfo.status}`,
-						reason:      `Privacy: ${this.consentInfo.reason}`
+						placementId:   this.placementId,
+						status:        `consent-${this.consentInfo.status}`,
+						reason:        `Privacy: ${this.consentInfo.reason}`,
+						placementType: this.config.placement_type
 					} );
 					if ( IS_DEBUG_MODE ) {
 						console.log( `AdPresso Controller [P#${this.placementId}]: Consent details received:`, this.consentInfo );
@@ -210,6 +235,14 @@
 							if ( fallbackAds && fallbackAds.length > 0 ) {
 								this.adsToRenderConfigs = fallbackAds;
 								this.status = 'ready_to_render';
+
+								AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+									placementId:   this.placementId,
+									status:        'rendered_fallback',
+									reason:        'Privacy consent rejected. Rendering global privacy fallback.',
+									fallbackType:  'privacy_global',
+									placementType: this.config.placement_type
+								} );
 
 								AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
 									placementId:        this.placementId,
@@ -264,16 +297,20 @@
 					}
 
 					let fallbackConfig;
+					let fallbackSource = 'none';
 
 					const globalPrivacyFallback = window.adpressoData?.globalFallbacks?.privacy;
-					if (globalPrivacyFallback && globalPrivacyFallback.config) {
+					if (this.consentInfo?.status === 'rejected' && globalPrivacyFallback && globalPrivacyFallback.config) {
 						fallbackConfig = { ...globalPrivacyFallback.config, type_slug: globalPrivacyFallback.type };
+						fallbackSource = 'global_privacy';
 					} else {
 						fallbackConfig = this.config.fallback_item;
+						fallbackSource = 'placement_local';
 						if ( !fallbackConfig ) {
 							const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
 							if ( globalGeneralFallback && globalGeneralFallback.config ) {
 								fallbackConfig = { ...globalGeneralFallback.config, type_slug: globalGeneralFallback.type };
+								fallbackSource = 'global_general';
 							}
 						}
 					}
@@ -283,6 +320,13 @@
 
 						if ( selectedAds && selectedAds.length > 0 ) {
 							usingFallback = true;
+							AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+								placementId:   this.placementId,
+								status:        'rendered_fallback',
+								reason:        `Primary item failed. Using ${fallbackSource} fallback.`,
+								fallbackType:  fallbackSource,
+								placementType: this.config.placement_type
+							} );
 						}
 					}
 				}
@@ -326,15 +370,26 @@
 				return null;
 			}
 
+			let resumeFn;
 			// 2. Event for modules (Capping, etc.)
 			let adSelectionEventData = {
 				placementId: this.placementId,
 				controller:  this,
 				itemConfig:  itemConfig,
 				proceed:     true,
-				skipReason:  ''
+				skipReason:  '',
+				asyncValidation: false,
+				resume:          () => {
+					if ( resumeFn ) resumeFn();
+				}
 			};
 			AdPresso.events.dispatch( 'adpresso:beforeAdSelection', adSelectionEventData );
+
+			if ( adSelectionEventData.asyncValidation ) {
+				await new Promise( resolve => {
+					resumeFn = resolve;
+				} );
+			}
 
 			if ( !adSelectionEventData.proceed ) {
 				if ( IS_DEBUG_MODE ) {
@@ -356,14 +411,24 @@
 
 		skipProcessing( reason = 'Skipped by controller' ) {
 			this.status = 'skipped';
-			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'skipped', reason: reason} );
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+				placementId:   this.placementId,
+				status:        'skipped',
+				reason:        reason,
+				placementType: this.config.placement_type
+			} );
 			AdPresso.events.dispatch( 'adpresso:placementSkipped', {placementId: this.placementId, reason: reason, controller: this} );
 			this.removePlaceholder();
 		}
 
 		markAsRendered( renderedCount = 0 ) {
 			this.status = 'rendered';
-			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'displayed_js', reason: `${renderedCount} Ad(s) rendered.`} );
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+				placementId:   this.placementId,
+				status:        'displayed_js',
+				reason:        `${renderedCount} Ad(s) rendered.`,
+				placementType: this.config.placement_type
+			} );
 			AdPresso.events.dispatch( 'adpresso:placementRendered', {placementId: this.placementId, renderedCount: renderedCount, controller: this} );
 		}
 
@@ -375,7 +440,12 @@
 
 		dispatchError( errorMessage ) {
 			this.status = 'error';
-			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {placementId: this.placementId, status: 'error', reason: errorMessage} );
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+				placementId:   this.placementId,
+				status:        'error',
+				reason:        errorMessage,
+				placementType: this.config?.placement_type
+			} );
 			AdPresso.events.dispatch( 'adpresso:placementError', {placementId: this.placementId, message: errorMessage, controller: this} );
 		}
 
@@ -399,8 +469,19 @@
 
 		renderFallback( fallbackType, data = {} ) {
 			this.status = 'rendered_fallback';
-			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', { /* data */} );
-			AdPresso.events.dispatch( 'adpresso:renderFallback', { /* data */} );
+			const reason = data.reason || `Rendering ${fallbackType} fallback.`;
+			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+				placementId: this.placementId,
+				status: 'rendered_fallback',
+				reason: reason,
+				fallbackType: fallbackType
+			} );
+			AdPresso.events.dispatch( 'adpresso:renderFallback', {
+				placementId: this.placementId,
+				fallbackType: fallbackType,
+				data: data,
+				controller: this
+			} );
 		}
 
 		refresh() {

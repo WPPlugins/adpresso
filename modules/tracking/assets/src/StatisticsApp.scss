@@ -10,7 +10,7 @@
 	width: 1.5em;
 }
 
-#adpresso-analytics-app-root  {
+#adpresso-analytics-app-root {
 
 	margin-bottom: 7em;
 
@@ -22,6 +22,7 @@
 		.adpresso-settings-heading {
 			flex: 0 0 auto;
 		}
+
 		.adpresso-analytics-filterbar {
 			display: flex;
 			align-items: center;
@@ -124,7 +125,14 @@
 		border: 0.12em solid grey;
 		border-radius: 0.4em;
 		margin: 2em 0;
-		max-height: 70vh;
+		height: 60vh;
+		display: flex;
+		flex-direction: column;
+
+		canvas {
+			flex-grow: 1;
+			min-height: 0;
+		}
 
 		.adpresso-analytics-metrictoggles {
 			margin-bottom: 1em;
@@ -157,6 +165,7 @@
 
 		td, th {
 			padding: 2em;
+
 			a {
 				color: $color-text;
 				padding: 0;
@@ -227,16 +236,20 @@
 		font-weight: 600;
 		font-size: 1.1em;
 	}
+
 	&__previous {
 		display: block;
 		font-size: 0.9em;
 		color: #666;
 	}
+
 	&__delta {
 		margin-left: 8px;
+
 		&.is-positive {
 			color: #28a745; // Grün
 		}
+
 		&.is-negative {
 			color: #dc3545; // Rot
 		}

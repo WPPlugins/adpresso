@@ -217,7 +217,7 @@ class SettingsPage extends Screen {
 			foreach ( $tab->get_options() as $key => $option ) {
 				add_settings_field(
 					$key,
-					$option['label'],
+					$option['label'] ?? '',
 					[ $this, 'render_settings_field' ],
 					$option_group,
 					$option['section'],

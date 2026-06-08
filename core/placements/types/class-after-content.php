@@ -41,6 +41,15 @@ class AfterContent implements PlacementTypeInterface {
 	}
 
 	/**
+	 * Mark, if the ad type needs to be rendered in the Frontend or backend.
+	 *
+	 * @return bool
+	 */
+	public function requires_js_rendering(): bool {
+		return false;
+	}
+
+	/**
 	 * @return int
 	 */
 	public function get_order(): int {

@@ -64,10 +64,12 @@ class FrontendAttributes {
 	 */
 	public static function for_item( Entity $ad, array $context = [] ): string {
 		$prefix = self::get_prefix();
+		$render_instance_id = wp_generate_uuid4();
 
 		// Item-ID for JS and Debugger
 		$attrs = [
 			"data-{$prefix}-item" => $ad->get_id(),
+			"data-{$prefix}-rid"  => $render_instance_id,
 		];
 
 		$tracking_globally = (bool) Settings::get_setting( 'enable_module_tracking', false );
