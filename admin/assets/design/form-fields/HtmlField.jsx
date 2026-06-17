@@ -9,6 +9,7 @@ const HtmlField = ( {field, value} ) => {
 			label={field.label}
 			help={field.description}
 			id={field.id}
+			className={field.depends_on ? 'adpresso-field-control__child' : undefined}
 		>
 			<div
 				id={field.html_id}

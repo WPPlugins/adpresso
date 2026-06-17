@@ -5,6 +5,7 @@ namespace AdPresso;
 use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Admin\Admin_Menu;
 use AdPresso\Admin\AdminNotices;
+use AdPresso\Admin\Ajax\DebugTokenAjaxHandler;
 use AdPresso\Admin\Ajax\GlobalSearchHandler;
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
 use AdPresso\Admin\Group_Metaboxes_Orchestrator;
@@ -55,6 +56,7 @@ use AdPresso\Infrastructure\Settings;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Notifications\Conditionals_Debug;
 use AdPresso\Notifications\Environments_Debug;
+use AdPresso\Notifications\Modules_Debug;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Placements\PlacementTypeRegistry;
@@ -180,6 +182,7 @@ class Plugin {
 			$this->hook( Adminbar_Handler::class );
 			$this->hook( Conditionals_Debug::class );
 			$this->hook( Environments_Debug::class );
+			$this->hook( Modules_Debug::class );
 		}
 		$this->hook( FrontendHooks::class );
 	}
@@ -288,6 +291,7 @@ class Plugin {
 		$this->hook( BulkActionsController::class );
 		$this->hook( GeneralController::class );
 		$this->hook( GlobalSearchHandler::class );
+		$this->hook( DebugTokenAjaxHandler::class );
 		$this->hook( Html5ExtractController::class );
 		do_action( 'adpresso_load_rest_controllers' );
 	}

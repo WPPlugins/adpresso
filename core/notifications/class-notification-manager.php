@@ -55,7 +55,7 @@ class NotificationManager {
 	 * @param array  $args    Configuration array.
 	 */
 	public function register( string $slug, string $message, array $args = [] ): void {
-		if ( ! current_user_can( \adpresso_get_capability() ) ) {
+		if ( ! current_user_can( \adpresso_get_capability() ) && ! $this->is_debug_token_active() ) {
 			return;
 		}
 
@@ -340,5 +340,18 @@ class NotificationManager {
 
 		<?php
 		echo '</div>';
+	}
+	/**
+	 * Checks if a valid debug token is provided in the request.
+	 *
+	 * @return bool
+	 */
+	protected function is_debug_token_active(): bool {
+		$token = $_GET['adpresso_token'] ?? '';
+		if ( empty( $token ) ) {
+			return false;
+		}
+
+		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 }

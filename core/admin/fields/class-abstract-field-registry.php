@@ -58,14 +58,6 @@ abstract class AbstractFieldRegistry {
 		);
 	}
 
-	/**
-	 * Get fields for a specific type, optionally including global base fields.
-	 *
-	 * @param string|null $type_id
-	 * @param bool        $include_global
-	 *
-	 * @return array
-	 */
 	public function get_fields_for_type( ?string $type_id = null, bool $include_global = false ): array {
 		$fields = $include_global ? $this->base_fields : [];
 
@@ -77,11 +69,25 @@ abstract class AbstractFieldRegistry {
 			$fields = array_merge( $fields, $this->type_fields[ $type_id ] );
 		}
 
+		return $fields;
+	}
+
+	/**
+	 * Get fields for a specific type, optionally including global base fields.
+	 *
+	 * @param string|null $type_id
+	 * @param bool        $include_global
+	 *
+	 * @return array
+	 */
+	public function get_fields_for_type_filtered( ?string $type_id = null, bool $include_global = false ): array {
+		$fields = $this->get_fields_for_type( $type_id, $include_global );
+
 		/**
 		 * Filters the list of fields for a specific placement type.
 		 *
-		 * @param array  $fields  Die Liste der Feld-Definitionen.
-		 * @param string $type_id Die ID des Placement-Typs (z.B. 'content').
+		 * @param array  $fields  The list of field definitions.
+		 * @param string $type_id The ID of the placement type (e.g. 'content').
 		 */
 		return apply_filters( 'adpresso_placement_type_fields', $fields, $type_id );
 	}

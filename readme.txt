@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
 Tested up to: 7.0
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -73,7 +73,7 @@ Monitor impressions, clicks, and CTR directly inside WordPress. Analyze your ad 
 
 * Track impressions, clicks, and CTR in your WordPress backend
 * Analyze performance segmented by specific placements and groups
-* Active View Tracking &#40;([Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
+* Active View Tracking &#40;[Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
 * Google Analytics integration &#40;[Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
 
 **Privacy** 
@@ -123,6 +123,14 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.1.0 =
+- Feature: add shortcode modal for ads and groups with positioning and inline output
+- Feature: add support level 3 mode
+- Improvement: detect cookie banner status changes for specific CMPs
+- Improvement: add privacy ignore option for ads
+- Improvement: enhance skip reason output in debug admin bar
+- Fix: open modal directly when clicking elements in the "Used In" column
 
 = 1.0.0 =
 - Feature: add Post List Placement (Pro)

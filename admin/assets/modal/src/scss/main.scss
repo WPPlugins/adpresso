@@ -52,6 +52,12 @@
 	transition: width 400ms ease, height 400ms ease, margin 400ms ease, max-width 400ms ease;
 	color: $color-text-active;
 
+	&.mode-shortcode {
+		height: auto;
+		min-height: min-content;
+		max-height: calc(100% - 158px);
+	}
+
 	//@media (max-width: 1300px) {
 	&.is-fullscreen {
 		margin: 0;

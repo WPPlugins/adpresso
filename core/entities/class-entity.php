@@ -468,7 +468,7 @@ abstract class Entity {
 
 		$links['shortcode'] = [
 			'key'     => 'usage',
-			'label'   => __( 'Copy Shortcode', 'adpresso' ),
+			'label'   => __( 'Shortcode', 'adpresso' ),
 			'action'  => 'copy_shortcode',
 			'variant' => 'button-active',
 		];

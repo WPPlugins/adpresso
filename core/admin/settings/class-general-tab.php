@@ -3,6 +3,7 @@
 namespace AdPresso\Admin\Settings\Tabs;
 
 use AdPresso\Constants;
+use AdPresso\DebugTokenManager;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Core\Tools\Importers\AdvancedAdsImporter;
 
@@ -76,6 +77,148 @@ class GeneralTab extends AbstractSettingsTab {
 	}
 
 	/**
+	 * Renders the debug token field with creation/revocation UI.
+	 *
+	 * @return void
+	 */
+	public static function render_debug_token_field(): void {
+		$token_info = DebugTokenManager::get_token_info();
+		?>
+		<div class="adpresso-debug-token-manager" style="margin-top: -10px;">
+			<div class="adpresso-debug-token-active" style="<?php echo $token_info ? '' : 'display: none;'; ?>">
+				<div class="adpresso-notification-box adpresso-success">
+					<strong><?php _e( 'Active Support Token:', 'adpresso' ); ?></strong>
+				</div>
+				<p>
+					<span class="adpresso-debug-token-expiry">
+						<?php if ( $token_info ) {
+							printf( __( 'Expires at: %s', 'adpresso' ), date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $token_info['expires_at'] ) );
+						} ?>
+					</span><br>
+					<span class="adpresso-debug-token-note-display">
+						<?php if ( $token_info && $token_info['note'] ) {
+							printf( __( 'Note: %s', 'adpresso' ), esc_html( $token_info['note'] ) );
+						} ?>
+					</span>
+				</p>
+				<div style="display: flex; gap: 5px; align-items: center; margin-bottom: 10px;">
+					<code class="adpresso-code" ><?php echo $token_info ? esc_attr( $token_info['token'] ) : ''; ?></code>
+					<button type="button" class="adpresso-btn adpresso-color-accent adpresso-btn-action adpresso-debug-token-copy">
+						<?php _e( 'Copy', 'adpresso' ); ?>
+					</button>
+				</div>
+				<button type="button" class="adpresso-btn adpresso-color-primary adpresso-btn-action adpresso-debug-token-revoke">
+					<?php _e( 'Deactivate Token', 'adpresso' ); ?>
+				</button>
+			</div>
+
+			<div class="adpresso-debug-token-create-ui" style="<?php echo $token_info ? 'display: none;' : ''; ?>">
+				<label for="adpresso_debug_token_note" style="display: block; margin-bottom: 5px;"><?php _e( 'Note (optional)', 'adpresso' ); ?></label>
+				<div style="display: flex; gap: 10px; align-items: center;">
+					<div>
+						<input type="text" id="adpresso_debug_token_note" placeholder="<?php esc_attr_e( 'e.g. Support Case #123', 'adpresso' ); ?>" class="adpresso-input">
+					</div>
+					<button type="button" class="adpresso-btn adpresso-btn-action adpresso-color-accent adpresso-debug-token-create">
+						<?php _e( 'Create Debug Token', 'adpresso' ); ?>
+					</button>
+				</div>
+				<p class="description" style="margin-top: 10px;">
+					<?php _e( 'Creates a secure, 72-hour access token for support representatives.', 'adpresso' ); ?>
+				</p>
+			</div>
+		</div>
+		<script>
+			document.addEventListener( 'DOMContentLoaded', function () {
+				const createBtn = document.querySelector( '.adpresso-debug-token-create' );
+				const revokeBtn = document.querySelector( '.adpresso-debug-token-revoke' );
+				const copyBtn = document.querySelector( '.adpresso-debug-token-copy' );
+
+				if ( createBtn ) {
+					createBtn.addEventListener( 'click', function () {
+						const noteInput = document.getElementById( 'adpresso_debug_token_note' );
+						const note = noteInput ? noteInput.value : '';
+
+						createBtn.disabled = true;
+						const originalText = createBtn.textContent;
+						createBtn.textContent = '<?php _e( 'Creating...', 'adpresso' ); ?>';
+
+						const formData = new FormData();
+						formData.append( 'action', 'adpresso_create_debug_token' );
+						formData.append( 'note', note );
+						formData.append( '_ajax_nonce', '<?php echo wp_create_nonce( 'adpresso_debug_token' ); ?>' );
+
+						fetch( ajaxurl, {
+							method: 'POST',
+							body:   formData
+						} )
+							.then( response => response.json() )
+							.then( response => {
+								if ( response.success ) {
+									location.reload();
+								} else {
+									alert( 'Error: ' + response.data );
+									createBtn.disabled = false;
+									createBtn.textContent = originalText;
+								}
+							} )
+							.catch( error => {
+								alert( 'Error: ' + error );
+								createBtn.disabled = false;
+								createBtn.textContent = originalText;
+							} );
+					} );
+				}
+
+				if ( revokeBtn ) {
+					revokeBtn.addEventListener( 'click', function () {
+						if ( !confirm( '<?php _e( 'Are you sure you want to deactivate the token?', 'adpresso' ); ?>' ) ) {
+							return;
+						}
+
+						revokeBtn.disabled = true;
+						const originalText = revokeBtn.textContent;
+						revokeBtn.textContent = '<?php _e( 'Deactivating...', 'adpresso' ); ?>';
+
+						const formData = new FormData();
+						formData.append( 'action', 'adpresso_revoke_debug_token' );
+						formData.append( '_ajax_nonce', '<?php echo wp_create_nonce( 'adpresso_debug_token' ); ?>' );
+
+						fetch( ajaxurl, {
+							method: 'POST',
+							body:   formData
+						} )
+							.then( () => {
+								location.reload();
+							} )
+							.catch( error => {
+								alert( 'Error: ' + error );
+								revokeBtn.disabled = false;
+								revokeBtn.textContent = originalText;
+							} );
+					} );
+				}
+
+				if ( copyBtn ) {
+					copyBtn.addEventListener( 'click', function () {
+						const tokenInput = document.querySelector( '.adpresso-debug-token-value' );
+						if ( tokenInput ) {
+							tokenInput.select();
+							document.execCommand( 'copy' );
+
+							const originalText = copyBtn.textContent;
+							copyBtn.textContent = '<?php _e( 'Copied!', 'adpresso' ); ?>';
+							setTimeout( () => {
+								copyBtn.textContent = originalText;
+							}, 2000 );
+						}
+					} );
+				}
+			} );
+		</script>
+		<?php
+	}
+
+	/**
 	 * All options for the General tab.
 	 *
 	 * @return array
@@ -86,7 +229,7 @@ class GeneralTab extends AbstractSettingsTab {
 		$wp_debug   = defined( 'WP_DEBUG' ) && WP_DEBUG === true;
 
 		$options = [
-			'frontend_prefix'     => [
+			'frontend_prefix'        => [
 				'section'     => 'output',
 				'label'       => __( 'CSS Prefix', 'adpresso' ),
 				'type'        => 'text',
@@ -95,7 +238,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'required'    => true,
 				'placeholder' => Util::build_frontend_prefix(),
 			],
-			'target_blank'        => [
+			'target_blank'           => [
 				'section'       => 'output',
 				'label'         => __( 'Open Ad Links in a New Tab', 'adpresso' ),
 				'type'          => 'toggle',
@@ -103,7 +246,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'default'       => '0',
 				'description'   => __( 'Add the target="_blank" attribute to your ad links to open them in a new tab by default. You can adjust this setting for each ad separately.', 'adpresso' ),
 			],
-			'add_link_attributes' => [
+			'add_link_attributes'    => [
 				'section'       => 'output',
 				'label'         => __( 'Add Link Attributes ', 'adpresso' ),
 				'type'          => 'checkbox_button_group',
@@ -116,7 +259,7 @@ class GeneralTab extends AbstractSettingsTab {
 					'1' => [ 'key' => 'add_nofollow', 'label' => __( 'No Follow', 'adpresso' ), 'default' => '1' ],
 				],
 			],
-			'linkbase'            => [
+			'linkbase'               => [
 				'section'       => 'output',
 				'label'         => __( 'Linkbase', 'adpresso' ),
 				'type'          => 'text',
@@ -126,14 +269,13 @@ class GeneralTab extends AbstractSettingsTab {
 				'premium'       => true,
 				'description'   => __( 'Set a base URL for all cloaked links generated by AdPresso. This can be useful for maintaining consistent link structure across your site.', 'adpresso' ),
 			],
-			'debug_mode'          => [
+			'debug_mode'             => [
 				'section'       => 'admin',
 				'label'         => __( 'Debug Mode', 'adpresso' ),
 				'type'          => 'button_group',
 				'html_class'    => 'adpresso-color-dark',
 				'sanitize_type' => 'key',
 				'default'       => $wp_debug ? '2' : '1',
-				'value'         => $wp_debug ? '2' : '1',
 
 				'description' => sprintf(
 				/* translators: %s is the hint that WP_DEBUG is active */
@@ -144,10 +286,23 @@ class GeneralTab extends AbstractSettingsTab {
 					'0' => [ 'key' => '0', 'label' => __( 'Disabled', 'adpresso' ), 'disabled' => $wp_debug ],
 					'1' => [ 'key' => '1', 'label' => __( 'Level 1: Admin Bar', 'adpresso' ), 'disabled' => $wp_debug ],
 					'2' => [ 'key' => '2', 'label' => __( 'Level 2: Log and Console', 'adpresso' ) ],
-					//					'3' => [ 'key' => '3', 'label' => __( 'Level 3: External Access', 'adpresso' ) ],
+					'3' => [ 'key' => '3', 'label' => __( 'Level 3: Support Token', 'adpresso' ) ],
 				],
 			],
-			'debug_mode_user'     => [
+			'debug_token_management' => [
+				'section'    => 'admin',
+				'label'      => __( 'Support Access', 'adpresso' ),
+				'type'       => 'callback',
+				'callback'   => [ self::class, 'render_debug_token_field' ],
+				'depends_on' => [
+					[
+						'field_id' => 'debug_mode',
+						'operator' => 'is',
+						'value'    => '3',
+					],
+				],
+			],
+			'debug_mode_user'        => [
 				'section'       => 'admin',
 				'label'         => 'Safe Debugging',
 				'type'          => 'toggle',
@@ -162,7 +317,7 @@ class GeneralTab extends AbstractSettingsTab {
 					],
 				],
 			],
-			'uninstall_keep_data' => [
+			'uninstall_keep_data'    => [
 				'section'       => 'admin',
 				'label'         => __( 'Keep Ad Setup Data', 'adpresso' ),
 				'type'          => 'toggle',

@@ -118,6 +118,8 @@ const ModalApp = () => {
 					context={modalConfig.context}
 					closeModal={closeModal}
 					setModalTitle={setModalTitle}
+					setIsFullscreen={setIsFullscreen}
+					isFullscreen={isFullscreen}
 				/>
 			)}
 		</Modal>

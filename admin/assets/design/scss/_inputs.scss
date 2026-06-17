@@ -30,6 +30,7 @@
 
 	&:disabled {
 		cursor: not-allowed;
+		background-color: $color-divider;
 	}
 }
 .adpresso-hierarchy-item,

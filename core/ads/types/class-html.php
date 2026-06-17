@@ -229,15 +229,25 @@ class Html implements AdTypeInterface {
 				'default'       => '0',
 			];
 			$fields[] = [
-				'id'          => 'privacy_tcf_vendor',
-				'type'        => 'token_select',
-				'label'       => __( 'TCF Vendor', 'adpresso' ),
-				'description' => __( 'Select the IAB Vendor required for this ad to run.', 'adpresso' ),
-				'options_callback'      => [ PrivacyService::class, 'get_tcf_vendor_list_options' ],
-				'default'     => '0',
-				'isSingle'    => true,
-				'disabled'    => $show_premium_upsells || ! $tcf,
+				'id'          => 'privacy_status',
+				'type'        => 'html-content',
+				'label'       => __( 'Selected mode', 'adpresso' ),
+				'description' => '',
+				'html'        => $this->render_privacy_status( $privacy, $method ),
 				'depends_on'  => [
+					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
+				],
+			];
+			$fields[] = [
+				'id'               => 'privacy_tcf_vendor',
+				'type'             => 'token_select',
+				'label'            => __( 'TCF Vendor', 'adpresso' ),
+				'description'      => __( 'Select the IAB Vendor required for this ad to run.', 'adpresso' ),
+				'options_callback' => [ PrivacyService::class, 'get_tcf_vendor_list_options' ],
+				'default'          => '0',
+				'isSingle'         => true,
+				'disabled'         => $show_premium_upsells || ! $tcf,
+				'depends_on'       => [
 					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
 				],
 			];
@@ -286,5 +296,60 @@ class Html implements AdTypeInterface {
 				update_post_meta( $post_id, Constants::META_PREFIX . $id, $sanitized_value );
 			}
 		}
+	}
+
+	/**
+	 * Renders the privacy status box.
+	 *
+	 * @param $privacy
+	 * @param $method
+	 *
+	 * @return string
+	 */
+	private function render_privacy_status( $privacy, $method ): string {
+		if ( ! $privacy ) {
+			return '';
+		}
+
+		$content = match ( $method ) {
+			'automatic' => [
+				'title' => __( 'Automatic detection', 'adpresso' ),
+				'text'  => __( 'AdPresso automatically detects TCF or consent plugins. You can optionally set a specific Vendor or Service ID here.', 'adpresso' ),
+			],
+			'tcf' => [
+				'title' => __( 'IAB TCF', 'adpresso' ),
+				'text'  => __( 'In TCF mode you can optionally select a specific IAB Vendor. The Service ID field is disabled because TCF uses standardized vendor IDs.', 'adpresso' ),
+			],
+			'plugin_mode' => [
+				'title' => __( 'Consent Plugins (Borlabs, etc.)', 'adpresso' ),
+				'text'  => __( 'In Consent plugin mode you can optionally select a specific Service ID or slug. The TCF Vendor field is disabled as plugins use custom identifiers.', 'adpresso' ),
+			],
+			'custom_cookie' => [
+				'title' => __( 'Cookie', 'adpresso' ),
+				'text'  => __( 'Both ID fields are disabled because the Cookie method does not require ad-specific identifiers.', 'adpresso' ),
+			],
+			default => null,
+		};
+
+		if ( ! $content ) {
+			return '';
+		}
+
+		$settings_url = admin_url( 'admin.php?page=adpresso&tab=privacy' );
+		$link_text    = __( 'Change global privacy settings', 'adpresso' );
+
+		return sprintf(
+			'<div class="adpresso-notification-box">
+						<div>
+						<strong>%1$s:</strong>
+						%2$s
+						<a href="%3$s" target="_blank">%4$s</a>
+						</div>
+					</div>',
+			esc_html( $content['title'] ),
+			esc_html( $content['text'] ),
+			esc_url( $settings_url ),
+			esc_html( $link_text )
+		);
 	}
 }

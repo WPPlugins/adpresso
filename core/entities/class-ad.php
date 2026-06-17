@@ -56,6 +56,9 @@ class Ad extends Entity {
 
 		if ( adpresso_fs()->is_premium() && $this->get_meta( 'display_only_once', false ) ) {
 			if ( Ad_Rendered_Tracker::get()->is_rendered( $this->get_id() ) ) {
+				$this->is_backend_valid = false;
+				$this->skip_reason      = __( 'Display limit reached (only once).', 'adpresso' );
+
 				return false;
 			}
 		}
@@ -141,6 +144,7 @@ class Ad extends Entity {
 			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
 			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
 			$this->frontend_config_data['privacy_custom_service_id'] = $this->get_meta( 'privacy_custom_service_id', '' );
+			$this->frontend_config_data['ignore_privacy']            = (bool) $this->get_meta( 'ignore_privacy_settings', 0 );
 		}
 
 		/**

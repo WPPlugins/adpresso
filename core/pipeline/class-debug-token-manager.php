@@ -17,8 +17,11 @@ class DebugTokenManager {
 	/** @var string Option-Name for the support note. */
 	public const OPTION_NOTE = 'adpresso_debug_token_note';
 
+	/** @var string Option-Name for the raw token (only for UI display). */
+	public const OPTION_RAW = 'adpresso_debug_token_raw';
+
 	/**
-	 * Creates a new, unique support token, stores its hash, and returns the raw token.
+	 * Creates a new, unique support token, stores its hash and raw version, and returns the raw token.
 	 *
 	 * @param string $note           A note (e.g. "Support-case #12345").
 	 * @param int    $duration_hours Validity time in hours (Default: 72).
@@ -33,6 +36,7 @@ class DebugTokenManager {
 		$expires_at = time() + ( $duration_hours * HOUR_IN_SECONDS );
 
 		update_option( self::OPTION_HASH, $hashed_token, 'no' );
+		update_option( self::OPTION_RAW, $raw_token, 'no' );
 		update_option( self::OPTION_EXPIRES, $expires_at, 'no' );
 		update_option( self::OPTION_NOTE, sanitize_text_field( $note ), 'no' );
 
@@ -70,6 +74,7 @@ class DebugTokenManager {
 	 */
 	public static function revoke_token(): void {
 		delete_option( self::OPTION_HASH );
+		delete_option( self::OPTION_RAW );
 		delete_option( self::OPTION_EXPIRES );
 		delete_option( self::OPTION_NOTE );
 	}
@@ -77,11 +82,12 @@ class DebugTokenManager {
 	/**
 	 * Fetches information about the active support token.
 	 *
-	 * @return array|null Array with ['expires_at' => int, 'note' => string] or null.
+	 * @return array|null Array with ['expires_at' => int, 'note' => string, 'token' => string] or null.
 	 */
 	public static function get_token_info(): ?array {
 		$expires_at = get_option( self::OPTION_EXPIRES );
 		$note       = get_option( self::OPTION_NOTE );
+		$raw_token  = get_option( self::OPTION_RAW );
 
 		if ( empty( $expires_at ) ) {
 			return null;
@@ -90,6 +96,7 @@ class DebugTokenManager {
 		return [
 			'expires_at' => (int) $expires_at,
 			'note'       => (string) $note,
+			'token'      => (string) $raw_token,
 		];
 	}
 

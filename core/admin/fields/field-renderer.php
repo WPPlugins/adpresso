@@ -20,11 +20,30 @@ class FieldRenderer {
 		$type      = $field['type'] ?? 'text';
 		$view_path = ADPRESSO_ABSPATH . 'views/admin/fields/' . $type . '.php';
 
+		$id              = $field['id'] ?? '';
+		$wrapper_classes = [ 'adpresso-field-wrapper' ];
+		$dependency_json = wp_json_encode( $field['depends_on'] ?? '' );
+		if ( isset( $field['depends_on'] ) && is_array( $field['depends_on'] ) ) {
+			$wrapper_classes = array_merge( $wrapper_classes, self::check_dependency( $field ) );
+		}
+
+		if ( $type === 'callback' ) {
+			?>
+			<div id="adpresso_wrapper_<?php echo esc_attr( $id ); ?>" class="<?php echo esc_attr( implode( ' ', $wrapper_classes ) ); ?>" <?php echo $dependency_json ? sprintf( ' data-dependency-config="%s"', esc_attr( $dependency_json ) ) : ''; ?>>
+				<?php
+				if ( ! empty( $field['callback'] ) && is_callable( $field['callback'] ) ) {
+					call_user_func( $field['callback'], $field );
+				}
+				?>
+			</div>
+			<?php
+			return;
+		}
+
 		if ( ! file_exists( $view_path ) ) {
 			return;
 		}
 
-		$id    = $field['id'] ?? '';
 		$name  = $field['name'] ?? ( $field['id'] ?? '' );
 		$value = $field['value'] ?? '';
 		$html  = $field['html'] ?? '';
@@ -60,12 +79,7 @@ class FieldRenderer {
 		$rows            = absint( $field['rows'] ?? '10' );
 		$columns         = absint( $field['columns'] ?? '80' );
 		$current_editor  = $field['editor_type'] ?? 'text';
-		$wrapper_classes = [ 'adpresso-field-wrapper' ];
 		$section_premium = $field['section_config']['premium'] ?? false;
-		$dependency_json = wp_json_encode( $field['depends_on'] ?? '' );
-		if ( isset( $field['depends_on'] ) && is_array( $field['depends_on'] ) ) {
-			$wrapper_classes = array_merge( $wrapper_classes, self::check_dependency( $field ) );
-		}
 
 		do_action( 'adpresso/settings/field/' . $id . '/before', $field );
 		?>

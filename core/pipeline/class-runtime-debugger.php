@@ -41,6 +41,11 @@ class RuntimeDebugger {
 			return;
 		}
 
+		// Enable Admin Bar for Level 3 (Support Token) even if not logged in.
+		if ( self::$level === 3 && ! is_user_logged_in() ) {
+			add_filter( 'show_admin_bar', '__return_true' );
+		}
+
 		add_action( 'wp', [ self::class, 'reset_logs' ], 4 );
 		add_action( 'admin_bar_menu', [ self::class, 'setup_admin_bar_debug_nodes' ], 99 );
 		add_filter( 'body_class', [ self::class, 'add_debug_body_class' ] );
@@ -61,6 +66,10 @@ class RuntimeDebugger {
 	 * @return bool
 	 */
 	private static function debug_mode_active_for_user(): bool {
+		if ( self::$level === 3 ) {
+			return true;
+		}
+
 		$only_admin = Settings::get_setting( 'debug_mode_user', false );
 		if ( $only_admin && ! current_user_can( apply_filters( 'adpresso_debug_mode_user_cap', 'manage_options' ) ) ) {
 			return false;
@@ -175,13 +184,14 @@ class RuntimeDebugger {
 			$tab     = $item instanceof Group ? 'groups' : 'ads';
 			$item_id = $item->get_id();
 			$payload = [
-				'type'        => $item instanceof Group ? 'group' : 'ad',
-				'id'          => $item_id,
-				'title'       => $item->get_title(),
-				'status'      => $item->is_backend_valid ? 'valid' : 'invalid',
-				'checks'      => $item->backend_checks ?? [],
-				'skip_reason' => $item->skip_reason ?? '',
-				'edit_url'    => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=%s&action=edit&entity_type=%s&entity_id=%s', $tab, $tab, $item_id ) ),
+				'type'           => $item instanceof Group ? 'group' : 'ad',
+				'id'             => $item_id,
+				'title'          => $item->get_title(),
+				'status'         => $item->is_backend_valid ? 'valid' : 'invalid',
+				'checks'         => $item->backend_checks ?? [],
+				'skip_reason'    => $item->skip_reason ?? '',
+				'ignore_privacy' => (bool) $item->get_meta( 'ignore_privacy_settings', 0 ),
+				'edit_url'       => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=%s&action=edit&entity_type=%s&entity_id=%s', $tab, $tab, $item_id ) ),
 			];
 
 			if ( $item instanceof Group ) {
@@ -403,6 +413,7 @@ class RuntimeDebugger {
 			'href'   => '#',
 			'meta'   => [ 'class' => 'adpresso-debug-toggle-placements-button' ],
 		] );
+
 		$wp_admin_bar->add_node( [ 'id' => 'adpresso-debug-separator', 'parent' => 'adpresso-debug', 'title' => '-', 'meta' => [ 'class' => 'adpresso-debug-separator' ] ] );
 	}
 }

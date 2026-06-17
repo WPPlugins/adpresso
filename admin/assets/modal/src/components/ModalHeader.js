@@ -8,7 +8,7 @@ import PreIcon from '../../../design/icons/PreIcon';
 import FullScreenIcon from '../../../design/icons/FullScreenIcon';
 import FullScreenCloseIcon from '../../../design/icons/FullScreenCloseIcon';
 
-const ModalHeader = ( {entityData, onTitleChange, onNavigate, onClose, isPrevDisabled, isNextDisabled, onNavigateBack, previousEntity, onRefresh, setIsFullscreen, isFullscreen} ) => {
+const ModalHeader = ( {entityData, onTitleChange, onNavigate, onClose, isPrevDisabled, isNextDisabled, onNavigateBack, previousEntity, onRefresh, setIsFullscreen, isFullscreen, showFullscreen = true} ) => {
 	const [title, setTitle] = useState( entityData.title || '' );
 
 	// Effect to update the local title state if the entity changes (e.g., via prev/next navigation)
@@ -68,13 +68,15 @@ const ModalHeader = ( {entityData, onTitleChange, onNavigate, onClose, isPrevDis
 			</div>
 
 			<div className="adpresso-modal-navigation">
-				<Button
-					icon={isFullscreen ? <FullScreenCloseIcon /> : <FullScreenIcon />}
-					variant="primary"
-					className="adpresso-square-btn adpresso-color-button-secondary-invert"
-					label={isFullscreen ? __('Exit fullscreen', 'adpresso') : __('Fullscreen', 'adpresso')}
-					onClick={() => setIsFullscreen(v => !v)}
-				/>
+				{showFullscreen && (
+					<Button
+						icon={isFullscreen ? <FullScreenCloseIcon /> : <FullScreenIcon />}
+						variant="primary"
+						className="adpresso-square-btn adpresso-color-button-secondary-invert"
+						label={isFullscreen ? __('Exit fullscreen', 'adpresso') : __('Fullscreen', 'adpresso')}
+						onClick={() => setIsFullscreen(v => !v)}
+					/>
+				)}
 				<Button
 					icon={<CloseIcon />}
 					variant="primary"

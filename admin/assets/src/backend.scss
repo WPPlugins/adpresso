@@ -816,6 +816,10 @@ tr:target, tr.setting-field-highlight {
 	display: flex;
 	font-size: $font-size;
 
+	a {
+		color: $color-primary;
+	}
+
 	> p {
 		margin: 0;
 	}

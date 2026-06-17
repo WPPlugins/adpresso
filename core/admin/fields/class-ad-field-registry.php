@@ -17,6 +17,42 @@ use AdPresso\Infrastructure\Settings;
  */
 class AdFieldRegistry extends AbstractFieldRegistry {
 
+	public function get_fields_for_type( ?string $type_id = null, bool $include_global = false ): array {
+		$fields = parent::get_fields_for_type( $type_id, $include_global );
+
+		if ( $type_id === 'html' ) {
+			foreach ( $fields as &$field ) {
+				if ( ( $field['id'] ?? '' ) === 'ignore_privacy_settings' ) {
+					$field['depends_on'] = [
+						[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
+					];
+				}
+			}
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Get fields for a specific type, optionally including global base fields.
+	 *
+	 * @param string|null $type_id
+	 * @param bool        $include_global
+	 *
+	 * @return array
+	 */
+	public function get_fields_for_type_filtered( ?string $type_id = null, bool $include_global = false ): array {
+		$fields = $this->get_fields_for_type( $type_id, $include_global );
+
+		/**
+		 * Filters the list of fields for a specific ad type.
+		 *
+		 * @param array  $fields  The list of field definitions.
+		 * @param string $type_id The ID of the ad type (e.g. 'html').
+		 */
+		return apply_filters( 'adpresso_ad_type_fields', $fields, $type_id );
+	}
+
 	/**
 	 * Registers the default fields for ads.
 	 *
@@ -194,6 +230,14 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'description'   => __( 'Optional inline CSS for individual styling.', 'adpresso' ),
 				'placeholder'   => __( 'e.g., "ad-123"', 'adpresso' ),
 				'box'           => Layout_Box::class,
+			],
+			[
+				'id'            => 'ignore_privacy_settings',
+				'label'         => __( 'Ignore Privacy Settings', 'adpresso' ),
+				'type'          => 'toggle',
+				'sanitize_type' => 'uint',
+				'default'       => '0',
+				'box'           => Ad_Content_Box::class,
 			],
 			[
 				'id'            => 'custom_ad_code',

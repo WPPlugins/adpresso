@@ -109,10 +109,63 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		return lines.join( '\n' );
 	};
 
+	const getReasonBadgeData = ( status, reason, hookFired = true ) => {
+		if ( ! status || status === 'valid' || status === 'rendered' || status === 'displayed_js' ) {
+			return null;
+		}
+
+		// Hook wasn't fired
+		if ( status === 'success' && ! hookFired ) {
+			return { label: 'Not Triggered', class: 'reason-not-triggered' };
+		}
+
+		if ( status === 'success' ) {
+			return null;
+		}
+
+		const r = ( reason || '' ).toLowerCase();
+
+		if ( status === 'consent-rejected' || r.includes( 'privacy' ) || r.includes( 'consent' ) ) {
+			return { label: 'Privacy', class: 'reason-privacy' };
+		}
+		if ( r.includes( 'draft' ) ) {
+			return { label: 'Draft', class: 'reason-draft' };
+		}
+		if ( r.includes( 'limit reached' ) || r.includes( 'only once' ) || r.includes( 'invalid' ) ) {
+			return { label: 'Once', class: 'reason-limit' };
+		}
+		if ( r.includes( 'no item' ) || r.includes( 'no ad found' ) ) {
+			return { label: 'No Item', class: 'reason-no-item' };
+		}
+		if ( r.includes( 'adblock' ) ) {
+			return { label: 'AdBlock', class: 'reason-adblock' };
+		}
+		if ( r.includes( 'condition' ) || r.includes( 'evaluator' ) ) {
+			return { label: 'Conditions', class: 'reason-conditions' };
+		}
+		if ( r.includes( 'not triggered' ) || r.includes( 'hook did not fire' ) ) {
+			return { label: 'Not Triggered', class: 'reason-not-triggered' };
+		}
+		if ( r.includes( 'context' ) || r.includes( 'archive' ) ) {
+			return { label: 'Context', class: 'reason-skipped' };
+		}
+
+		if ( reason ) {
+			return { label: 'Skipped', class: 'reason-skipped' };
+		}
+
+		if ( status === 'skipped' ) {
+			return { label: 'Skipped', class: 'reason-skipped' };
+		}
+
+		return null;
+	};
+
 	// --- Render Components ---
-	const renderHeader = ( entry ) => {
+	const renderHeader = ( entry, li ) => {
 		const header = el( 'div', 'adpresso-debug-header' );
 		const virtual = !entry.db_id;
+		const exec = entry.execution || {};
 
 		// 1. ID & Title
 		if ( virtual ) {
@@ -123,7 +176,16 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		}
 
 		// 2. Badges
-		const exec = entry.execution || {};
+		const hookFired = hasHookFired( entry );
+		const reasonBadge = getReasonBadgeData( exec.status, entry.payload?.skip_reason || exec.skip_reason, hookFired );
+		if ( reasonBadge ) {
+			const b = el( 'span', `adpresso-badge ${reasonBadge.class}`, reasonBadge.label );
+			const displayReason = entry.payload?.skip_reason || exec.skip_reason;
+			if ( displayReason ) {
+				b.title = displayReason;
+			}
+			header.append( b );
+		}
 
 		// A. Placement Type Badge (Header, Content, Footer...)
 		if ( entry.badge && entry.badge.type && !virtual ) {
@@ -131,10 +193,22 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			header.append( el( 'span', `adpresso-badge type-${typeClass}`, entry.badge.label || entry.badge.type ) );
 		}
 
-		// B. Output Mode Badge
+		// B. Privacy Badge
+		if ( exec.status && exec.status.includes( 'consent-rejected' ) && ! reasonBadge ) {
+			header.append( el( 'span', 'adpresso-badge is-privacy-blocked', 'Privacy Blocked' ) );
+		}
+
+		if ( entry.payload && entry.payload.ignore_privacy ) {
+			header.append( el( 'span', 'adpresso-badge is-privacy-ignored', 'Privacy Ignored' ) );
+		}
+
+		// C. Output Mode Badge
 		if ( exec.output_mode ) {
-			const mode = exec.output_mode.toUpperCase();
-			header.append( el( 'span', `adpresso-badge is-${exec.output_mode}`, mode ) );
+			const isUnused = li && li.classList.contains( 'is-unused' );
+			if ( ! isUnused ) {
+				const mode = exec.output_mode.toUpperCase();
+				header.append( el( 'span', `adpresso-badge is-${exec.output_mode}`, mode ) );
+			}
 		}
 
 		// C. Trigger Badge (Shortcode/Block)
@@ -285,7 +359,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		container.innerHTML = '';
 		container.className = 'ab-item adpresso-debug-container';
 		container.title = buildTooltip( entry );
-		li.classList.remove( 'is-skipped', 'is-error', 'is-success', 'is-warning', 'hook-not-fired' );
+		li.classList.remove( 'is-skipped', 'is-error', 'is-success', 'is-warning', 'hook-not-fired', 'is-rejected-triggered' );
 
 		let visualStatus = 'is-success'; // Default
 		const exec = entry.execution || {};
@@ -297,26 +371,30 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		}
 
 		const isManual = entry.badge && entry.badge.type === 'manual';
-		const isUnused = (exec.status === 'skipped') || (exec.status === 'success' && !hookFired && !isManual);
+		const isUnused = ( ( exec.status === 'skipped' || exec.status?.includes( 'rejected' ) ) && ! hookFired && ! isManual ) || ( exec.status === 'success' && ! hookFired && ! isManual );
 
-		if ( exec.status === 'skipped' ) {
-			visualStatus = 'is-skipped';
+		if ( exec.status === 'skipped' || ( exec.status && exec.status.includes( 'rejected' ) ) ) {
+			if ( hookFired || isManual ) {
+				visualStatus = 'is-rejected-triggered';
+			} else {
+				visualStatus = 'is-skipped';
+			}
 		} else if ( exec.status === 'error' ) {
 			visualStatus = 'is-error';
-		} else if ( exec.status === 'success' && !hookFired && exec.output_mode !== 'js' && !isManual ) {
+		} else if ( exec.status === 'success' && ! hookFired && exec.output_mode !== 'js' && ! isManual ) {
 			// Warn when successfully processed but not fired.
 			visualStatus = 'is-warning';
 			li.classList.add( 'hook-not-fired' );
 		}
 
-		if ( isUnused ) {
+		if ( isUnused || ( isManual && ! hookFired ) ) {
 			li.classList.add( 'is-unused' );
 		}
 
 		li.classList.add( visualStatus );
 
 		// Rendering
-		container.append( renderHeader( entry ) );
+		container.append( renderHeader( entry, li ) );
 
 		if ( entry.payload ) {
 			const plNode = renderPayload( entry.payload );
@@ -428,7 +506,9 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			const isManual = placementType === 'manual';
 
 			if ( hookFired || isManual ) {
-				li.classList.remove( 'is-unused' );
+				if ( ! isManual || hookFired ) {
+					li.classList.remove( 'is-unused' );
+				}
 
 				const container = li.querySelector( '.adpresso-debug-container' );
 				if ( container ) {
@@ -438,12 +518,49 @@ document.addEventListener( 'DOMContentLoaded', () => {
 				}
 			}
 
-			// Update Class
-			li.classList.remove( 'is-pending', 'is-success', 'is-error', 'is-skipped', 'is-fallback' );
+			if ( status ) {
+				// Update status badge in the header
+				const header = li.querySelector( '.adpresso-debug-header' );
+				if ( header ) {
+					// Remove existing reason/privacy badges
+					header.querySelectorAll( '.reason-privacy, .reason-draft, .reason-limit, .reason-no-item, .reason-adblock, .reason-conditions, .reason-not-triggered, .reason-skipped, .is-privacy-blocked' ).forEach( b => b.remove() );
 
-			if ( status === 'skipped' ) {
+					const hookFiredNow = hookFired || ( li && ! li.classList.contains( 'hook-not-fired' ) );
+					const reasonBadgeData = getReasonBadgeData( status, reason, hookFiredNow );
+					if ( reasonBadgeData ) {
+						const b = el( 'span', `adpresso-badge ${reasonBadgeData.class}`, reasonBadgeData.label );
+						if ( reason ) {
+							b.title = reason;
+						}
+						header.prepend( b );
+					} else if ( status.includes( 'consent-rejected' ) ) {
+						const privacyBadge = el( 'span', 'adpresso-badge is-privacy-blocked', 'Privacy Blocked' );
+						header.prepend( privacyBadge );
+					}
+				}
+			}
+
+		// Update Class
+		li.classList.remove( 'is-pending', 'is-success', 'is-error', 'is-skipped', 'is-fallback', 'is-rejected-triggered' );
+
+		if ( status === 'skipped' || ( status && status.includes( 'rejected' ) ) ) {
+			const hookFiredNow = hookFired || ( li && ! li.classList.contains( 'hook-not-fired' ) );
+			if ( hookFiredNow || isManual ) {
+				li.classList.add( 'is-rejected-triggered' );
+			} else {
 				li.classList.add( 'is-skipped' );
-				// Update the reason in the title.
+			}
+				// Update skip reason in payload
+				const skipReasonSpan = li.querySelector( '.adpresso-skip-reason' );
+				if ( skipReasonSpan && reason ) {
+					skipReasonSpan.textContent = `Skip reason: ${reason}`;
+				} else if ( reason ) {
+					// add span if it's not there already
+					const payload = li.querySelector( '.adpresso-debug-payload' );
+					if ( payload ) {
+						payload.append( el( 'span', 'adpresso-skip-reason', `Skip reason: ${reason}` ) );
+					}
+				}
 				const titleSpan = li.querySelector( '.adpresso-title' );
 				if ( titleSpan ) {
 					titleSpan.style.textDecoration = 'line-through';

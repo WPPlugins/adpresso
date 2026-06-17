@@ -146,10 +146,15 @@ class PrivacyService {
 		// Exception: Image and Dummy ads can run without JS rendering (SSR),
 		// as they typically do not load external scripts or set tracking pixels
 		// that would require consent.
+		// Also allow ads that have the "Ignore Privacy Settings" toggle enabled.
 		$allowed_privacy_types = apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] );
 
 		if ( $item instanceof Ad ) {
 			$item_type = $item->get_type();
+			if ( (bool) $item->get_meta( 'ignore_privacy_settings', 0 ) ) {
+				RuntimeDebugger::add_server_error_log_entry( "Privacy: Ad #{$item->get_id()} has 'ignore_privacy_settings' enabled. Allowing SSR." );
+				return false;
+			}
 		} elseif ( $item instanceof Group ) {
 			$all_ads_are_safe = true;
 			if ( method_exists( $item, 'get_valid_ads' ) ) {
@@ -161,7 +166,8 @@ class PrivacyService {
 				foreach ( $valid_ads as $ad_in_group ) {
 					if ( $ad_in_group instanceof Ad ) {
 						$ad_type_slug = $ad_in_group->get_type();
-						if ( ! in_array( $ad_type_slug, $allowed_privacy_types, true ) ) {
+						$ignore_privacy = (bool) $ad_in_group->get_meta( 'ignore_privacy_settings', 0 );
+						if ( ! $ignore_privacy && ! in_array( $ad_type_slug, $allowed_privacy_types, true ) ) {
 							$all_ads_are_safe = false;
 							break;
 						}
@@ -175,10 +181,10 @@ class PrivacyService {
 			}
 
 			if ( ! $all_ads_are_safe ) {
-				RuntimeDebugger::add_server_error_log_entry( 'Privacy: Forcing JS for Group #{$item->get_id()} in Placement #{$placement->get_id()} due to Privacy Module (contains non-safe ad types).' );
+				RuntimeDebugger::add_server_error_log_entry( "Privacy: Forcing JS for Group #{$item->get_id()} in Placement #{$placement->get_id()} due to Privacy Module (contains non-safe ad types)." );
 				return true;
 			}
-			// All ads in the group are of allowed types, so we do not force JS rendering.
+			// All ads in the group are of allowed types or ignore privacy, so we do not force JS rendering.
 			return false;
 		} else {
 			return false;

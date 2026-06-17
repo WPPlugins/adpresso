@@ -81,6 +81,19 @@ const UsedInCell = ( {usedInData} ) => {
 
 	const {placements = [], groups = []} = usedInData;
 
+	const handleEntityClick = ( e, type, id ) => {
+		e.preventDefault();
+		const openModalEvent = new CustomEvent( 'adpresso:openEditModal', {
+			bubbles: true,
+			detail:  {
+				entityType: type,
+				entityId:   id
+			}
+		} );
+
+		document.body.dispatchEvent( openModalEvent );
+	};
+
 	return (
 		<div className="adpresso-cell-used-in">
 			{placements.length > 0 && (
@@ -89,7 +102,9 @@ const UsedInCell = ( {usedInData} ) => {
 					<ul>
 						{placements.map( placement => (
 							<li key={`placement-${placement.id}`}>
-								<a href={placement.edit_link}>{placement.title} (#{placement.id})</a>
+								<a href={placement.edit_link} onClick={( e ) => handleEntityClick( e, 'placements', placement.id )}>
+									{placement.title} (#{placement.id})
+								</a>
 							</li>
 						) )}
 					</ul>
@@ -101,7 +116,9 @@ const UsedInCell = ( {usedInData} ) => {
 					<ul>
 						{groups.map( group => (
 							<li key={`group-${group.id}`}>
-								<a href={group.edit_link}>{group.title} (#{group.id})</a>
+								<a href={group.edit_link} onClick={( e ) => handleEntityClick( e, 'groups', group.id )}>
+									{group.title} (#{group.id})
+								</a>
 							</li>
 						) )}
 					</ul>
@@ -136,13 +153,13 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 
 		const handleCopyText = ( textToCopy, e ) => {
 
-			// AdPresso.events.dispatch('adpresso:openModal', {
-			// 		mode: 'shortcode',
-			// 		context: {
-			// 			entityType: 'ads', // oder 'groups', 'placements'
-			// 			entityId: item.id
-			// 		}
-			// });
+			AdPresso.events.dispatch('adpresso:openModal', {
+					mode: 'shortcode',
+					context: {
+						entityType: 'ads', // 'groups', 'placements'
+						entityId: item.id
+					}
+			});
 			if ( e ) {
 				e.preventDefault();
 			}
@@ -217,7 +234,14 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 												onAction( 'duplicate', item );
 												break;
 											case 'copy_shortcode':
-												handleCopyText( item.shortcode, e );
+												AdPresso.events.dispatch('adpresso:openModal', {
+														mode: 'shortcode',
+														context: {
+															entityType: currentTab,
+															entityId: item.id,
+															navigableIds: window.adpressoAdmin?.navigableIds || []
+														}
+												});
 												break;
 										}
 									};
@@ -329,20 +353,36 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 						return '';
 					}
 				case 'shortcode':
-					if ( !item.shortcode ) {
+					if ( ! item.shortcode ) {
 						return '';
 					}
+
+					const handleShortcodeClick = ( e ) => {
+						e.preventDefault();
+						AdPresso.events.dispatch( 'adpresso:openModal', {
+							mode:    'shortcode',
+							context: {
+								entityType:   currentTab,
+								entityId:     item.id,
+								navigableIds: window.adpressoAdmin?.navigableIds || []
+							}
+						} );
+					};
 
 					return (
 						<span
 							className="adpresso-shortcode-cell adpresso-tooltip-wrapper"
-							onClick={( e ) => handleCopyText( item.shortcode, e )}
-							style={{display: 'inline-flex', alignItems: 'center', gap: '6px', cursor: 'pointer'}}
+							style={{display: 'inline-flex', alignItems: 'center', gap: '6px'}}
 						>
-							<code className="adpresso-code">
+							<code className="adpresso-code" onClick={handleShortcodeClick} style={{cursor: 'pointer'}}>
 							 	{item.shortcode}
 							</code>
-							<span className="adpresso-copy-icon-wrapper" style={{display: 'flex', opacity: 0.7}} title={__( 'Copy to clipboard', 'adpresso' )}>
+							<span
+								className="adpresso-copy-icon-wrapper"
+								style={{display: 'flex', opacity: 0.7, cursor: 'pointer'}}
+								title={__( 'Copy to clipboard', 'adpresso' )}
+								onClick={( e ) => handleCopyText( item.shortcode, e )}
+							>
 							 	<CopyIcon width="14" height="14" color="#004F66"/>
 							</span>
 						</span>

@@ -188,11 +188,11 @@
 			try {
 				if ( AdPresso.privacy && typeof AdPresso.privacy.getEffectiveConsentDetails === 'function' ) {
 					const allowedTypes = window.adpressoData?.privacyConfig?.allowed_privacy_types || [];
-					const isExceptionalType = allowedTypes.includes( this.itemConfig.type ) || allowedTypes.includes( this.itemConfig.type_slug );
+					const isExceptionalType = allowedTypes.includes( this.itemConfig.type ) || allowedTypes.includes( this.itemConfig.type_slug ) || !!this.itemConfig.ignore_privacy;
 
 					if ( isExceptionalType ) {
 						if ( IS_DEBUG_MODE ) {
-							console.log( `AdPresso Controller [P#${this.placementId}]: Ad type "${this.itemConfig.type || this.itemConfig.type_slug}" is exempt from privacy consent.` );
+							console.log( `AdPresso Controller [P#${this.placementId}]: Ad "${this.itemConfig.name || this.itemConfig.type}" is exempt from privacy consent.` );
 						}
 						this.consentInfo = {status: 'not_needed', reason: 'Ad type exempt from privacy', renderNPA: false};
 						AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {

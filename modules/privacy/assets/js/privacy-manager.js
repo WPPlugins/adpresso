@@ -68,7 +68,16 @@ window.AdPresso = window.AdPresso || {};
 
 		if ( isDefinitiveUserOrCMPDecision || newStatus === 'unknown' ) {
 			try {
-				sessionStorage.setItem( SESSION_CACHE_KEY, JSON.stringify( currentConsentDetails ) );
+				const detailsToStore = {...currentConsentDetails};
+				// TCF Data is often huge and contains circular references or functions in some implementations.
+				// We strip it for sessionStorage to avoid errors and save space, as it's re-fetched anyway if needed.
+				if ( detailsToStore.tcfData ) {
+					detailsToStore.tcfData = {
+						eventStatus: detailsToStore.tcfData.eventStatus,
+						gdprApplies: detailsToStore.tcfData.gdprApplies
+					};
+				}
+				sessionStorage.setItem( SESSION_CACHE_KEY, JSON.stringify( detailsToStore ) );
 				if ( IS_DEBUG_MODE ) {
 					console.log( `AdPresso Privacy: Definitive state '${newStatus}' (source: ${source}) written to sessionStorage.` );
 				}
@@ -125,17 +134,15 @@ window.AdPresso = window.AdPresso || {};
 			if ( tcData.eventStatus === 'tcloaded' || tcData.eventStatus === 'useractioncomplete' || tcData.eventStatus === null ) {
 				tcfListenerHasFiredRelevantEvent = true; // Received a relevant event
 				if ( IS_DEBUG_MODE ) {
-					console.log( 'AdPresso Privacy (TCF): Received tcData', tcData );
-				}
-
-				// TCF API can call 'removeEventListener' with either the callback itself or an ID.
-				// We use the callback reference here.
-				if ( window.__tcfapi && tcfApiListenerCallback ) {
-					try { window.__tcfapi( 'removeEventListener', 2, tcfApiListenerCallback ); } catch ( e ) {}
+					console.log( `AdPresso Privacy (TCF): Received tcData (Event: ${tcData.eventStatus})`, tcData );
 				}
 
 				if ( typeof tcData.gdprApplies === 'boolean' && !tcData.gdprApplies ) {
 					updateConsentState( 'not_needed', 'tcf', 'GDPR does not apply per TCF.' );
+					// In this case we can stop listening.
+					if ( window.__tcfapi && tcfApiListenerCallback ) {
+						try { window.__tcfapi( 'removeEventListener', 2, tcfApiListenerCallback ); } catch ( e ) {}
+					}
 					return;
 				}
 
@@ -454,9 +461,46 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		if ( IS_DEBUG_MODE ) {
-			console.log( 'AdPresso Privacy: Starting late consent watcher (Polling)...' );
+			console.log( 'AdPresso Privacy: Starting late consent watcher (Polling & Event Listeners)...' );
 		}
 
+		// --- Event Listeners for common CMPs ---
+
+		// Borlabs Cookie
+		document.addEventListener( 'borlabs-cookie-consent-saved', ( e ) => {
+			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Borlabs event "borlabs-cookie-consent-saved" detected.', e.detail );
+			checkPluginConsent();
+		} );
+
+		// Complianz
+		document.addEventListener( 'cmplz_status_change', ( e ) => {
+			if ( IS_DEBUG_MODE ) console.log( `AdPresso Privacy: Complianz event "cmplz_status_change" detected: ${e.detail}` );
+			checkPluginConsent();
+		} );
+
+		// Cookiebot
+		window.addEventListener( 'CookiebotOnAccept', () => {
+			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Cookiebot event "CookiebotOnAccept" detected.' );
+			checkPluginConsent();
+		} );
+		window.addEventListener( 'CookiebotOnDecline', () => {
+			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Cookiebot event "CookiebotOnDecline" detected.' );
+			checkPluginConsent();
+		} );
+
+		// CookieNotice
+		document.addEventListener( 'cookie-notice-closed', () => {
+			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Cookie Notice event "cookie-notice-closed" detected.' );
+			checkPluginConsent();
+		} );
+
+		// Real Cookie Banner
+		document.addEventListener( 'rcb_consent_updated', () => {
+			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: RCB event "rcb_consent_updated" detected.' );
+			checkPluginConsent();
+		} );
+
+		// Polling as fallback
 		lateConsentWatcherTimer = setInterval( () => {
 			let stateChanged = false;
 
@@ -470,10 +514,9 @@ window.AdPresso = window.AdPresso || {};
 
 			if ( currentConsentDetails.status === 'accepted' || currentConsentDetails.status === 'partial' ) {
 				if ( IS_DEBUG_MODE ) {
-					console.log( 'AdPresso Privacy: Late consent detected by watcher. Stopping watcher.' );
+					console.log( 'AdPresso Privacy: Positive consent detected by watcher.' );
 				}
-				clearInterval( lateConsentWatcherTimer );
-				lateConsentWatcherTimer = null;
+				// We no longer stop the watcher here, as we want to continue listening for potential changes/revocations.
 			}
 		}, 1000 );
 	}
@@ -576,6 +619,9 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		if ( currentConsentDetails.status !== 'accepted' && currentConsentDetails.status !== 'partial' && currentConsentDetails.status !== 'not_needed' ) {
+			startLateConsentWatcher();
+		} else if ( privacyConfig.consent_method === 'automatic' || privacyConfig.consent_method === 'plugin_mode' ) {
+			// Even if already accepted, we start the watcher to listen for changes (e.g. user revoking consent)
 			startLateConsentWatcher();
 		}
 	}

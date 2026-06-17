@@ -18,10 +18,30 @@ class Adminbar_Handler {
 	 */
 	public function hooks(): void {
 		$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications' ) );
-		if ( ! is_admin() && is_admin_bar_showing() && current_user_can( 'manage_options' ) && ! $disable_admin_notifications ) {
-			add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
-			add_action( 'admin_bar_menu', [ $this, 'add_admin_bar_menu' ], 100 );
+		if ( ! is_admin() && is_admin_bar_showing() && ! $disable_admin_notifications ) {
+			if ( current_user_can( 'manage_options' ) || $this->is_debug_token_active() ) {
+				add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
+				add_action( 'admin_bar_menu', [ $this, 'add_admin_bar_menu' ], 100 );
+			}
 		}
+	}
+
+	/**
+	 * Checks if a valid debug token is provided in the request.
+	 *
+	 * @return bool
+	 */
+	protected function is_debug_token_active(): bool {
+		$token = $_GET['adpresso_token'] ?? '';
+		if ( empty( $token ) ) {
+			return false;
+		}
+
+		if ( ! class_exists( '\AdPresso\DebugTokenManager' ) ) {
+			return false;
+		}
+
+		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 
 	/**

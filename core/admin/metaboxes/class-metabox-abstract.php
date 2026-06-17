@@ -54,15 +54,12 @@ abstract class AbstractMetaboxHandler {
 	 * @return array
 	 */
 	public function get_fields( Entity $entity ): array {
-		$registry   = Util::get_field_registry( $entity );
-		$type_id    = $this->get_entity_type( $entity );
-		$all_fields = array_merge(
-			$registry->get_base_fields(),
-			$registry->get_fields_for_type( $type_id )
-		);
-		$relevant   = [];
+		$registry = Util::get_field_registry( $entity );
+		$type_id  = $this->get_entity_type( $entity );
+		$fields   = $registry->get_fields_for_type_filtered( $type_id, true );
+		$relevant = [];
 
-		foreach ( $all_fields as $field ) {
+		foreach ( $fields as $field ) {
 			if ( isset( $field['box'] ) && $field['box'] === static::class ) {
 				$relevant[] = FieldNormalizer::normalize( $field );
 			}

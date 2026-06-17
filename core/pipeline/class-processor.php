@@ -61,10 +61,16 @@ class AdPipelineProcessor {
 				$is_feed = ! empty( $context['is_archive'] ) || ! empty( $context['is_search'] ) || ! empty( $context['is_home'] );
 
 				if ( ! $is_feed ) {
+					$reason = __( 'Context Hard-Block: Post List placements only run on feed/archive pages.', 'adpresso' );
 					RuntimeDebugger::add_log_entry( $placement_id, [
-						'id'     => $placement_id,
-						'status' => 'skipped',
-						'reason' => 'Context Hard-Block: Post List placements only run on feed/archive pages.',
+						'id'        => $placement_id,
+						'execution' => [
+							'status'      => 'skipped',
+							'skip_reason' => $reason,
+						],
+						'payload'   => [
+							'skip_reason' => $reason,
+						],
 					] );
 					continue;
 				}
@@ -97,6 +103,10 @@ class AdPipelineProcessor {
 			$snapshot                            = RuntimeDebugger::build_snapshot( $placement );
 			$snapshot['execution']['status']     = 'skipped';
 			$snapshot['execution']['hook_fired'] = false;
+			$snapshot['execution']['skip_reason'] = $placement->skip_reason;
+			if ( $snapshot['payload'] ) {
+				$snapshot['payload']['skip_reason'] = $placement->skip_reason;
+			}
 			RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
 			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Skipping - Placement itself is not backend valid. Reason: " . $placement->skip_reason );
 
@@ -111,8 +121,10 @@ class AdPipelineProcessor {
 
 		if ( ! $item->can_be_displayed() ) {
 			$item->is_backend_valid = false;
-			$item->skip_reason      = 'Display limit reached or item invalid.';
-			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Item #{$item->get_id()} blocked by can_be_displayed()." );
+			if ( empty( $item->skip_reason ) ) {
+				$item->skip_reason = __( 'Display limit reached or item invalid.', 'adpresso' );
+			}
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Item #{$item->get_id()} blocked by can_be_displayed(). Reason: {$item->skip_reason}" );
 		}
 
 		$is_item_valid          = ( $item->is_backend_valid );
@@ -187,10 +199,15 @@ class AdPipelineProcessor {
 			}
 
 			if ( ! $is_item_valid && empty( $config['fallback_item'] ) ) {
-				$placement->skip_reason              = 'Item invalid and no fallback.';
+				$reason                              = $item->skip_reason ?: 'Item invalid and no fallback.';
+				$placement->skip_reason              = $reason;
 				$snapshot                            = RuntimeDebugger::build_snapshot( $placement, $item );
 				$snapshot['execution']['status']     = 'skipped';
 				$snapshot['execution']['hook_fired'] = false;
+				$snapshot['execution']['skip_reason'] = $reason;
+				if ( $snapshot['payload'] ) {
+					$snapshot['payload']['skip_reason'] = $reason;
+				}
 				RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
 
 				return null;
@@ -272,11 +289,16 @@ class AdPipelineProcessor {
 				}
 			} else {
 				if ( RuntimeDebugger::is_active( 1 ) ) {
-					$placement->skip_reason               = __( 'SSR rendering failed. Empty content.', 'adpresso' );
+					$reason                               = __( 'SSR rendering failed. Empty content.', 'adpresso' );
+					$placement->skip_reason               = $reason;
 					$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
 					$snapshot['execution']['status']      = 'skipped';
 					$snapshot['execution']['output_mode'] = 'ssr';
 					$snapshot['execution']['hook_fired']  = false;
+					$snapshot['execution']['skip_reason'] = $reason;
+					if ( $snapshot['payload'] ) {
+						$snapshot['payload']['skip_reason'] = $reason;
+					}
 
 					RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
 				}

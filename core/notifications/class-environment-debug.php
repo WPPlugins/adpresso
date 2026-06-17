@@ -13,11 +13,29 @@ class Environments_Debug {
 	 * @return void
 	 */
 	public function hooks(): void {
-		if ( ! is_admin_bar_showing() || ! current_user_can( 'manage_options' ) ) {
+		if ( ! is_admin_bar_showing() ) {
+			return;
+		}
+
+		if ( ! current_user_can( 'manage_options' ) && ! $this->is_debug_token_active() ) {
 			return;
 		}
 
 		add_action( 'wp', [ $this, 'register_environment_info' ] );
+	}
+
+	/**
+	 * Checks if a valid debug token is provided in the request.
+	 *
+	 * @return bool
+	 */
+	protected function is_debug_token_active(): bool {
+		$token = $_GET['adpresso_token'] ?? '';
+		if ( empty( $token ) ) {
+			return false;
+		}
+
+		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 
 	/**
