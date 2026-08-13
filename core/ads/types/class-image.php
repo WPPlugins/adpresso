@@ -97,7 +97,10 @@ class Image implements AdTypeInterface {
 	 */
 	public function get_frontend_config( Ad $ad ): array {
 		$image_id   = $ad->get_meta( 'image_id', null );
-		$target_url = $ad->get_meta( 'target_url', '#' );
+		$target_url = LinkHandler::get_final_url( $ad );
+		if ( $target_url === '' ) {
+			$target_url = '#';
+		}
 
 		if ( ! $image_id || ! wp_attachment_is_image( $image_id ) ) {
 			return [];
@@ -213,7 +216,7 @@ class Image implements AdTypeInterface {
 			$custom_ad_code = wp_kses_post( $custom_ad_code );
 		}
 
-		$wrapped_content = LinkHandler::wrap( $ad, $img_tag, $item_attributes );
+		$wrapped_content = LinkHandler::wrap( $ad, $img_tag, $item_attributes, ! empty( $context['is_inline_output'] ) );
 		$content         = $wrapped_content . $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );

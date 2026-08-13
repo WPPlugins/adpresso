@@ -4,10 +4,10 @@ namespace AdPresso\Fields;
 
 use AdPresso\Admin\Metaboxes\Ad_Assignment_Box;
 use AdPresso\Admin\Metaboxes\Ad_Content_Box;
-use AdPresso\Admin\Metaboxes\Ad_Scheduling_Box;
 use AdPresso\Admin\Metaboxes\Ad_Type_Box;
 use AdPresso\Admin\Metaboxes\Ad_URL_Box;
 use AdPresso\Admin\Metaboxes\Layout_Box;
+use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Settings;
@@ -186,8 +186,23 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'default'       => 0,
 				'label'         => __( 'Single Appearance', 'adpresso' ),
 				'description'   => __( 'Ensures this ad is delivered only once per page.', 'adpresso' ),
-				'box'           => Layout_Box::class,
+				'box'           => Scheduling_Frequency_Box::class,
 				'premium'       => $show_premium_upsells,
+			],
+			[
+				'id'                  => 'max_impressions_shortcut',
+				'type'                => 'max_impressions',
+				'label'               => __( 'Impression Limit', 'adpresso' ),
+				'description'         => __( 'Limit how many times a visitor sees this ad within a time period.', 'adpresso' ),
+				'default'             => [ 'enabled' => false, 'count' => 3, 'period_amount' => 1, 'period_unit' => 'day', 'cooldown_minutes' => 0 ],
+				'show_enabled_toggle' => true,
+				// Scheduling_Frequency_Box::save() already writes this meta key itself before
+				// delegating to the generic per-field loop; without a real sanitize_type the
+				// loop's fallback (getString()) sees a non-scalar value and stomps it back to
+				// an empty string. 'array:key' keeps the generic pass a harmless no-op re-write.
+				'sanitize_type'       => 'array:key',
+				'box'                 => Scheduling_Frequency_Box::class,
+				'premium'             => $show_premium_upsells,
 			],
 			[
 				'id'            => 'margin',
@@ -279,10 +294,23 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'box'           => Ad_Assignment_Box::class,
 			],
 			[
-				'id'    => 'schedule_period',
-				'type'  => 'schedule_period',
-				'label' => __( 'Set the active period for this ad', 'adpresso' ),
-				'box'   => Ad_Scheduling_Box::class,
+				'id'            => 'scheduling_enabled',
+				'type'          => 'toggle',
+				'label'         => __( 'Show Scheduling Options', 'adpresso' ),
+				'description'   => __( 'Limit this ad to an active period, specific weekdays, and/or specific hours of the day.', 'adpresso' ),
+				'sanitize_type' => 'uint',
+				'default'       => 0,
+				'box'           => Scheduling_Frequency_Box::class,
+			],
+			[
+				'id'            => 'schedule_period',
+				'type'          => 'schedule_period',
+				'sanitize_type' => 'none',
+				'label'         => __( 'Set the active period for this ad', 'adpresso' ),
+				'box'           => Scheduling_Frequency_Box::class,
+				'depends_on'    => [
+					[ 'field_id' => 'scheduling_enabled', 'operator' => 'is', 'value' => '1' ],
+				],
 			],
 			[
 				'id'            => 'schedule_days',
@@ -299,15 +327,22 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 					'6' => [ 'label' => __( 'Sun', 'adpresso' ), 'key' => 'sun', 'className' => 'adpresso-color-primary' ],
 				],
 				'default'       => [ 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ],
-				'box'           => Ad_Scheduling_Box::class,
+				'box'           => Scheduling_Frequency_Box::class,
 				'premium'       => $show_premium_upsells,
+				'depends_on'    => [
+					[ 'field_id' => 'scheduling_enabled', 'operator' => 'is', 'value' => '1' ],
+				],
 			],
 			[
-				'id'      => 'schedule_time',
-				'type'    => 'schedule_time',
-				'label'   => __( 'Schedule for specific hours of the day', 'adpresso' ),
-				'box'     => Ad_Scheduling_Box::class,
-				'premium' => $show_premium_upsells,
+				'id'            => 'schedule_time',
+				'type'          => 'schedule_time',
+				'sanitize_type' => 'none',
+				'label'         => __( 'Schedule for specific hours of the day', 'adpresso' ),
+				'box'           => Scheduling_Frequency_Box::class,
+				'premium'       => $show_premium_upsells,
+				'depends_on'    => [
+					[ 'field_id' => 'scheduling_enabled', 'operator' => 'is', 'value' => '1' ],
+				],
 			],
 		] );
 	}

@@ -11,6 +11,7 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Conditions\ConditionHelper;
+use AdPresso\Core\Scheduling\ScheduleValidator;
 use AdPresso\Plugin;
 use AdPresso\RuntimeDebugger;
 
@@ -132,7 +133,24 @@ class AdPipelineProcessor {
 		$item_needs_js          = $is_item_valid && $item->requires_frontend_logic;
 		$needs_js               = $placement_needs_js || $item_needs_js;
 		$needs_js_before_filter = $needs_js;
-		$needs_js               = apply_filters( 'adpresso_requires_frontend_logic', $needs_js, $placement, $item );
+
+		// Gather reasons, why an item is forced into the JS rendering path.
+		$js_reasons             = [];
+		$reasons_before_filter  = [];
+		if ( RuntimeDebugger::is_active( 1 ) ) {
+			$js_reasons            = $this->_collect_js_reasons( $placement, $item, $is_item_valid );
+			$reasons_before_filter = array_keys( RuntimeDebugger::get_js_forcing_reasons() );
+		}
+
+		$needs_js = apply_filters( 'adpresso_requires_frontend_logic', $needs_js, $placement, $item );
+
+		if ( RuntimeDebugger::is_active( 1 ) ) {
+			$all_reasons = RuntimeDebugger::get_js_forcing_reasons();
+			foreach ( array_diff( array_keys( $all_reasons ), $reasons_before_filter ) as $new_key ) {
+				$js_reasons[] = $all_reasons[ $new_key ];
+			}
+		}
+
 		RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Checking frontend logic needs: Placement needs JS? " . ( $placement_needs_js ? 'Yes' : 'No' ) . ' | Item needs JS? ' . ( $item_needs_js ? 'Yes' : 'No' ) );
 
 		if ( $needs_js !== $needs_js_before_filter ) {
@@ -164,38 +182,15 @@ class AdPipelineProcessor {
 			/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
 			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
 
-			// Load the privacy fallback entity if the Privacy module is active.
-			if ( apply_filters( 'adpresso_privacy_module_active', false ) ) {
-				$privacy_fallback_id     = (int) $placement->get_meta( 'privacy_fallback', 0 );
-				$privacy_fallback_entity = null;
+			// Privacy fallback (if the Privacy module is active) takes precedence over
+			// the general fallback - see Util::resolve_placement_fallback_entity().
+			$fallback_entity = Util::resolve_placement_fallback_entity( $placement );
 
-				if ( $privacy_fallback_id > 0 ) {
-					$privacy_fallback_entity = Util::get_entity_from_post( $privacy_fallback_id );
-				}
+			if ( $fallback_entity ) {
+				$config['fallback_item']              = $fallback_entity->frontend_config_data;
+				$config['fallback_item']['type_slug'] = ( $fallback_entity instanceof Group ) ? 'group' : 'ad';
 
-				if ( $privacy_fallback_entity && $privacy_fallback_entity->is_backend_valid ) {
-					$config['fallback_item']              = $privacy_fallback_entity->frontend_config_data;
-					$config['fallback_item']['type_slug'] = ( $privacy_fallback_entity instanceof Group ) ? 'group' : 'ad';
-
-					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Placement-specific Privacy Fallback Entity #{$privacy_fallback_entity->get_id()}" );
-				}
-			}
-
-			// Load the general fallback entity if no privacy fallback was set (or privacy module inactive) and a general fallback is set for the placement.
-			if ( empty( $config['fallback_item'] ) ) {
-				$general_fallback_id     = (int) $placement->get_meta( 'general_fallback', 0 );
-				$general_fallback_entity = null;
-
-				if ( $general_fallback_id > 0 ) {
-					$general_fallback_entity = Util::get_entity_from_post( $general_fallback_id );
-				}
-
-				if ( $general_fallback_entity && $general_fallback_entity->is_backend_valid ) {
-					$config['fallback_item']              = $general_fallback_entity->frontend_config_data;
-					$config['fallback_item']['type_slug'] = ( $general_fallback_entity instanceof Group ) ? 'group' : 'ad';
-
-					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Placement-specific General Fallback Entity #{$general_fallback_entity->get_id()}" );
-				}
+				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Placement-specific Fallback Entity #{$fallback_entity->get_id()}" );
 			}
 
 			if ( ! $is_item_valid && empty( $config['fallback_item'] ) ) {
@@ -236,6 +231,7 @@ class AdPipelineProcessor {
 				$snapshot['execution']['status']      = 'success';
 				$snapshot['execution']['output_mode'] = 'js';
 				$snapshot['execution']['hook_fired']  = false;
+				$snapshot['execution']['js_reasons']  = $js_reasons;
 
 				RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
 			}
@@ -246,6 +242,7 @@ class AdPipelineProcessor {
 				'placement_id'  => $placement_id,
 				'placement'     => $placement,
 				'is_raw_output' => ! $placement->should_wrap(),
+				'is_inline_output' => $placement->is_inline_override,
 			];
 			if ( $is_item_valid ) {
 				$inner_ssr_content = $item->render_ssr( $render_context );
@@ -310,6 +307,89 @@ class AdPipelineProcessor {
 		$item->mark_as_rendered();
 
 		return $output_data;
+	}
+
+	/**
+	 * List of reasons this specific placement ended up on the JS-rendering path.
+	 *
+	 * @param Placement $placement
+	 * @param Ad|Group  $item
+	 * @param bool      $is_item_valid
+	 *
+	 * @return string[]
+	 */
+	private function _collect_js_reasons( Placement $placement, $item, bool $is_item_valid ): array {
+		$reasons = [];
+
+		// Debug-only strings for the frontend admin bar - not translated on purpose.
+		if ( ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json ) ) {
+			$reasons[] = 'Placement has a frontend-only targeting condition (e.g. Device, Browser Language).';
+		}
+
+		$placement_type_object = $placement->get_type_object();
+		if ( $placement_type_object && $placement_type_object->requires_js_rendering() ) {
+			$reasons[] = sprintf( 'Placement type "%s" always renders via JS.', $placement_type_object->get_title() );
+		}
+
+		if ( $is_item_valid ) {
+			if ( ConditionHelper::tree_contains_frontend_conditions( $item->conditions_json ) ) {
+				$reasons[] = 'The assigned Ad/Group has a frontend-only targeting condition (e.g. Device, Max Impressions).';
+			}
+
+			$item_type_object = method_exists( $item, 'get_type_object' ) ? $item->get_type_object() : null;
+			if ( $item_type_object && method_exists( $item_type_object, 'requires_js_rendering' ) && $item_type_object->requires_js_rendering() ) {
+				$reasons[] = sprintf( 'Ad type "%s" always renders via JS.', $item_type_object->get_title() );
+			}
+
+			if ( $item instanceof Ad && ScheduleValidator::get()->is_scheduling_enabled( $item ) ) {
+				$reasons[] = 'Scheduling is enabled on this ad - the live show/hide decision has to happen in the visitor\'s own browser.';
+			}
+
+			// A Group's reason for JS-rendering
+			if ( $item instanceof Group ) {
+				if ( (bool) $item->get_meta( 'refresh_enabled', false ) ) {
+					$reasons[] = 'The assigned Group has "Refresh" enabled, which always needs JS.';
+				}
+
+				foreach ( $item->get_valid_ads() as $child_ad ) {
+					if ( ! $child_ad->requires_frontend_logic ) {
+						continue;
+					}
+					foreach ( $this->_collect_ad_js_reasons( $child_ad ) as $ad_reason ) {
+						$reasons[] = sprintf( 'Ad #%1$d "%2$s": %3$s', $child_ad->get_id(), $child_ad->get_title(), $ad_reason );
+					}
+				}
+			}
+		}
+
+		return $reasons;
+	}
+
+	/**
+	 * A single ad's own reasons for needing JS.
+	 *
+	 * @param Ad $ad
+	 *
+	 * @return string[]
+	 */
+	private function _collect_ad_js_reasons( Ad $ad ): array {
+		$reasons = [];
+
+		// Debug-only strings for the frontend admin bar - not translated on purpose.
+		if ( ConditionHelper::tree_contains_frontend_conditions( $ad->conditions_json ) ) {
+			$reasons[] = 'Has a frontend-only targeting condition (e.g. Device, Max Impressions).';
+		}
+
+		$ad_type_object = $ad->get_type_object();
+		if ( $ad_type_object && $ad_type_object->requires_js_rendering() ) {
+			$reasons[] = sprintf( 'Ad type "%s" always renders via JS.', $ad_type_object->get_title() );
+		}
+
+		if ( ScheduleValidator::get()->is_scheduling_enabled( $ad ) ) {
+			$reasons[] = 'Scheduling is enabled - the live show/hide decision has to happen in the visitor\'s own browser.';
+		}
+
+		return $reasons;
 	}
 
 	/**

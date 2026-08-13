@@ -2,7 +2,7 @@ import {memo, useEffect, useCallback, useMemo, forwardRef} from '@wordpress/elem
 import FieldRenderer from '../../../design/FieldRenderer';
 import SummaryRenderer from './SummaryRenderer';
 
-const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, availableConditions, i18n, setDependentFields, injectedFields, isCollapsed, onToggleSection, sectionId, onSetDirty}, ref ) => {
+const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, availableConditions, compatibleConditions, i18n, setDependentFields, setCompatibleConditions, injectedFields, isCollapsed, onToggleSection, sectionId, onSetDirty}, ref ) => {
 
 	const handleToggle = useCallback( () => {
 		onToggleSection( sectionId );
@@ -25,29 +25,41 @@ const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, av
 		return { controllerFields: controllers, regularFields: regulars };
 	}, [section.fields]);
 
-	// Take care of dependent fields.
-	useEffect( () => {
-		// Check if the section should manage dependent fields.
-		if ( typeof setDependentFields !== 'function' ) {
-			return;
-		}
-
-		// Find the master field, flexible, based on the flag
-		const controllerField = section.fields.find( f => f.controls_dependencies === true );
-
-		// If there is no master field, empty the values.
+	// Find the master field
+	const controllerField = useMemo(
+		() => section.fields.find( f => f.controls_dependencies === true ),
+		[section.fields]
+	);
+	const selectedOption = useMemo( () => {
 		if ( ! controllerField ) {
-			setDependentFields( [] );
-			return;
+			return null;
 		}
-
 		const selectedValue = allMetaData[controllerField.id];
-		const selectedOption = controllerField.options ? controllerField.options[selectedValue] : null;
+		return controllerField.options ? controllerField.options[selectedValue] : null;
+	}, [controllerField, allMetaData] );
 
-		// Trigger the callback to refresh the parent state
-		setDependentFields( selectedOption?.dependent_fields || [] );
+	// Take care of dependent fields and the condition-compatibility restriction
+	useEffect( () => {
+		if ( typeof setDependentFields === 'function' ) {
+			setDependentFields( selectedOption?.dependent_fields || [] );
+		}
+		if ( typeof setCompatibleConditions === 'function' ) {
+			setCompatibleConditions( selectedOption?.compatible_conditions ?? null );
+		}
+	}, [selectedOption, setDependentFields, setCompatibleConditions] );
 
-	}, [allMetaData, section.fields, setDependentFields] );
+	// Narrows the condition catalog to whatever the currently selected type allows
+	const conditionsForBuilder = useMemo( () => {
+		if ( !availableConditions || !Array.isArray( compatibleConditions ) ) {
+			return availableConditions;
+		}
+		return Object.fromEntries(
+			Object.entries( availableConditions ).map( ( [id, config] ) => [
+				id,
+				{...config, incompatibleWithType: !compatibleConditions.includes( id )}
+			] )
+		);
+	}, [availableConditions, compatibleConditions] );
 
 	const conditionsField = useMemo( () => ({id: 'conditions_tree', type: 'conditions'}), [] );
 
@@ -85,18 +97,14 @@ const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, av
 						<FieldRenderer field={conditionsField}
 									   allMetaData={allMetaData}
 									   onDataChange={onDataChange}
-									   availableConditions={availableConditions}
+									   availableConditions={conditionsForBuilder}
 									   entityData={entityData}
 						/>
 					) : (
 						// Default section with sorted order
 						<>
-							{/* Controller field, e.g. placement type */}
 							{renderFieldList(controllerFields)}
-							{/* Injected fields (dependent from controller) */}
-							{/* Security fallback if backend send some wrong data */}
 							{renderFieldList(Array.isArray(injectedFields) ? injectedFields : [])}
-							{/* Regular fields */}
 							{renderFieldList(regularFields)}
 						</>
 					)}

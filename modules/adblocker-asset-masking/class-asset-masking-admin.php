@@ -229,9 +229,24 @@ final class AssetMaskingAdmin {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
 		}
 
+		$result = $this->rebuild_assets();
+
+		if ( is_wp_error( $result ) ) {
+			wp_send_json_error( [ 'message' => $result->get_error_message() ], 500 );
+		}
+
+		wp_send_json_success( [ 'message' => __( 'Asset folder rebuilt successfully!', 'adpresso' ) ] );
+	}
+
+	/**
+	 * Rebuilds the disguised assets.
+	 *
+	 * @return bool|\WP_Error True on success, WP_Error on failure.
+	 */
+	public function rebuild_assets() {
 		$upload_dir = wp_upload_dir();
 		if ( ! empty( $upload_dir['error'] ) ) {
-			wp_send_json_error( [ 'message' => $upload_dir['error'] ], 500 );
+			return new \WP_Error( 'upload_dir_error', $upload_dir['error'] );
 		}
 
 		$config     = Settings::get_direct_option( self::CONFIG_OPTION_NAME, [] );
@@ -245,7 +260,7 @@ final class AssetMaskingAdmin {
 		}
 
 		// 1. Delete the old directory if it exists
-		if ( $old_folder && $wp_filesystem->is_dir( trailingslashit( $upload_dir['basedir'] ) . $old_folder ) ) {
+		if ( $old_folder && $wp_filesystem->is_dir( trailingslashit( $upload_dir['basedir'] ) ) . $old_folder ) {
 			$wp_filesystem->rmdir( trailingslashit( $upload_dir['basedir'] ) . $old_folder, true );
 		}
 
@@ -253,13 +268,19 @@ final class AssetMaskingAdmin {
 		$new_folder_name = 'adpr_assets_' . wp_generate_password( 8, false );
 		$new_folder_path = trailingslashit( $upload_dir['basedir'] ) . $new_folder_name;
 		if ( ! $wp_filesystem->mkdir( $new_folder_path, FS_CHMOD_DIR ) ) {
-			wp_send_json_error( [ 'message' => __( 'Could not create new asset directory.', 'adpresso' ) ], 500 );
+			return new \WP_Error( 'mkdir_error', __( 'Could not create new asset directory.', 'adpresso' ) );
 		}
 		$wp_filesystem->put_contents( trailingslashit( $new_folder_path ) . 'index.php', '<?php // Silence is golden.' );
 
 		// 3. Find and copy assets
 		$lookup_table   = [];
-		$assets_service = Plugin::get()->globals[ Assets::class ];
+		$assets_service = Plugin::get()->globals[ Assets::class ] ?? null;
+
+		if ( ! $assets_service ) {
+			$assets_service = new Assets();
+			$assets_service->hooks();
+		}
+
 		$assets_to_mask = $assets_service->get_disguisable_assets();
 
 		foreach ( $assets_to_mask as $asset_data ) {
@@ -297,8 +318,8 @@ final class AssetMaskingAdmin {
 			'lookup_table'   => $lookup_table,
 			'last_generated' => time(),
 		];
-		update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $new_config, true );
+		update_option( \AdPresso\Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $new_config, true );
 
-		wp_send_json_success( [ 'message' => __( 'Asset folder rebuilt successfully!', 'adpresso' ) ] );
+		return true;
 	}
 }

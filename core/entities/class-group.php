@@ -290,7 +290,7 @@ class Group extends Entity {
 		$data        = parent::prepare_for_rest_response();
 		$visible_ads = (int) ( $this->get_meta( 'visible_ads', 0 ) );
 		$data['type']      = match ( true ) {
-			$visible_ads === 1 => __( 'Single ', 'adpresso' ),
+			$visible_ads === 1 => __( 'Single', 'adpresso' ),
 			$visible_ads > 1 => match ( $this->get_meta( 'output', 'default' ) ) {
 				'slider' => __( 'Slider', 'adpresso' ),
 				'grid' => __( 'Grid', 'adpresso' ),

@@ -7,6 +7,7 @@ namespace AdPresso\Notifications;
 
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Modules\ModuleManager;
+use AdPresso\RuntimeDebugger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -27,25 +28,12 @@ class Modules_Debug {
 			return;
 		}
 
-		if ( ! current_user_can( 'manage_options' ) && ! $this->is_debug_token_active() ) {
+		// RuntimeDebugger::is_active(3) is only true for a valid support token.
+		if ( ! current_user_can( 'manage_options' ) && ! RuntimeDebugger::is_active( 3 ) ) {
 			return;
 		}
 
 		add_action( 'wp', [ $this, 'register_debug_info' ] );
-	}
-
-	/**
-	 * Checks if a valid debug token is provided in the request.
-	 *
-	 * @return bool
-	 */
-	protected function is_debug_token_active(): bool {
-		$token = $_GET['adpresso_token'] ?? '';
-		if ( empty( $token ) ) {
-			return false;
-		}
-
-		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 
 	/**
@@ -109,9 +97,8 @@ class Modules_Debug {
 		);
 
 		$key_settings = [
-			'target_blank'                => __( 'Open in New Tab', 'adpresso' ),
-			'linkbase'                    => __( 'Link Masking', 'adpresso' ),
-			'disable_admin_notifications' => __( 'No Notifications', 'adpresso' ),
+			'target_blank' => __( 'Open in New Tab', 'adpresso' ),
+			'linkbase'     => __( 'Link Masking', 'adpresso' ),
 		];
 
 		foreach ( $key_settings as $key => $label ) {
@@ -130,5 +117,17 @@ class Modules_Debug {
 				]
 			);
 		}
+
+		$debug_mode = (int) Settings::get_setting( 'debug_mode', 1 );
+		NotificationManager::get()->register(
+			'adpresso-setting-debug_mode',
+			__( 'Debug Mode', 'adpresso' ) . sprintf( ' [Level %d]', $debug_mode ),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-settings-root',
+				'type'     => $debug_mode > 0 ? 'success' : 'info',
+				'link'     => admin_url( 'admin.php?page=adpresso-settings' ),
+			]
+		);
 	}
 }

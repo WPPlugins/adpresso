@@ -188,6 +188,7 @@ class FrontendHooks {
 			'placement_id'  => $placement->get_id(),
 			'placement' => $placement,
 			'is_raw_output' => ! $placement->should_wrap(),
+			'is_inline_output' => $placement->is_inline_override,
 		];
 
 		if ( ! $entity->can_be_displayed() ) {

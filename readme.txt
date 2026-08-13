@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
 Tested up to: 7.0
-Stable tag: 1.1.0
+Stable tag: 1.2.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -123,6 +123,18 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.2.0 =
+- Feature: add new "Scheduling & Frequency" section
+- Feature: add impression limit for ads
+- Feature: add URL parameter condition
+- Improvement: automatically rebuild masked assets after plugin updates
+- Improvement: enhance support level 3 mode
+- Fix: improve data table caching
+- Fix: handle Advanced Ads shortcode takeover correctly
+- Fix: resolve JS rendering issue with virtual placements
+- Fix: resolve link placeholder not being replaced for JS-rendered ads
+
 
 = 1.1.0 =
 - Feature: add shortcode modal for ads and groups with positioning and inline output

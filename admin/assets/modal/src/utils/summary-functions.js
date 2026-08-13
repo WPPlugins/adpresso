@@ -408,78 +408,101 @@ const getPlacementPerformanceSummary = ( section, allMetaData, entityData, i18n 
 };
 
 /**
- * Creates the summary for the Scheduling section.
- * Creates a readable summary from the date and time fields.
+ * Creates the summary for the merged "Scheduling & Frequency" section:
+ * active period (ads only, gated by 'scheduling_enabled'), impression
+ * limit + cooldown, and single-appearance (ads only).
  */
-const getSchedulingSummary = ( section, allMetaData, entityData, i18n ) => {
-	const {start_date, end_date, schedule_days, start_time, end_time} = allMetaData;
+const getSchedulingFrequencySummary = ( section, allMetaData, entityData, i18n ) => {
+	const {
+		scheduling_enabled, start_date, end_date, schedule_days,
+		schedule_time_mode, schedule_time_start, schedule_time_end,
+		max_impressions_shortcut, display_only_once,
+	} = allMetaData;
 	const summaryParts = [];
 
-	if ( !start_date && !schedule_days ) {
-		summaryParts.push(
-			<span key="scheduling" className="is-set">
-				{__( 'Always active', 'adpresso' )}
-			</span>
-		);
+	// Scheduling only applies to ads - allMetaData simply won't have these
+	// keys for groups/placements, so this block is a harmless no-op there.
+	if ( scheduling_enabled !== undefined || start_date || schedule_days ) {
+		const schedulingOn = scheduling_enabled === '1' || scheduling_enabled === 1 || scheduling_enabled === true;
+
+		if ( !schedulingOn ) {
+			summaryParts.push(
+				<span key="scheduling" className="is-not-set">
+					{__( 'Always active', 'adpresso' )}
+				</span>
+			);
+		} else {
+			const scheduleParts = [];
+
+			if ( start_date ) {
+				scheduleParts.push(
+					<span key="start_date" className="is-set">
+						{__( 'Start date on', 'adpresso' )} {start_date}
+					</span>
+				);
+			}
+
+			if ( end_date ) {
+				scheduleParts.push(
+					<span key="end_date" className="is-set">
+						{__( 'End date on', 'adpresso' )} {end_date}
+					</span>
+				);
+			}
+
+			if ( schedule_days && Object.keys( schedule_days ).length > 0 && Object.keys( schedule_days ).length < 7 ) {
+				scheduleParts.push(
+					<span key="week_days" className="is-set">
+						{__( 'Runs on', 'adpresso' )}{' '}
+						{Object.values( schedule_days )
+						       .map( ( day ) => day ? day.charAt( 0 ).toUpperCase() + day.slice( 1 ) : '' )
+						       .join( ', ' )}
+					</span>
+				);
+			}
+
+			if ( schedule_time_mode === 'scheduled' && schedule_time_start && schedule_time_end ) {
+				scheduleParts.push(
+					<span key="schedule_time" className="is-set">
+						{__( 'from', 'adpresso' )} {schedule_time_start} {__( 'until', 'adpresso' )} {schedule_time_end}
+					</span>
+				);
+			}
+
+			if ( scheduleParts.length === 0 ) {
+				scheduleParts.push(
+					<span key="scheduling" className="is-set">
+						{__( 'Scheduling enabled', 'adpresso' )}
+					</span>
+				);
+			}
+
+			summaryParts.push( ...scheduleParts );
+		}
 	}
 
-	// Datumsbereich
-	if ( start_date ) {
+	const shortcut = max_impressions_shortcut || {};
+	const isImpressionLimitEnabled = Boolean( Number( shortcut.enabled ) || shortcut.enabled === true );
+	if ( isImpressionLimitEnabled ) {
+		const cooldownMinutes = Number( shortcut.cooldown_minutes ) || 0;
 		summaryParts.push(
-			<span key="start_date" className="is-set">
-				{__( 'Start date on', 'adpresso' )} {start_date};
+			<span key="max_impressions" className="is-set">
+				{`${shortcut.count} ${__( 'times per', 'adpresso' )} ${shortcut.period_amount} ${shortcut.period_unit}`}
+				{cooldownMinutes > 0 && `, ${__( 'cooldown', 'adpresso' )} ${cooldownMinutes} ${__( 'min.', 'adpresso' )}`}
 			</span>
 		);
 	} else {
 		summaryParts.push(
-			<span key="start_date" className="is-not-set">
-				{__( 'No Start date' )}
+			<span key="max_impressions" className="is-not-set">
+				{__( 'No impression limit', 'adpresso' )}
 			</span>
 		);
 	}
 
-	if ( end_date ) {
+	if ( display_only_once === '1' || display_only_once === 1 || display_only_once === true ) {
 		summaryParts.push(
-			<span key="end_date" className="is-set">
-				{__( 'End date on', 'adpresso' )} {end_date};
-			</span>
-		);
-	} else {
-		summaryParts.push(
-			<span key="end_date" className="is-not-set">
-				{__( 'No End date' )}
-			</span>
-		);
-	}
-
-	if ( schedule_days && Object.keys( schedule_days ).length > 0 ) {
-		summaryParts.push(
-			<span key="week_days" className="is-set">
-				 {__( 'Runs on', 'adpresso' )}{' '}
-				{Object.values( schedule_days )
-				       .map( ( day ) => day ? day.charAt( 0 ).toUpperCase() + day.slice( 1 ) : '' )
-				       .join( ', ' )}
-			</span>
-		);
-	} else {
-		summaryParts.push(
-			<span key="lazy_loading" className="is-not-set">
-				{__( 'No Schedule for specific days of the week' )}
-			</span>
-		);
-	}
-
-	// Uhrzeit
-	if ( start_time && end_time ) {
-		summaryParts.push(
-			<span key="start_time" className="is-set">
-				{__( 'from', 'adpresso' )} ${start_time} ${__( 'until', 'adpresso' )} {end_time}
-			</span>
-		);
-	} else {
-		summaryParts.push(
-			<span key="start_time" className="is-not-set">
-				{__( 'No Schedule for specific hours of the day' )}
+			<span key="display_only_once" className="is-set">
+				{__( 'Single Appearance', 'adpresso' )}
 			</span>
 		);
 	}
@@ -492,7 +515,7 @@ export const summaryRegistry = {
 	getContentAuthorSummary,
 	getLayoutSummary,
 	getConditionsSummary,
-	getSchedulingSummary,
+	getSchedulingFrequencySummary,
 	getUrlSummary,
 	getAssignmentSummary,
 	getPlacementTypeSummary,
@@ -500,5 +523,5 @@ export const summaryRegistry = {
 	getPlacementPerformanceSummary,
 	getGroupOutputSummary,
 	getGroupBannerBlindnessSummary,
-	getGroupAssignmentSummary
+	getGroupAssignmentSummary,
 };

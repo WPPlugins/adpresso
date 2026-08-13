@@ -155,6 +155,43 @@ final class Settings {
 	}
 
 	/**
+	 * Updates a single setting's value within its registered tab's option group
+	 *
+	 * @param string $key   Unique key for the setting, e.g. 'debug_mode'. Must already
+	 *                      be registered to a tab (via register_options_from_tab()).
+	 * @param mixed  $value The value to store.
+	 *
+	 * @return bool True if stored (or already matched the stored value), false if
+	 *              the key isn't registered to any tab.
+	 */
+	public static function update_setting( string $key, mixed $value ): bool {
+		$instance          = self::get_instance();
+		$option_group_name = $instance->map[ $key ] ?? null;
+
+		if ( $option_group_name === null ) {
+			return false;
+		}
+
+		$options   = get_option( $option_group_name, [] );
+		$old_value = $options[ $key ] ?? null;
+
+		if ( maybe_serialize( $old_value ) === maybe_serialize( $value ) ) {
+			$instance->cache[ $option_group_name ] = $options;
+
+			return true;
+		}
+
+		$options[ $key ] = $value;
+		$success         = update_option( $option_group_name, $options );
+
+		if ( $success ) {
+			$instance->cache[ $option_group_name ] = $options;
+		}
+
+		return $success;
+	}
+
+	/**
 	 * Retrieves a standalone WordPress option that is not part of a settings tab.
 	 * Uses the internal cache to ensure the option is fetched only once per request.
 	 * Prefixes the option name with the plugin's constant.

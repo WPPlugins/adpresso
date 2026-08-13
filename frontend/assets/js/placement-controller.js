@@ -370,6 +370,14 @@
 				return null;
 			}
 
+			// 1b. Scheduling - live check against the browser's clock (see scheduling-check.js)
+			if ( itemConfig.schedule && typeof AdPresso.isWithinSchedule === 'function' && !AdPresso.isWithinSchedule( itemConfig.schedule ) ) {
+				if ( IS_DEBUG_MODE ) {
+					console.log( `AdPresso Controller [P#${this.placementId}]: Item outside its scheduled window.` );
+				}
+				return null;
+			}
+
 			let resumeFn;
 			// 2. Event for modules (Capping, etc.)
 			let adSelectionEventData = {

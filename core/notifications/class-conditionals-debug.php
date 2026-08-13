@@ -2,6 +2,8 @@
 
 namespace AdPresso\Notifications;
 
+use AdPresso\RuntimeDebugger;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -19,7 +21,8 @@ class Conditionals_Debug {
 			return;
 		}
 
-		if ( ! current_user_can( 'edit_posts' ) && ! $this->is_debug_token_active() ) {
+		// RuntimeDebugger::is_active(3) is only true for a valid support token
+		if ( ! current_user_can( 'edit_posts' ) && ! RuntimeDebugger::is_active( 3 ) ) {
 			return;
 		}
 
@@ -33,20 +36,6 @@ class Conditionals_Debug {
 		);
 
 		add_action( 'wp', [ $this, 'register_conditionals' ] );
-	}
-
-	/**
-	 * Checks if a valid debug token is provided in the request.
-	 *
-	 * @return bool
-	 */
-	protected function is_debug_token_active(): bool {
-		$token = $_GET['adpresso_token'] ?? '';
-		if ( empty( $token ) ) {
-			return false;
-		}
-
-		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 
 	/**

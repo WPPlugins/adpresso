@@ -129,7 +129,7 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		const itemAttrs = getStandardItemAttributes( config, prefix, context );
-		const wrapper = createElement( 'div', itemAttrs );
+		const wrapper = createElement( context.isInline ? 'span' : 'div', itemAttrs );
 		wrapper.appendChild( img );
 
 		return wrapper;
@@ -197,6 +197,26 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	/**
+	 * Resolves %link%/%link_attributes% placeholders in an HTML ad's content.
+	 *
+	 * @param {object} config
+	 * @returns {string}
+	 */
+	function resolveLinkPlaceholders( config ) {
+		let content = config.htmlContent;
+
+		if ( config.linkUrl && content.includes( '%link%' ) ) {
+			content = content.replaceAll( '%link%', config.linkUrl );
+
+			if ( config.linkAttributes ) {
+				content = content.replaceAll( '%link_attributes%', config.linkAttributes );
+			}
+		}
+
+		return content;
+	}
+
+	/**
 	 * Renders the HTML for an HTML Ad.
 	 *
 	 * @param {object} config
@@ -209,12 +229,14 @@ window.AdPresso = window.AdPresso || {};
 			return null;
 		}
 
+		const resolvedContent = resolveLinkPlaceholders( config );
+
 		if ( context.isRawOutput ) {
 			const fragment = document.createDocumentFragment();
 			const tempDiv = document.createElement( 'div' );
 
 			try {
-				tempDiv.innerHTML = config.htmlContent;
+				tempDiv.innerHTML = resolvedContent;
 				while ( tempDiv.firstChild ) {
 					fragment.appendChild( tempDiv.firstChild );
 				}
@@ -228,13 +250,24 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		const itemAttrs = getStandardItemAttributes( config, prefix, context );
-		const wrapper = createElement( 'div', itemAttrs );
+
+		// No %link% placeholder was in the content, but a target URL is set
+		const wrapperTag = config.wrapLinkUrl ? 'a' : (context.isInline ? 'span' : 'div');
+		const wrapperAttrs = config.wrapLinkUrl
+			? { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer', ...itemAttrs }
+			: itemAttrs;
+
+		if ( config.wrapLinkUrl && !context.isInline ) {
+			wrapperAttrs.style = `${wrapperAttrs.style || ''} display:block;`.trim();
+		}
+
+		const wrapper = createElement( wrapperTag, wrapperAttrs );
 
 		try {
-			wrapper.innerHTML = config.htmlContent;
+			wrapper.innerHTML = resolvedContent;
 		} catch ( e ) {
 			if ( IS_DEBUG_MODE ) {
-				console.error( 'AdPresso Utils: Error setting innerHTML for HTML content.', e, config.htmlContent );
+				console.error( 'AdPresso Utils: Error setting innerHTML for HTML content.', e, resolvedContent );
 			}
 			return null;
 		}
@@ -361,8 +394,8 @@ window.AdPresso = window.AdPresso || {};
 
 		const wrapper = AdPresso.utils.createElement( wrapperTag, attrs );
 
-		// Ad-Label
-		if ( config.ad_label_text ) {
+		// Ad-Label - skipped for inline placements
+		if ( config.ad_label_text && !config.is_inline_override ) {
 			const labelDiv = AdPresso.utils.createElement( 'div', {class: `${prefix}-label`} );
 			if ( config.ad_label_allow_html ) {
 				labelDiv.innerHTML = config.ad_label_text;

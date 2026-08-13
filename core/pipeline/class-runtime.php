@@ -31,12 +31,6 @@ class Runtime {
 	private static bool $has_js_placements = false;
 
 	/**
-	 * @var bool True if admin notifications should be disabled.
-	 * This is set based on the settings and used to determine whether to run the RuntimeDebugger.
-	 */
-	private static bool $disable_admin_notifications = false;
-
-	/**
 	 * Initialises the hooks for central processing and localisation.
 	 * Should be called once the plugin starts.
 	 * Early wp hook for central processing (after query and user have been determined)
@@ -44,11 +38,8 @@ class Runtime {
 	public static function hooks(): void {
 		add_action( 'wp', [ self::class, 'maybe_execute_processor' ], 5 );
 		add_action( 'wp_footer', [ self::class, 'localize_frontend_data' ], 18 );
-		self::$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications' ) );
-
-		if ( ! self::$disable_admin_notifications ) {
-			RuntimeDebugger::hooks();
-		}
+		// RuntimeDebugger::hooks() already gates itself
+		RuntimeDebugger::hooks();
 	}
 
 	/**
@@ -105,9 +96,6 @@ class Runtime {
 			} elseif ( ( $activate_ads['pages'] ?? '1' ) !== '1' && Plugin::get()->context['is_page'] ?? false ) {
 				$disabled       = true;
 				$disable_reason = __( 'Ads disabled on pages', 'adpresso' );
-////		} elseif ( self::is_user_role_disabled( $settings['disable_for_roles_min'] ?? null ) ) {
-////			$disabled  = true;
-////			$disable_reason = __( 'Ads disabled for the current user role via settings.', 'adpresso' );
 ////		} elseif ( self::is_ip_disabled( $settings['disable_for_ips_list'] ?? '' ) ) {
 ////			$disabled  = true;
 ////			$disable_reason = __( 'Ads disabled for the current IP address via settings.', 'adpresso' );
@@ -115,6 +103,13 @@ class Runtime {
 //			$disabled  = true;
 //			$disable_reason = __( 'Ads disabled for bots via settings.', 'adpresso' );
 			}
+		}
+
+		// Independent of activate_ads - "Show ads for specific user roles" is its own
+		// setting and must apply even if activate_ads itself was never customized.
+		if ( ! $disabled && self::is_user_role_disabled() ) {
+			$disabled       = true;
+			$disable_reason = __( 'Ads disabled for the current user role via settings.', 'adpresso' );
 		}
 
 		/**
@@ -131,6 +126,39 @@ class Runtime {
 		}
 
 		return $filtered_result;
+	}
+
+	/**
+	 * Checks the "Show ads for specific user roles" general setting against the
+	 * current visitor. Per the setting's own description ("hide ads from logged-in
+	 * members"), this only ever restricts logged-in users - a guest is never affected,
+	 * regardless of which roles are selected.
+	 *
+	 * Unset (never saved) resolves to "all roles", i.e. no restriction - matching the
+	 * setting's own field default - since get_setting()'s $default only applies when
+	 * the option doesn't exist yet, not when it was explicitly saved as an empty array.
+	 *
+	 * @return bool True if ads should be disabled for the current user.
+	 */
+	private static function is_user_role_disabled(): bool {
+		if ( ! is_user_logged_in() ) {
+			return false;
+		}
+
+		global $wp_roles;
+		if ( ! isset( $wp_roles ) ) {
+			$wp_roles = new \WP_Roles();
+		}
+		$all_roles = array_keys( $wp_roles->get_names() );
+
+		$enabled_roles = Settings::get_setting( 'enable_for_user_roles', $all_roles );
+		if ( ! is_array( $enabled_roles ) ) {
+			return false;
+		}
+
+		$current_user_roles = wp_get_current_user()->roles;
+
+		return empty( array_intersect( $current_user_roles, $enabled_roles ) );
 	}
 
 	/**

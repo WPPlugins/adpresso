@@ -42,6 +42,13 @@ interface ConditionInterface {
 	public function get_execution_context(): string;
 
 	/**
+	 * Whether this condition can be meaningfully evaluated for a headless-delivered placement
+	 *
+	 * @return bool
+	 */
+	public function is_headless_compatible(): bool;
+
+	/**
 	 * Returns an array with used operators, e.g. 'is', 'is not', 'contains', 'equals', 'starts_with', etc.
 	 *
 	 * @return array

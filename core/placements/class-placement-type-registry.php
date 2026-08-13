@@ -140,7 +140,17 @@ class PlacementTypeRegistry {
 					'label'            => $type->get_title(),
 					'image'            => SvgLoader::get( ADPRESSO_ABSPATH . $type->get_image(), [ 'class' => 'adpresso-icon-unselected' ] ),
 					'description'      => $type->get_description(),
-					'dependent_fields' => $field_registry->get_fields_for_type( $type_id ),
+					// Fields with an explicit 'box' are exclusively owned/rendered by that box
+					// (via the normal box-filtered get_fields()); don't also inject them here,
+					// or they'd render twice.
+					'dependent_fields' => array_values( array_filter(
+						$field_registry->get_fields_for_type( $type_id ),
+						static fn( array $field ): bool => ! isset( $field['box'] )
+					) ),
+					// null = no restriction
+					'compatible_conditions' => apply_filters( 'adpresso_placement_type_compatible_conditions', null, $type_id ),
+					// Empty array = no section hidden.
+					'hidden_sections' => apply_filters( 'adpresso_placement_type_hidden_sections', [], $type_id ),
 				];
 				return $carry;
 			},

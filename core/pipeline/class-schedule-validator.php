@@ -28,6 +28,54 @@ class ScheduleValidator {
 	}
 
 	/**
+	 * Builds the raw scheduling data to hand to the frontend, so a live client-side
+	 * clock makes the final show/hide decision.
+	 *
+	 * @param Ad $ad The ad to build schedule data for.
+	 *
+	 * @return array
+	 */
+	public function get_frontend_schedule_data( Ad $ad ): array {
+		$tz = wp_timezone();
+
+		return [
+			'start_ts'   => $this->parse_schedule_timestamp( $ad->get_meta( 'start_date' ), $tz ),
+			'end_ts'     => $this->parse_schedule_timestamp( $ad->get_meta( 'end_date' ), $tz ),
+			'days'       => $ad->get_meta( 'schedule_days', [] ),
+			'time_mode'  => $ad->get_meta( 'schedule_time_mode', 'all_day' ),
+			'time_start' => $ad->get_meta( 'schedule_time_start', '' ),
+			'time_end'   => $ad->get_meta( 'schedule_time_end', '' ),
+			// PHP's DateTime interprets a naive "Y-m-d H:i:s" string as being in
+			// $tz (see is_ad_active() below) - the frontend needs to know which
+			// timezone 'days'/'time_start'/'time_end' are meant in, since those are
+			// recurring wall-clock concepts, unlike start_ts/end_ts (absolute instants).
+			'timezone'   => wp_timezone_string(),
+		];
+	}
+
+	/**
+	 * Parses a stored schedule date string ("Y-m-d H:i:s" or similar) into a Unix
+	 * timestamp, using the exact same interpretation as is_ad_active() below
+	 * (naive string + wp_timezone()) - so a value sent to the frontend always means
+	 * the same absolute instant PHP itself would have decided.
+	 *
+	 * @param mixed        $date_string
+	 * @param DateTimeZone $tz
+	 *
+	 * @return int|null
+	 */
+	private function parse_schedule_timestamp( mixed $date_string, DateTimeZone $tz ): ?int {
+		if ( empty( $date_string ) || ! is_string( $date_string ) ) {
+			return null;
+		}
+		try {
+			return ( new DateTime( $date_string, $tz ) )->getTimestamp();
+		} catch ( Exception ) {
+			return null;
+		}
+	}
+
+	/**
 	 * Checks whether an ad may be displayed NOW based on its schedules.
 	 *
 	 * @param Ad $ad The ad to check.
@@ -35,6 +83,10 @@ class ScheduleValidator {
 	 * @return bool True, if the ad may be displayed now.
 	 */
 	public function is_ad_active( Ad $ad ): bool {
+			if ( ! $this->is_scheduling_enabled( $ad ) ) {
+				return true;
+			}
+
 		try {
 			// Get the WP timezone of the user.
 			$tz  = wp_timezone();
@@ -76,6 +128,27 @@ class ScheduleValidator {
 
 		// 3. Last check = Time check.
 		return $this->is_in_schedule_time( $ad, $now, $tz );
+	}
+
+	/**
+	 * Whether the "Show Scheduling Options" toggle is effectively on for this ad.
+	 *
+	 * 'scheduling_enabled' is a newer meta key - an ad that never explicitly saved
+	 * it (empty string, meaning "never touched", see MetaHandler) falls back to
+	 * whether it already has any legacy schedule data, so ads terminated before
+	 * this toggle existed keep being enforced exactly as before.
+	 *
+	 * @param Ad $ad
+	 *
+	 * @return bool
+	 */
+	public function is_scheduling_enabled( Ad $ad ): bool {
+		$has_legacy_schedule = ! empty( $ad->get_meta( 'start_date', '' ) )
+			|| ! empty( $ad->get_meta( 'end_date', '' ) )
+			|| ! empty( $ad->get_meta( 'schedule_days', [] ) )
+			|| $ad->get_meta( 'schedule_time_mode', 'all_day' ) === 'scheduled';
+
+		return (bool) $ad->get_meta( 'scheduling_enabled', $has_legacy_schedule ? '1' : '' );
 	}
 
 	/**

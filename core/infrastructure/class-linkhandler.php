@@ -44,6 +44,31 @@ class LinkHandler {
 	}
 
 	/**
+	 * The link's target attribute value.
+	 *
+	 * @param Ad $ad The ad entity.
+	 *
+	 * @return string
+	 */
+	public static function get_target( Ad $ad ): string {
+		return Util::get_effective_setting( $ad, 'target_blank' ) ? '_blank' : '_self';
+	}
+
+	/**
+	 * The link's rel attribute value.
+	 *
+	 * @param Ad $ad The ad entity.
+	 *
+	 * @return string
+	 */
+	public static function get_rel( Ad $ad ): string {
+		$sponsored = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
+		$nofollow  = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
+
+		return 'noopener noreferrer' . $sponsored . $nofollow;
+	}
+
+	/**
 	 * Builds the dynamic link attributes (target, rel).
 	 *
 	 * @param Ad $ad The ad entity.
@@ -51,15 +76,10 @@ class LinkHandler {
 	 * @return string The link attributes.
 	 */
 	public static function get_link_attributes( Ad $ad ): string {
-		$target    = Util::get_effective_setting( $ad, 'target_blank' ) ? '_blank' : '_self';
-		$sponsored = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
-		$nofollow  = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
-
 		return sprintf(
-			'target="%s" rel="noopener noreferrer%s%s"',
-			$target,
-			$sponsored,
-			$nofollow
+			'target="%s" rel="%s"',
+			self::get_target( $ad ),
+			self::get_rel( $ad )
 		);
 	}
 
@@ -69,11 +89,13 @@ class LinkHandler {
 	 * @param Ad     $ad              The ad entity.
 	 * @param string $inner_content   The inner content of the ad.
 	 * @param string $item_attributes The attributes of the ad item.
+	 * @param bool   $is_inline       True for an inline-overridden placement/shortcode
 	 *
 	 * @return string The wrapped content.
 	 */
-	public static function wrap( Ad $ad, string $inner_content, string $item_attributes = '' ): string {
+	public static function wrap( Ad $ad, string $inner_content, string $item_attributes = '', bool $is_inline = false ): string {
 		$url = self::get_final_url( $ad );
+		$tag = $is_inline ? 'span' : 'div';
 
 		if ( ! empty( $url ) && str_contains( $inner_content, '%link%' ) ) {
 			$inner_content = str_replace( '%link%', esc_url( $url ), $inner_content );
@@ -82,18 +104,19 @@ class LinkHandler {
 				$inner_content = str_replace( '%link_attributes%', self::get_link_attributes( $ad ), $inner_content );
 			}
 
-			return sprintf( '<div %s>%s</div>', $item_attributes, $inner_content );
+			return sprintf( '<%1$s %2$s>%3$s</%1$s>', $tag, $item_attributes, $inner_content );
 		}
 
 		if ( empty( $url ) ) {
-			return sprintf( '<div %s>%s</div>', $item_attributes, $inner_content );
+			return sprintf( '<%1$s %2$s>%3$s</%1$s>', $tag, $item_attributes, $inner_content );
 		}
 
 		return sprintf(
-			'<a href="%s" %s %s style="display:block;">%s</a>',
+			'<a href="%s" %s %s%s>%s</a>',
 			esc_url( $url ),
 			self::get_link_attributes( $ad ),
 			$item_attributes,
+			$is_inline ? '' : ' style="display:block;"',
 			$inner_content
 		);
 	}

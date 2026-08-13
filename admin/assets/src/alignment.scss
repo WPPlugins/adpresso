@@ -160,3 +160,25 @@ label[for=adpresso-ad-positioning-spacing-left] {
 	padding: 0.5em 0.75em;
 	font-size: $font-size;
 }
+
+.adpresso-max-impressions-controls {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	flex-wrap: wrap;
+
+	input[type=number].adpresso-max-impressions-count,
+	input[type=number].adpresso-max-impressions-period-amount {
+		width: 4.5em !important;
+		flex: 0 0 auto;
+	}
+
+	.adpresso-max-impressions-period-unit {
+		width: auto !important;
+		flex: 0 0 auto;
+	}
+}
+.adpresso-max-impressions-label {
+	white-space: nowrap;
+	color: $color-text;
+}

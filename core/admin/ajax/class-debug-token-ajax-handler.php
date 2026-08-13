@@ -3,6 +3,7 @@
 namespace AdPresso\Admin\Ajax;
 
 use AdPresso\DebugTokenManager;
+use AdPresso\Infrastructure\Settings;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -37,6 +38,9 @@ class DebugTokenAjaxHandler {
 		$token = DebugTokenManager::create_token( $note );
 
 		if ( $token ) {
+			// Save the setting to '3', when creating a new token.
+			Settings::update_setting( 'debug_mode', '3' );
+
 			wp_send_json_success( [
 				'token' => $token,
 			] );

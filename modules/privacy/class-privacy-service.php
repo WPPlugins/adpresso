@@ -182,6 +182,7 @@ class PrivacyService {
 
 			if ( ! $all_ads_are_safe ) {
 				RuntimeDebugger::add_server_error_log_entry( "Privacy: Forcing JS for Group #{$item->get_id()} in Placement #{$placement->get_id()} due to Privacy Module (contains non-safe ad types)." );
+				RuntimeDebugger::note_js_forcing_reason( 'privacy', __( 'Privacy module active (forces JS for consent check, except Image/Dummy ads and ads with "Ignore Privacy Settings" enabled)', 'adpresso' ) );
 				return true;
 			}
 			// All ads in the group are of allowed types or ignore privacy, so we do not force JS rendering.
@@ -197,6 +198,7 @@ class PrivacyService {
 
 		// For all other ad types, JS rendering is forced if the Privacy module is active.
 		RuntimeDebugger::add_server_error_log_entry( 'Privacy: Forcing JS for Placement #{$placement->get_id()} (Item Type: {$item_type}) due to active Privacy Module.' );
+		RuntimeDebugger::note_js_forcing_reason( 'privacy', __( 'Privacy module active (forces JS for consent check, except Image/Dummy ads and ads with "Ignore Privacy Settings" enabled)', 'adpresso' ) );
 		return true;
 	}
 

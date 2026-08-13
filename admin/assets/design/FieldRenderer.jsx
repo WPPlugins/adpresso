@@ -12,6 +12,7 @@ import ImageUploadField from './form-fields/ImageUploadField';
 import RadioField from './form-fields/RadioField';
 import PositioningField from './form-fields/PositioningField';
 import SpacingField from './form-fields/SpacingField';
+import MaxImpressionsField from './form-fields/MaxImpressionsField';
 import ConditionsField from './form-fields/ConditionsField';
 import ButtonGroupField from './form-fields/ButtonGroupField';
 import ImageGroupField from './form-fields/ImageGroupField';
@@ -27,6 +28,7 @@ import FieldControl from './components/FieldControl';
 import Html5UploadField from './form-fields/Html5UploadField';
 import ColorPickerField from './form-fields/ColorPickerField';
 import LinkMaskingPreview from './components/LinkMaskingPreview';
+import SlotInfoField from './form-fields/SlotInfoField';
 
 /**
 
@@ -99,6 +101,11 @@ const checkDependencies = ( field, allMetaData, allFields = [] ) => {
 			case 'smaller_than':
 				isMet = (Number( actualValue ) < Number( expectedValue ));
 				break;
+			case 'is_one_of': {
+				const expectedList = Array.isArray( expectedValue ) ? expectedValue : [expectedValue];
+				isMet = expectedList.some( ( option ) => normalizeValue( option ) === safeActual );
+				break;
+			}
 			default:
 				console.warn( `AdPresso FieldRenderer: Unknown dependency operator "${operator}"` );
 				isMet = false;
@@ -263,6 +270,24 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 			);
 		}
 
+		case 'max_impressions': {
+			const currentValue = value || field.default || {};
+
+			const handleMaxImpressionsChange = ( subKey, newSubValue ) => {
+				const nextValue = {...currentValue, [subKey]: newSubValue};
+				onDataChange( field.id, nextValue, field.meta_key || null );
+			};
+
+			return renderWithWrapper(
+				<MaxImpressionsField
+					field={field}
+					value={currentValue}
+					onChange={handleMaxImpressionsChange}
+					showEnabledToggle={!!field.show_enabled_toggle}
+				/>
+			);
+		}
+
 		case 'assignment':
 			return <AssignmentField
 				ref={ref}
@@ -270,6 +295,9 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 				entityData={entityData}
 				onSetDirty={onSetDirty}
 			/>;
+
+		case 'slot_info':
+			return <SlotInfoField field={field} entityData={entityData}/>;
 
 		case 'group_ads_assignment':
 			return <GroupAdsAssignmentField field={field} value={value} onChange={onDataChange} allMetaData={allMetaData}/>;

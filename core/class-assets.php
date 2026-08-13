@@ -85,7 +85,9 @@ final class Assets {
 		if ( true || Runtime::has_js_placements() ) {
 			$this->enqueue_script( 'rendering-pipeline' );
 			$this->enqueue_script( 'condition-evaluator' );
+			$this->enqueue_script( 'scheduling-check' );
 			$this->enqueue_script( 'placement-controller' );
+			$this->enqueue_script( 'impression-capping' );
 		}
 
 		if ( current_user_can( adpresso_get_capability() ) ) {
@@ -98,7 +100,52 @@ final class Assets {
 			$this->enqueue_script( 'group-refresh' );
 			$this->enqueue_script( 'display-once' );
 			$this->enqueue_script( 'custom-position' );
+			$this->enqueue_script( 'max-impressions-condition' );
+
+			// Only load popup script, when there are popup placements.
+			if ( $this->has_popup_placement() ) {
+				$this->enqueue_script( 'popup-placement' );
+			}
+
+			// Only load background script, when there are popup placements.
+			if ( $this->has_js_background_placement() ) {
+				$this->enqueue_script( 'background-placement' );
+			}
 		}
+	}
+
+	/**
+	 * Whether the pipeline resolved at least one Popup-type placement for the
+	 * current page - used to gate the Popup script/style so they're never sent
+	 * to a page (or a Free-tier site) that has no use for them.
+	 *
+	 * @return bool
+	 */
+	private function has_popup_placement(): bool {
+		foreach ( Runtime::get_processed_data() as $data ) {
+			if ( ( $data['config']['placement_type'] ?? null ) === 'popup' ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether the pipeline resolved at least one JS-mode Background placement -
+	 * SSR-mode ones never need background-placement.js, they're fully handled
+	 * by Background::inject_background_styles() alone.
+	 *
+	 * @return bool
+	 */
+	private function has_js_background_placement(): bool {
+		foreach ( Runtime::get_processed_data() as $data ) {
+			if ( ( $data['config']['placement_type'] ?? null ) === 'background' && ( $data['output_mode'] ?? null ) === 'js' ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -166,13 +213,16 @@ final class Assets {
 		$this->register_script( 'core-events', 'frontend/assets/js/core-events.js', [ 'adpresso-main-frontend' ], true );
 		$this->register_script( 'core-utils', 'frontend/assets/js/utils.js', [ 'adpresso-core-events' ], true );
 		$this->register_script( 'condition-evaluator', 'frontend/assets/js/condition-evaluator.js', [ 'adpresso-main-frontend', 'adpresso-core-events' ], true );
-		$this->register_script( 'placement-controller', 'frontend/assets/js/placement-controller.js', [ 'adpresso-core-events', 'adpresso-condition-evaluator' ], true );
+		$this->register_script( 'placement-controller', 'frontend/assets/js/placement-controller.js', [ 'adpresso-core-events', 'adpresso-condition-evaluator', 'adpresso-scheduling-check' ], true );
+		$this->register_script( 'impression-capping', 'frontend/assets/js/impression-capping.js', [ 'adpresso-core-events' ], true );
+		$this->register_script( 'scheduling-check', 'frontend/assets/js/scheduling-check.js', [ 'adpresso-core-events' ], true );
 		$this->register_script( 'adminbar', 'frontend/assets/js/adminbar.js', [ 'adpresso-core-events' ], true );
 		$this->register_script( 'advertisement', 'frontend/assets/js/advertisement.js', [], true, [ 'in_footer' => false ] );
 		$this->register_script( 'adblocker-check', 'frontend/assets/js/adblocker-check.js', [], true, [ 'in_footer' => false ] );
 
 		// --- Frontend Styles ---
 		$this->register_style( 'main-frontend', 'frontend/assets/css/build/frontend-styles.css', [], true );
+		// Popup styles are injected inline to support custom prefixes.
 
 		// --- Admin Scripts (React Apps & others) ---
 		$this->register_asset_from_manifest( 'admin/assets/app/build/' );
@@ -204,6 +254,27 @@ final class Assets {
 				'custom-position',
 				'pro/core/placements/assets/js/custom-position.js',
 				[ 'adpresso-main-frontend' ],
+				ADPRESSO_VERSION,
+				true
+			);
+			$this->register_script(
+				'popup-placement',
+				'pro/core/placements/assets/js/popup-placement.js',
+				[ 'adpresso-rendering-pipeline' ],
+				ADPRESSO_VERSION,
+				true
+			);
+			$this->register_script(
+				'background-placement',
+				'pro/core/placements/assets/js/background-placement.js',
+				[ 'adpresso-rendering-pipeline' ],
+				ADPRESSO_VERSION,
+				true
+			);
+			$this->register_script(
+				'max-impressions-condition',
+				'pro/core/conditions/assets/js/max-impressions-condition.js',
+				[ 'adpresso-condition-evaluator', 'adpresso-impression-capping' ],
 				ADPRESSO_VERSION,
 				true
 			);

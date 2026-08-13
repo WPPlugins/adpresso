@@ -69,6 +69,22 @@ class ParamsHandler {
 	}
 
 	/**
+	 * Overrides a single value in the underlying source array.
+	 * Used when one metabox needs to hand a merged/derived value to a
+	 * later-running box that reads the same key from this same instance
+	 * (e.g. a box that injects a synthesized condition into 'conditions_tree'
+	 * before Conditions_Box::save() re-reads it in the same save request).
+	 *
+	 * @param string $key
+	 * @param mixed  $value
+	 *
+	 * @return void
+	 */
+	public function override( string $key, mixed $value ): void {
+		$this->source[ $key ] = $value;
+	}
+
+	/**
 	 * Retrieves a value without any sanitization.
 	 * Needs to be sanitized manually.
 	 *
@@ -693,6 +709,8 @@ class ParamsHelper {
 			$sanitized_value = $handler->getArray( $id, $sanitizer );
 		} else {
 			$sanitized_value = match ( $sanitize_type ) {
+				// For UI-only compound/virtual fields whose actual sub-values are saved separately
+				'none' => null,
 				'id', 'uint' => $handler->getId( $id ),
 				'int' => $handler->getInt( $id ),
 				'bool' => $handler->getBool( $id ),

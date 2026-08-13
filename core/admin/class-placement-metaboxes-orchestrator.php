@@ -3,6 +3,7 @@
 namespace AdPresso\Admin;
 
 use AdPresso\Admin\Metaboxes\Layout_Box;
+use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
 use AdPresso\Admin\Metaboxes\Placement_General_Box;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Admin\Metaboxes\Conditions_Box;
@@ -53,6 +54,7 @@ class Placement_Metaboxes_Orchestrator {
 		$default_boxes = [
 			Placement_Type_Box::class,
 			Placement_General_Box::class,
+			Scheduling_Frequency_Box::class,
 			Conditions_Box::class,
 			Fallback_Box::class,
 			Layout_Box::class,

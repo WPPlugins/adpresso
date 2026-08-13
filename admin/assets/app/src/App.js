@@ -16,6 +16,7 @@ import TabNavigation from './TabNavigation';
 import DataTable from './DataTable';
 import BulkActionBar from './BulkActionBar';
 import TrashBanner from './TrashBanner';
+import {CACHE_PREFIX, clearApiCache, readCache, writeCache} from './apiCache';
 
 // Generates the cache key.
 const generateCacheKey = ( state ) => {
@@ -50,15 +51,6 @@ const getInitialVisibleColumns = ( tab ) => {
 	return visibility;
 };
 
-const clearApiCache = () => {
-	Object.keys( sessionStorage ).forEach( key => {
-		if ( key.startsWith( CACHE_PREFIX ) ) {
-			sessionStorage.removeItem( key );
-		}
-	} );
-};
-
-const CACHE_PREFIX = 'adpresso_api_cache_';
 const CACHE_EXPIRATION_MS = 5 * 60 * 1000;
 
 function App() {
@@ -92,6 +84,8 @@ function App() {
 	} );
 	const [loadTime, setLoadTime] = useState( 0 );
 	const [selectedItems, setSelectedItems] = useState( [] );
+	// new item can't just be prepended - see handleEntityCreated for why.
+	const [reloadTrigger, setReloadTrigger] = useState( 0 );
 	const isTrashView = filters.status === 'trash';
 	const itemsCountRef = useRef( 0 );
 	const manualUrls = {
@@ -128,12 +122,27 @@ function App() {
 		setSelectedItems( [] );
 	}, [currentTab] );
 
+	// Debounced: a bulk action dispatches one entityDeleted/entityCreated event per
+	// affected item, which would otherwise fire one counts request per item.
+	const refreshCountsTimeoutRef = useRef( null );
 	const refreshCounts = useCallback( () => {
-		wp.apiFetch( {path: '/adpresso/v1/counts'} )
-		  .then( ( newCounts ) => {
-			  setCounts( newCounts );
-		  } )
-		  .catch( ( err ) => console.error( 'Failed to fetch counts:', err ) );
+		clearTimeout( refreshCountsTimeoutRef.current );
+		refreshCountsTimeoutRef.current = setTimeout( () => {
+			wp.apiFetch( {path: '/adpresso/v1/counts'} )
+			  .then( ( newCounts ) => {
+				  setCounts( newCounts );
+			  } )
+			  .catch( ( err ) => console.error( 'Failed to fetch counts:', err ) );
+		}, 150 );
+	}, [] );
+
+	// Forces the main data-fetching effect to re-run against page 1, bypassing
+	// whatever was already loaded/cached. Used when we can't safely guess where
+	// a newly created item belongs (non-default sort, or active filters that might
+	// exclude it) instead of splicing it into the wrong spot client-side.
+	const triggerReload = useCallback( () => {
+		setPagination( prev => ({...prev, currentPage: 1}) );
+		setReloadTrigger( prev => prev + 1 );
 	}, [] );
 
 	// Interaction observer to detect when the user scrolls to the bottom of the page
@@ -320,27 +329,16 @@ function App() {
 			const cacheKey = generateCacheKey( {currentTab, filters, sorting, searchTerm} );
 
 			// Check cache first
-			try {
-				const cachedItemRaw = (pagination.currentPage === 1) ? sessionStorage.getItem( cacheKey ) : null;
-				if ( cachedItemRaw ) {
-					const cachedItem = JSON.parse( cachedItemRaw );
-					if ( cachedItem.expires > Date.now() ) {
-						const startTime = performance.now();
-						if ( pagination.currentPage === 1 ) {
-							setItems( cachedItem.data.items );
-						} else {
-							setItems( prevItems => [...prevItems, ...cachedItem.data.items] );
-						}
-						setPagination( prev => ({...prev, totalItems: cachedItem.data.totalItems, totalPages: cachedItem.data.totalPages}) );
-						setIsLoading( false );
-						setIsReloading( false );
-						setIsFetchingMore( false );
-						setLoadTime( performance.now() - startTime );
-						return;
-					}
-				}
-			} catch ( e ) {
-				console.warn( 'AdPresso: Could not read from sessionStorage cache.', e );
+			const cached = (pagination.currentPage === 1) ? readCache( cacheKey ) : null;
+			if ( cached ) {
+				const startTime = performance.now();
+				setItems( cached.items );
+				setPagination( prev => ({...prev, totalItems: cached.totalItems, totalPages: cached.totalPages}) );
+				setIsLoading( false );
+				setIsReloading( false );
+				setIsFetchingMore( false );
+				setLoadTime( performance.now() - startTime );
+				return;
 			}
 
 			// Cache Miss: Proceed with fetching from the API
@@ -391,21 +389,7 @@ function App() {
 
 					// Cache the new data
 					if ( pagination.currentPage === 1 ) {
-						const dataToCache = {expires: Date.now() + CACHE_EXPIRATION_MS, data: {items: resultData, totalItems, totalPages}};
-
-						try {
-							sessionStorage.setItem( cacheKey, JSON.stringify( dataToCache ) );
-						} catch ( cacheError ) {
-							console.warn( 'AdPresso: SessionStorage quota exceeded. Clearing old cache and retrying.' );
-
-							clearApiCache();
-
-							try {
-								sessionStorage.setItem( cacheKey, JSON.stringify( dataToCache ) );
-							} catch ( retryError ) {
-								console.warn( 'AdPresso: Caching failed completely. Proceeding without cache.' );
-							}
-						}
+						writeCache( cacheKey, {items: resultData, totalItems, totalPages}, CACHE_EXPIRATION_MS );
 					}
 				} else {
 					if ( pagination.currentPage === 1 ) {
@@ -434,7 +418,7 @@ function App() {
 			clearTimeout( fetchDebounceTimer );
 			abortController.abort();
 		};
-	}, [currentTab, pagination.currentPage, filters, sorting, searchTerm] );
+	}, [currentTab, pagination.currentPage, filters, sorting, searchTerm, reloadTrigger] );
 
 	const isFirstRender = useRef( true );
 	// This hook is used to reset the pagination state when the filters or sorting change.
@@ -450,19 +434,39 @@ function App() {
 
 	}, [currentTab, filters, sorting, searchTerm] );
 
+	// Whether the current view has any active filter/search that a create or
+	// edit could make a client-side item list inconsistent with (an item that
+	// no longer matches, or a newly created one that never matched to begin
+	// with). Used by handleEntityCreated/handleEntityUpdated below.
+	const hasActiveFilters = Object.keys( filters ).length > 0;
+	const hasActiveSearch = searchTerm.trim() !== '';
+
 	// Create an entity
 	const handleEntityCreated = useCallback( ( event ) => {
 		// We expect an array 'newItems' (even if it's a single item for single-duplicate)')
-		const {entityType, newItems} = event.detail;
+		const {entityType, newItems = []} = event.detail;
 
 		// Only perform the action if the entityType matches the current tab
 		if ( entityType === currentTab ) {
-			setItems( prevItems => [...newItems, ...prevItems] );
+			// A new item is always the newest one, so prepending it is only correct
+			// when we're actually sorted newest-first, showing page 1, and there's no
+			// active filter/search that could legitimately exclude it. Otherwise we
+			// can't know where it belongs (or whether it should show up at all)
+			// without asking the server, so trigger a real reload instead of
+			// guessing its position.
+			const isDefaultSort = sorting.orderBy === 'date' && sorting.order === 'desc';
+
+			if ( isDefaultSort && !hasActiveFilters && !hasActiveSearch && pagination.currentPage === 1 ) {
+				setItems( prevItems => [...newItems, ...prevItems] );
+			} else {
+				triggerReload();
+			}
 		}
 
 		clearApiCache();
+		refreshCounts();
 
-	}, [currentTab, filters, sorting, searchTerm] );
+	}, [currentTab, hasActiveFilters, hasActiveSearch, sorting, pagination.currentPage, triggerReload, refreshCounts] );
 
 	// Update an entity
 	const handleEntityUpdated = useCallback( ( event ) => {
@@ -470,15 +474,26 @@ function App() {
 
 		// Only perform the action if the entityType matches the current tab
 		if ( entityType === currentTab ) {
-			setItems( prevItems =>
-				prevItems.map( item =>
-					item.id === entityId ? updatedData : item
-				)
-			);
+			// An edit can change exactly the values an active filter/search depends
+			// on (status, author, title, ...), so with any of those active we can't
+			// safely know client-side whether the item still belongs in the current
+			// view - same reasoning as handleEntityCreated. Only patch in place when
+			// there's nothing that could make the edited item's inclusion wrong;
+			// otherwise ask the server via a reload.
+			if ( !hasActiveFilters && !hasActiveSearch ) {
+				setItems( prevItems =>
+					prevItems.map( item =>
+						item.id === entityId ? updatedData : item
+					)
+				);
+			} else {
+				triggerReload();
+			}
 		}
 		clearApiCache();
+		refreshCounts();
 
-	}, [currentTab, filters, sorting, searchTerm] );
+	}, [currentTab, hasActiveFilters, hasActiveSearch, triggerReload, refreshCounts] );
 
 	// Delete an entity
 	const handleEntityDeleted = useCallback( ( event ) => {
@@ -489,22 +504,36 @@ function App() {
 			);
 		}
 		clearApiCache();
+		refreshCounts();
 
-	}, [currentTab, filters, sorting, searchTerm] );
+	}, [currentTab, refreshCounts] );
+
+	// Safety net for bulk actions / row quick-links that don't have dedicated
+	// handling above (e.g. a future Pro action): we can't know what they did to the
+	// data, so conservatively purge the cache and refresh the counts rather than
+	// risk silently stale data.
+	const handleGenericMutatingAction = useCallback( () => {
+		clearApiCache();
+		refreshCounts();
+	}, [refreshCounts] );
 
 	useEffect( () => {
 		// Listen for the custom events
 		AdPresso.events.on( 'adpresso:entityUpdated', handleEntityUpdated );
 		AdPresso.events.on( 'adpresso:entityDeleted', handleEntityDeleted );
 		AdPresso.events.on( 'adpresso:entityCreated', handleEntityCreated );
+		AdPresso.events.on( 'adpresso:listBulkAction', handleGenericMutatingAction );
+		AdPresso.events.on( 'adpresso:quickLinkAction', handleGenericMutatingAction );
 
 		// Cleanup: remove the event listeners when the component unmounts
 		return () => {
 			AdPresso.events.off( 'adpresso:entityUpdated', handleEntityUpdated );
 			AdPresso.events.off( 'adpresso:entityDeleted', handleEntityDeleted );
 			AdPresso.events.off( 'adpresso:entityCreated', handleEntityCreated );
+			AdPresso.events.off( 'adpresso:listBulkAction', handleGenericMutatingAction );
+			AdPresso.events.off( 'adpresso:quickLinkAction', handleGenericMutatingAction );
 		};
-	}, [handleEntityUpdated, handleEntityDeleted, handleEntityCreated] );
+	}, [handleEntityUpdated, handleEntityDeleted, handleEntityCreated, handleGenericMutatingAction] );
 
 	useEffect( () => {
 		window.adpressoAdmin = window.adpressoAdmin || {};

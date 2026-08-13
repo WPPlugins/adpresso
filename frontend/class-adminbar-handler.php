@@ -2,8 +2,8 @@
 
 namespace AdPresso\Frontend;
 
-use AdPresso\Infrastructure\Settings;
 use AdPresso\Notifications\NotificationManager;
+use AdPresso\RuntimeDebugger;
 use WP_Admin_Bar;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,31 +17,13 @@ class Adminbar_Handler {
 	 * @return void
 	 */
 	public function hooks(): void {
-		$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications' ) );
-		if ( ! is_admin() && is_admin_bar_showing() && ! $disable_admin_notifications ) {
-			if ( current_user_can( 'manage_options' ) || $this->is_debug_token_active() ) {
+		if ( ! is_admin() && is_admin_bar_showing() ) {
+			// RuntimeDebugger::is_active(3) is only true for a valid support token.
+			if ( current_user_can( 'manage_options' ) || RuntimeDebugger::is_active( 3 ) ) {
 				add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 				add_action( 'admin_bar_menu', [ $this, 'add_admin_bar_menu' ], 100 );
 			}
 		}
-	}
-
-	/**
-	 * Checks if a valid debug token is provided in the request.
-	 *
-	 * @return bool
-	 */
-	protected function is_debug_token_active(): bool {
-		$token = $_GET['adpresso_token'] ?? '';
-		if ( empty( $token ) ) {
-			return false;
-		}
-
-		if ( ! class_exists( '\AdPresso\DebugTokenManager' ) ) {
-			return false;
-		}
-
-		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 
 	/**

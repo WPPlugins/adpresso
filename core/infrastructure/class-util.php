@@ -470,4 +470,37 @@ final class Util {
 
 		return $entity;
 	}
+
+	/**
+	 * Resolves a placement's effective fallback entity
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return Entity|null
+	 */
+	public static function resolve_placement_fallback_entity( Placement $placement ): ?Entity {
+		if ( apply_filters( 'adpresso_privacy_module_active', false ) ) {
+			$privacy_fallback_id = (int) $placement->get_meta( 'privacy_fallback', 0 );
+
+			if ( $privacy_fallback_id > 0 ) {
+				$entity = self::get_entity_from_post( $privacy_fallback_id );
+
+				if ( $entity && $entity->is_backend_valid ) {
+					return $entity;
+				}
+			}
+		}
+
+		$general_fallback_id = (int) $placement->get_meta( 'general_fallback', 0 );
+
+		if ( $general_fallback_id > 0 ) {
+			$entity = self::get_entity_from_post( $general_fallback_id );
+
+			if ( $entity && $entity->is_backend_valid ) {
+				return $entity;
+			}
+		}
+
+		return null;
+	}
 }

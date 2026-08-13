@@ -132,7 +132,7 @@ class Html implements AdTypeInterface {
 			$processed_content = $this->do_shortcode_safe( $processed_content );
 		}
 
-		$wrapped_content = LinkHandler::wrap( $ad, $processed_content, $item_attributes );
+		$wrapped_content = LinkHandler::wrap( $ad, $processed_content, $item_attributes, ! empty( $context['is_inline_output'] ) );
 		$content         = $wrapped_content . $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
@@ -180,6 +180,22 @@ class Html implements AdTypeInterface {
 			'adId'        => $ad->get_id(),
 			'htmlContent' => $content,
 		];
+
+		// Hand handled URL replacement to the frontend.
+		$url = LinkHandler::get_final_url( $ad );
+		if ( ! empty( $url ) ) {
+			if ( str_contains( $content, '%link%' ) ) {
+				$config['linkUrl'] = esc_url( $url );
+				if ( str_contains( $content, '%link_attributes%' ) ) {
+					$config['linkAttributes'] = LinkHandler::get_link_attributes( $ad );
+				}
+			} else {
+				// No placeholder in the content, add a link around the ad.
+				$config['wrapLinkUrl']    = esc_url( $url );
+				$config['wrapLinkTarget'] = LinkHandler::get_target( $ad );
+				$config['wrapLinkRel']    = LinkHandler::get_rel( $ad );
+			}
+		}
 
 		/**
 		 * Filter to change the frontend configuration for HTML ads

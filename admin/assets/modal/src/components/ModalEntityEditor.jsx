@@ -198,7 +198,13 @@ const ModalEntityEditor = ( {context = {}, closeModal, setModalTitle, setHasUnsa
 
 			const eventName = isNewItem ? 'adpresso:entityCreated' : 'adpresso:entityUpdated';
 			const eventMessage = isNewItem ? __( 'Items successfully created.', 'adpresso' ) : __( 'Items successfully updated.', 'adpresso' );
-			AdPresso.events.dispatch( eventName, {bubbles: true, detail: {entityType: entityType, entityId: isNewItem ? response.id : entityId, updatedData: response}} );
+			// the detail object must be passed directly as the 2nd argument, not wrapped in {bubbles...
+			AdPresso.events.dispatch( eventName, {
+				entityType: entityType,
+				entityId:   isNewItem ? response.id : entityId,
+				updatedData: response,
+				newItems:   isNewItem ? [response] : undefined,
+			} );
 
 			if ( window.AdPresso?.notifications ) {
 				window.AdPresso.notifications.addSuccess( eventMessage );

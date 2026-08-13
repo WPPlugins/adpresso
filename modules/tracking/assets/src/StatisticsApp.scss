@@ -1,4 +1,5 @@
 @use '../../../../admin/assets/design/scss/_variables.scss' as *;
+@use '../../../../admin/assets/design/scss/_data-table.scss';
 
 .adpresso-analytics-entity-filters .adpresso-close {
 	align-items: center;
@@ -151,31 +152,7 @@
 	}
 
 	.adpresso-data-table {
-		width: 100%;
-		background: $color-white;
-		border-spacing: 0;
-		color: #222;
-		border-bottom: 0.4em solid $color-accent;
-		margin-bottom: 2em;
-
-		th {
-			border-bottom: 0.4em solid $color-accent;
-			font-weight: 500;
-		}
-
-		td, th {
-			padding: 2em;
-
-			a {
-				color: $color-text;
-				padding: 0;
-				display: inline;
-			}
-		}
-
-		td {
-			border-bottom: 0.12em solid #eee;
-		}
+		@include data-table.table-base;
 	}
 }
 

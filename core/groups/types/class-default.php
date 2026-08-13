@@ -64,7 +64,7 @@ class DefaultGroup {
 
 	/**
 	 * Chooses the ads to be displayed based on weight, randomness, and limit.
-	 * Uses the Efraimidis–Spirakis algorithm for weighted random sampling.
+	 * Filters out anything that has already hit its Display-Once limit
 	 *
 	 * @param Group $group
 	 * @param array $valid_ads
@@ -76,17 +76,59 @@ class DefaultGroup {
 		$limit       = (int) $group->get_meta( 'visible_ads', 1 );
 		$raw_ad_data = $group->get_raw_ad_data(); // [ id => weight ]
 
-		// If limit <= 0 or limit >= number of ads, return all ads (sorted)
-		$return_all = ( $limit <= 0 );
-		$candidates = [];
+		$eligible_ads        = [];
+		$weighted_candidates = [];
 
-		// Calculate the score.
 		foreach ( $valid_ads as $ad_id => $ad_object ) {
 			if ( ! $ad_object->can_be_displayed() ) {
 				$group->log_decision( $ad_id, 'rejected_display_once', 'Ad already rendered (Display Once limit reached).' );
 				continue;
 			}
-			$weight = ( $raw_ad_data[ $ad_id ] ?? 1 );
+
+			$eligible_ads[ $ad_id ]        = $ad_object;
+			$weighted_candidates[ $ad_id ] = $raw_ad_data[ $ad_id ] ?? 1;
+		}
+
+		$ranked = self::rank_candidates( $weighted_candidates, $is_random, $limit );
+
+		$selected_ads = [];
+
+		foreach ( $ranked as $candidate ) {
+			$ad_id = $candidate['id'];
+
+			if ( $candidate['selected'] ) {
+				$selected_ads[] = $eligible_ads[ $ad_id ];
+				$group->log_decision( $ad_id, 'selected', $candidate['reason'] . ' -> Selected' );
+			} else {
+				$fail_status = $is_random ? 'rejected_lottery_loss' : 'rejected_low_priority';
+				$fail_msg    = $is_random ? 'Lost weighted lottery (Number of visible ads reached)' : 'Priority too low (Number of visible ads reached)';
+				$group->log_decision( $ad_id, $fail_status, $candidate['reason'] . ' -> ' . $fail_msg );
+			}
+		}
+
+		$group->last_rendered_ads = $selected_ads;
+		return $selected_ads;
+	}
+
+	/**
+	 * Ranks weighted candidates using the Efraimidis–Spirakis algorithm (random mode) or weight+tie-break priority (deterministic mode)
+	 *
+	 * @param array<int|string, int> $weighted_candidates ad_id => weight (already
+	 *                                                     filtered to eligible
+	 *                                                     candidates, e.g. past a
+	 *                                                     can_be_displayed() check).
+	 * @param bool                   $is_random
+	 * @param int                    $limit               <=0 means "no limit, every
+	 *                                                     candidate is selected".
+	 *
+	 * @return array<int, array{id: int|string, score: float, reason: string, selected: bool}>
+	 *         Ranked winner-first; `selected` marks whether each one falls within $limit.
+	 */
+	public static function rank_candidates( array $weighted_candidates, bool $is_random, int $limit ): array {
+		$return_all = ( $limit <= 0 );
+		$candidates = [];
+
+		foreach ( $weighted_candidates as $ad_id => $weight ) {
 			$weight = max( 1, $weight ); // secure against division by zero.
 
 			if ( $is_random ) {
@@ -108,11 +150,9 @@ class DefaultGroup {
 			}
 
 			$candidates[] = [
-				'ad'       => $ad_object,
-				'id'       => $ad_id,
-				'score'    => $score,
-				'reason'   => $debug_reason,
-				'edit_url' => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=ads&action=edit&entity_type=ads&entity_id=%s', $ad_id ) ),
+				'id'     => $ad_id,
+				'score'  => $score,
+				'reason' => $debug_reason,
 			];
 		}
 
@@ -124,34 +164,12 @@ class DefaultGroup {
 			return $b['score'] <=> $a['score'];
 		} );
 
-		// selection and logging
-		$selected_ads = [];
-		$count        = 0;
-
-		foreach ( $candidates as $candidate ) {
-			$ad_id = $candidate['id'];
-
-			// check if we have any spots left.
-			if ( $return_all || $count < $limit ) {
-				// WINNER
-				$selected_ads[] = $candidate['ad'];
-
-				$group->log_decision( $ad_id, 'selected', $candidate['reason'] . ' -> Selected' );
-
-				$count++;
-			} else {
-				// LOSER
-				// Number of visible ads reached, Ad is dropped.
-				$fail_status = $is_random ? 'rejected_lottery_loss' : 'rejected_low_priority';
-				$fail_msg    = $is_random ? 'Lost weighted lottery (Number of visible ads reached)' : 'Priority too low (Number of visible ads reached)';
-				// log why it wasn't selected
-				// we add the score to see how close it was to the next one.
-				$group->log_decision( $ad_id, $fail_status, $candidate['reason'] . ' -> ' . $fail_msg );
-			}
+		foreach ( $candidates as $index => &$candidate ) {
+			$candidate['selected'] = $return_all || $index < $limit;
 		}
+		unset( $candidate );
 
-		$group->last_rendered_ads = $selected_ads;
-		return $selected_ads;
+		return $candidates;
 	}
 
 	/**

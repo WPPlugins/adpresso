@@ -41,6 +41,7 @@ use AdPresso\Core\Rest\FilterOptionsController;
 use AdPresso\Core\Rest\GeneralController;
 use AdPresso\Core\Rest\GroupController;
 use AdPresso\Core\Rest\PlacementController;
+use AdPresso\Core\Tools\Importers\A2ShortcodeTakeover;
 use AdPresso\Core\Tools\ImportExportManager;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Fields\GroupFieldRegistry;
@@ -52,10 +53,11 @@ use AdPresso\Groups\GroupRepository;
 use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Groups\Registrar;
 use AdPresso\Groups\Types\DefaultGroup;
-use AdPresso\Infrastructure\Settings;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Notifications\Conditionals_Debug;
 use AdPresso\Notifications\Environments_Debug;
+use AdPresso\Notifications\JsRendering_Debug;
+use AdPresso\Notifications\Migration_Debug;
 use AdPresso\Notifications\Modules_Debug;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
@@ -149,6 +151,7 @@ class Plugin {
 		// Frontend rendering logic
 		$this->hook( Injector::class, true );
 		$this->hook( Assets::class, true );
+		$this->hook( A2ShortcodeTakeover::class );
 
 		do_action( 'adpresso_load_integrations' );
 	}
@@ -177,13 +180,12 @@ class Plugin {
 	 */
 	protected function load_frontend_integrations(): void {
 		$this->hook( Runtime::class );
-		$disable_admin_notifications = ! empty( Settings::get_setting( 'disable_admin_notifications', false ) );
-		if ( ! $disable_admin_notifications ) {
-			$this->hook( Adminbar_Handler::class );
-			$this->hook( Conditionals_Debug::class );
-			$this->hook( Environments_Debug::class );
-			$this->hook( Modules_Debug::class );
-		}
+		$this->hook( Adminbar_Handler::class );
+		$this->hook( Conditionals_Debug::class );
+		$this->hook( Environments_Debug::class );
+		$this->hook( Modules_Debug::class );
+		$this->hook( Migration_Debug::class );
+		$this->hook( JsRendering_Debug::class );
 		$this->hook( FrontendHooks::class );
 	}
 
@@ -368,6 +370,7 @@ class Plugin {
 			'queried_object_id'    => $wp_query->queried_object_id ?? null,
 			'queried_object'       => $wp_query->queried_object ?? null,
 			'current_time_gmt'     => current_time( 'mysql', true ),
+			'request_uri'          => $_SERVER['REQUEST_URI'] ?? '',
 		];
 	}
 }

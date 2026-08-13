@@ -4,6 +4,7 @@ namespace AdPresso\Notifications;
 
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Util;
+use AdPresso\RuntimeDebugger;
 use WP_Admin_Bar;
 
 defined( 'ABSPATH' ) || exit;
@@ -43,7 +44,7 @@ class NotificationManager {
 		add_action( 'admin_notices', [ $this, 'render_wp_notices' ] );
 		add_action( 'admin_bar_menu', [ $this, 'render_admin_bar_notices' ], 100 );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
-//		add_action( 'admin_menu', [ $this, 'register_menu_page' ], PHP_INT_MAX - 1 );
+		add_action( 'admin_menu', [ $this, 'register_menu_page' ], PHP_INT_MAX - 1 );
 		add_action( 'wp_ajax_adpresso_dismiss_notification', [ $this, 'ajax_dismiss_notification' ] );
 	}
 
@@ -55,7 +56,8 @@ class NotificationManager {
 	 * @param array  $args    Configuration array.
 	 */
 	public function register( string $slug, string $message, array $args = [] ): void {
-		if ( ! current_user_can( \adpresso_get_capability() ) && ! $this->is_debug_token_active() ) {
+		// RuntimeDebugger::is_active(3) is only true for a valid support token.
+		if ( ! current_user_can( \adpresso_get_capability() ) && ! RuntimeDebugger::is_active( 3 ) ) {
 			return;
 		}
 
@@ -340,18 +342,5 @@ class NotificationManager {
 
 		<?php
 		echo '</div>';
-	}
-	/**
-	 * Checks if a valid debug token is provided in the request.
-	 *
-	 * @return bool
-	 */
-	protected function is_debug_token_active(): bool {
-		$token = $_GET['adpresso_token'] ?? '';
-		if ( empty( $token ) ) {
-			return false;
-		}
-
-		return \AdPresso\DebugTokenManager::validate_token( $token );
 	}
 }

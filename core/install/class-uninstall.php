@@ -136,6 +136,17 @@ class Uninstall {
 
 		$table_notifications = $wpdb->prefix . 'adpresso_notifications';
 		$wpdb->query( "DROP TABLE IF EXISTS `{$table_notifications}`" );
+
+		$table_tg_bans        = $wpdb->prefix . 'adpresso_traffic_guard_bans';
+		$table_tg_clicks      = $wpdb->prefix . 'adpresso_traffic_guard_clicks';
+		$table_tg_impressions = $wpdb->prefix . 'adpresso_traffic_guard_impressions';
+		$table_tg_logs        = $wpdb->prefix . 'adpresso_traffic_guard_logs';
+		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_bans}`" );
+		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_clicks}`" );
+		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_impressions}`" );
+		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_logs}`" );
+
+		wp_clear_scheduled_hook( 'adpresso_traffic_guard_cleanup' );
 	}
 
 	/**

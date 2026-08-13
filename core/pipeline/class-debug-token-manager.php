@@ -86,12 +86,18 @@ class DebugTokenManager {
 	 */
 	public static function get_token_info(): ?array {
 		$expires_at = get_option( self::OPTION_EXPIRES );
-		$note       = get_option( self::OPTION_NOTE );
-		$raw_token  = get_option( self::OPTION_RAW );
 
 		if ( empty( $expires_at ) ) {
 			return null;
 		}
+
+		if ( time() > (int) $expires_at ) {
+			self::revoke_token();
+			return null;
+		}
+
+		$note      = get_option( self::OPTION_NOTE );
+		$raw_token = get_option( self::OPTION_RAW );
 
 		return [
 			'expires_at' => (int) $expires_at,

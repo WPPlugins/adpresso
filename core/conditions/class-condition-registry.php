@@ -90,8 +90,24 @@ class Condition_Registry {
 				'premium' => true,
 				'disabled' => true,
 			],
+			'url_parameters' => [
+				'label'      => __( 'URL Parameters', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium' => true,
+				'disabled' => true,
+			],
 			'user_role' => [
 				'label'      => __( 'User Role', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium' => true,
+				'disabled' => true,
+			],
+			'max_impressions' => [
+				'label'      => __( 'Impression Limit', 'adpresso' ),
 				'group'      => 'Pro',
 				'operators'  => [],
 				'valueField' => [],
@@ -119,10 +135,11 @@ class Condition_Registry {
 		$configs  = [];
 		foreach ( $this->get_all_conditions() as $condition ) {
 			$configs[ $condition->get_id() ] = [
-				'label'      => $condition->get_label(),
-				'group'      => $condition->get_group(),
-				'operators'  => $condition->get_supported_operators(),
-				'valueField' => $condition->get_value_config(),
+				'label'              => $condition->get_label(),
+				'group'              => $condition->get_group(),
+				'operators'          => $condition->get_supported_operators(),
+				'valueField'         => $condition->get_value_config(),
+				'headlessCompatible' => $condition->is_headless_compatible(),
 			];
 		}
 		if ( ! adpresso_fs()->can_use_premium_code() ) {

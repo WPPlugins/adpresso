@@ -14,13 +14,21 @@
 
 	const {
 		frontendPrefix:      prefix = 'adpresso',
-		adpressoDebugActive: debugActiveRaw,
-		placementConfig:     placementConfigRaw
+		adpressoDebugActive: debugActiveRaw
 	} = window.adpressoData;
-	const PLACEMENT_CONFIG = placementConfigRaw || {};
 	const adpressoDebugActive = Number( debugActiveRaw );
 	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 	const PLACEHOLDER_SELECTOR = `script[type="text/${prefix}-tmpl"]`;
+
+	/**
+	 * Reads window.adpressoData.placementConfig fresh on every call instead of
+	 * capturing it once at script-load time.
+	 *
+	 * @returns {object}
+	 */
+	function getPlacementConfig() {
+		return window.adpressoData?.placementConfig || {};
+	}
 
 	/**
 	 * CoreRenderer Modul is responsible for rendering ads based on events.
@@ -80,6 +88,11 @@
 				return;
 			}
 
+			// Popups handle their own rendering via popup-placement.js but we want them to use the core logic
+			const isPopup = config.placement_type === 'popup';
+			// Background placements apply their ad as a CSS background-image
+			const isBackground = config.placement_type === 'background';
+
 			if ( !adsToRenderConfigs || adsToRenderConfigs.length === 0 ) {
 				if ( controller && typeof controller.skipProcessing === 'function' ) {
 					controller.skipProcessing( 'CoreRenderer: No ads to render (received empty list).' );
@@ -87,12 +100,28 @@
 				return;
 			}
 
-			if ( !isRefresh && (!placeholderElement || !placeholderElement.parentNode) ) {
+			if ( !isRefresh && (!placeholderElement || !placeholderElement.parentNode) && !isPopup ) {
 				if ( IS_DEBUG_MODE ) {
 					console.warn( `AdPresso CoreRenderer [P#${placementId}]: Placeholder not found in DOM for rendering.` );
 				}
 				if ( controller && typeof controller.dispatchError === 'function' ) {
 					controller.dispatchError( 'CoreRenderer: Placeholder not in DOM.' );
+				}
+				return;
+			}
+
+			if ( isBackground ) {
+				// Only a single Image ad is supported
+				AdPresso.events.dispatch( 'adpresso:backgroundFragmentReady', {
+					placementId: placementId,
+					config:      config,
+					adConfig:    adsToRenderConfigs[0]
+				} );
+				if ( typeof controller.markAsRendered === 'function' ) {
+					controller.markAsRendered( 1 );
+				}
+				if ( typeof controller.removePlaceholder === 'function' && !isRefresh ) {
+					controller.removePlaceholder();
 				}
 				return;
 			}
@@ -167,13 +196,19 @@
 			}
 			const fragment = document.createDocumentFragment();
 			let renderedCount = 0;
+			// For popups, "rendered into a fragment" does not mean "shown to the user" -
+			// the trigger (delay/scroll/exit-intent/frequency capping/...) can still
+			// prevent the popup from ever actually appearing. Defer the impression
+			// dispatch until popup-placement.js confirms the popup was actually shown.
+			const pendingAdRenderedEvents = [];
 
 			adsToRenderConfigs.forEach( adConfig => {
 				// Give the context so the Utility can set the tracking attributes correctly.
 				const context = {
 					placementId: placementId,
 					groupId:     adConfig.groupId || itemConfig?.id || 0,
-					isRawOutput: !config.should_wrap
+					isRawOutput: !config.should_wrap,
+					isInline:    !!config.is_inline_override
 				};
 
 				const innerAdNode = AdPresso.utils.renderAdNode( adConfig, context );
@@ -217,13 +252,19 @@
 						(gridContainer || mainPlacementWrapper || fragment).appendChild( finalNodeToAppend );
 					}
 
-					AdPresso.events.dispatch( 'adpresso:adRendered', {
+					const adRenderedEvent = {
 						adElement:   innerAdNode, // The node is our tracked element.
 						placementId: placementId,
 						groupId:     context.groupId,
 						adId:        adId,
 						rid:         rid
-					} );
+					};
+
+					if ( isPopup ) {
+						pendingAdRenderedEvents.push( adRenderedEvent );
+					} else {
+						AdPresso.events.dispatch( 'adpresso:adRendered', adRenderedEvent );
+					}
 					renderedCount ++;
 				}
 			} );
@@ -243,13 +284,34 @@
 					}
 				}
 
-				placeholderElement.parentNode.insertBefore( fragment, placeholderElement );
+				if ( isPopup ) {
+					// For popups, we dispatch an event with the rendered fragment.
+					// The impression events are deferred until the popup is actually shown.
+					AdPresso.events.dispatch( 'adpresso:popupFragmentReady', {
+						placementId: placementId,
+						controller:  controller,
+						fragment:    fragment,
+						pendingAdRenderedEvents: pendingAdRenderedEvents
+					} );
+				} else if ( placeholderElement && placeholderElement.parentNode ) {
+					placeholderElement.parentNode.insertBefore( fragment, placeholderElement );
+				}
 			}
 
 			if ( typeof controller.removePlaceholder === 'function' && !isRefresh ) {
 				controller.removePlaceholder();
 			}
-			controller.markAsRendered( renderedCount );
+
+			// For popups, "fragment built" isn't "shown to the user" - same reasoning
+			// as the deferred adRendered events above. Reporting 'rendered' here would
+			// mark the placement as displayed (admin-bar/RuntimeDebugger status, and
+			// adpresso:placementRendered - which e.g. group-refresh.js starts its
+			// refresh timer from) even if the popup's trigger never fires or frequency
+			// capping blocks it entirely. popup-placement.js's PopupPlacement.markAsShown()
+			// calls controller.markAsRendered() itself, once the popup is genuinely shown.
+			if ( !isPopup ) {
+				controller.markAsRendered( renderedCount );
+			}
 		},
 
 		handleRenderFallback: function ( event ) {
@@ -303,7 +365,7 @@
 				return;
 			}
 
-			const config = Object.values( PLACEMENT_CONFIG ).find( c => c.public_id === publicId );
+			const config = Object.values( getPlacementConfig() ).find( c => c.public_id === publicId );
 
 			if ( config ) {
 				const controller = new AdPresso.AdPlacementController( placeholder, config );
@@ -317,7 +379,7 @@
 				}
 			} else {
 				if ( IS_DEBUG_MODE ) {
-					console.warn( `AdPresso Main: No config for placeholder. Removing.` );
+					console.warn( `AdPresso Main: No config for placeholder with public_id "${publicId}". Removing.` );
 				}
 				placeholder.remove();
 			}
@@ -332,4 +394,4 @@
 		initialize();
 	}
 
-})( window.AdPresso, window.adpressoData?.placementConfig || {} );
+})( window.AdPresso );

@@ -14,6 +14,7 @@ import CalendarPopover from '../../design/components/CalendarPopover';
 import Button from '../../design/components/Button';
 import TextInput from '../../design/components/TextInput';
 import Checkbox from '../../design/components/Checkbox';
+import {CACHE_PREFIX, readCache, writeCache} from './apiCache';
 
 const normalize = ( s = '' ) =>
 	(String( s ))
@@ -127,20 +128,14 @@ const FilterPopover = ( {
 
 				// Construct the final URL using the base REST URL and the specific endpoint path
 				const finalUrl = addQueryArgs( `${endpointPath}`, queryArgs );
+				// Prefixed so this entry is also purged by clearApiCache() on entity mutations.
+				const cacheKey = CACHE_PREFIX + 'filter_' + finalUrl;
 
-				try {
-					const cachedItemRaw = sessionStorage.getItem( finalUrl );
-					if ( cachedItemRaw ) {
-						const cachedItem = JSON.parse( cachedItemRaw );
-
-						if ( cachedItem.expires > Date.now() ) {
-							setFetchedOptions( cachedItem.options );
-							setIsLoading( false );
-							return;
-						}
-					}
-				} catch ( e ) {
-					console.warn( 'AdPresso: Could not read from sessionStorage cache.', e );
+				const cachedOptions = readCache( cacheKey );
+				if ( cachedOptions ) {
+					setFetchedOptions( cachedOptions );
+					setIsLoading( false );
+					return;
 				}
 
 				try {
@@ -150,15 +145,7 @@ const FilterPopover = ( {
 						parse: true
 					} );
 
-					try {
-						const dataToCache = {
-							options: options,
-							expires: Date.now() + CACHE_DURATION_MS
-						};
-						sessionStorage.setItem( finalUrl, JSON.stringify( dataToCache ) );
-					} catch ( e ) {
-						console.warn( 'AdPresso: Could not write to sessionStorage cache.', e );
-					}
+					writeCache( cacheKey, options, CACHE_DURATION_MS );
 
 					const combinedOptions = [...options];
 

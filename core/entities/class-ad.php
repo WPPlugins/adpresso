@@ -99,14 +99,10 @@ class Ad extends Entity {
 			return;
 		}
 
-		// 2. Scheduling
-		if ( ! $this->_check_schedule() ) {
-			$this->is_backend_valid  = false;
-			$this->skip_reason       = __( 'Not scheduled', 'adpresso' );
-			$this->backend_processed = true;
-			$this->log_decision( $this->get_id(), 'rejected_schedule', $this->skip_reason );
-
-			return;
+		// 2. Scheduling needs JS rendering path since dates can be cached.
+		$scheduling_enabled = ScheduleValidator::get()->is_scheduling_enabled( $this );
+		if ( $scheduling_enabled ) {
+			$this->requires_frontend_logic = true;
 		}
 
 		$this->log_decision( $this->get_id(), 'valid', __( 'Ready for output', 'adpresso' ) );
@@ -140,6 +136,9 @@ class Ad extends Entity {
 			$custom_ad_code = wp_kses_post( $custom_ad_code );
 		}
 		$this->frontend_config_data['custom_ad_code'] = $custom_ad_code;
+		if ( $scheduling_enabled ) {
+			$this->frontend_config_data['schedule'] = ScheduleValidator::get()->get_frontend_schedule_data( $this );
+		}
 		if ( adpresso_fs()->is_premium() ) {
 			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
 			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
@@ -160,14 +159,29 @@ class Ad extends Entity {
 	}
 
 	/**
-	 * Check scheduling conditions for the ad.
+	 * Backfills 'scheduling_enabled' for the admin modal when it was never
+	 * explicitly saved but the ad already has legacy schedule data - keeps the
+	 * "Show Scheduling Options" toggle showing "on" (with the existing values)
+	 * for ads terminated before that toggle existed, instead of appearing off
+	 * while the schedule is still silently enforced (see ScheduleValidator).
 	 *
-	 * @return bool
+	 * @return array
 	 */
-	private function _check_schedule(): bool {
-		$validator = ScheduleValidator::get();
+	protected function get_all_meta_for_response(): array {
+		$meta = parent::get_all_meta_for_response();
 
-		return $validator->is_ad_active( $this );
+		if ( ! isset( $meta['scheduling_enabled'] ) ) {
+			$has_legacy_schedule = ! empty( $meta['start_date'] )
+				|| ! empty( $meta['end_date'] )
+				|| ! empty( $meta['schedule_days'] )
+				|| ( $meta['schedule_time_mode'] ?? 'all_day' ) === 'scheduled';
+
+			if ( $has_legacy_schedule ) {
+				$meta['scheduling_enabled'] = '1';
+			}
+		}
+
+		return $meta;
 	}
 
 	/**

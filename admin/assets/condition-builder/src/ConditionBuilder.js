@@ -1,9 +1,5 @@
 /**
  * AdPresso - Condition Builder Component (Mailchimp-Style)
- * =========================================================
- *
- * REFACTORED: Uses custom UI components (Select, Button, Toggle) instead of @wordpress/components
- * for a consistent design system.
  */
 
 import './scss/main.scss';
@@ -20,18 +16,38 @@ import ManualLink from '../../design/partials/ManualLink';
 
 const generateUniqueId = () => `item_${Math.random().toString( 36 ).substring( 2, 9 )}`;
 
+// Condition types that are exclusively managed elsewhere
+const READ_ONLY_CONDITION_TYPES = [ 'max_impressions' ];
+
+const formatMaxImpressionsValue = ( value ) => {
+	if ( !value || typeof value !== 'object' ) {
+		return '';
+	}
+	const {count, period_amount: periodAmount, period_unit: periodUnit} = value;
+	return `${count} ${__( 'times per', 'adpresso' )} ${periodAmount} ${periodUnit}`;
+};
+
 const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) => {
 	const {type, operator, value} = condition;
 
 	const currentConditionConfig = availableConditions[type] || {operators: {}, valueField: {type: 'text'}};
+	const isReadOnly = READ_ONLY_CONDITION_TYPES.includes( type );
+	// Set by Section.jsx when the currently selected Placement Type (or any other type with a `compatible_conditions` restriction) no longer supports this row's condition
+	const isIncompatible = !!currentConditionConfig.incompatibleWithType;
 
-	// Operatoren sind immer flach, das bleibt wie gehabt
 	const operatorOptions = Object.entries( currentConditionConfig.operators || {} ).map( ( [opValue, opLabel] ) => ({value: opValue, label: opLabel}) );
 
-	// 1. NEU: typeOptions im Gruppen-Format { label: 'Group', options: [...] } aufbauen
 	const typeOptions = useMemo( () => {
 		const groupedObj = Object.entries( availableConditions ).reduce( ( acc, [id, config] ) => {
-			const group = config.group || 'Other'; // Fallback-Gruppe
+			// Don't offer incompatible types for a *new* selection
+			if ( config.incompatibleWithType && id !== type ) {
+				return acc;
+			}
+			// Read-only types (e.g. max_impressions) are exclusively managed elsewhere.
+			if ( READ_ONLY_CONDITION_TYPES.includes( id ) && id !== type ) {
+				return acc;
+			}
+			const group = config.group || 'Other'; // Fallback-Group
 			if ( !acc[group] ) {
 				acc[group] = [];
 			}
@@ -39,15 +55,12 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 			return acc;
 		}, {} );
 
-		// Wandelt das Objekt { 'Post': [...], 'Visitor': [...] }
-		// in das Array-Format um, das deine Select-Komponente für Gruppen braucht
 		return Object.entries( groupedObj ).map( ([groupName, options]) => ({
 			label: groupName,
 			options: options
 		}));
 	}, [availableConditions] );
 
-	// 2. NEU: Den ausgewählten Typ in den verschachtelten Gruppen suchen
 	const selectedTypeOption = useMemo(() => {
 		for (const group of typeOptions) {
 			if (group.options) {
@@ -58,7 +71,6 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 		return null;
 	}, [typeOptions, type]);
 
-	// Analog auch den ausgewählten Operator finden (hier reicht ein flaches .find)
 	const selectedOperator = operatorOptions.find( opt => opt.value === operator );
 
 	const handleUpdate = ( key, newValue ) => {
@@ -72,8 +84,32 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 		label: ''
 	};
 
+	if ( isReadOnly ) {
+		return (
+			<div className="adpresso-condition-row adpresso-condition-row__readonly">
+				<div className="adpresso-condition-part adpresso-condition-type">
+					<span className="adpresso-condition-readonly-label">{currentConditionConfig.label || type}</span>
+				</div>
+				<div className="adpresso-condition-part adpresso-condition-value">
+					<span className="adpresso-condition-readonly-value">{formatMaxImpressionsValue( value )}</span>
+					<span className="adpresso-condition-readonly-hint">
+						{__( 'Managed in the Impression Limits section', 'adpresso' )}
+					</span>
+				</div>
+				<div className="adpresso-condition-actions">
+					<Button variant="destructive" className="adpresso-btn adpresso-condition-close" icon={<CloseIcon width="7" height="7"/>} onClick={onRemove} title={__( 'Remove Condition', 'adpresso' )}/>
+				</div>
+			</div>
+		);
+	}
+
 	return (
-		<div className="adpresso-condition-row">
+		<div className={`adpresso-condition-row${isIncompatible ? ' adpresso-condition-row__incompatible' : ''}`}>
+			{isIncompatible && (
+				<span className="adpresso-condition-incompatible-hint">
+					{__( 'Not supported for the current Placement Type - this condition is ignored.', 'adpresso' )}
+				</span>
+			)}
 			<div className="adpresso-condition-part adpresso-condition-type">
 				<Select
 					options={typeOptions}
@@ -119,7 +155,10 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 
 const ConditionGroup = ( {groupIndex, group, availableConditions, onUpdateGroup, onRemoveGroup, innerConnector} ) => {
 	const handleAddCondition = () => {
-		const defaultConditionType = Object.keys( availableConditions )[0] || 'user_role';
+		const selectableIds = Object.keys( availableConditions ).filter( id => !READ_ONLY_CONDITION_TYPES.includes( id ) );
+		const compatibleIds = selectableIds.filter( id => !availableConditions[id]?.incompatibleWithType );
+		const idsToConsider = compatibleIds.length > 0 ? compatibleIds : selectableIds;
+		const defaultConditionType = idsToConsider[0] || 'user_role';
 		const defaultConfig = availableConditions[defaultConditionType] || {};
 		const defaultOperator = Object.keys( defaultConfig.operators || {'is': 'is'} )[0];
 		const newCondition = {id: generateUniqueId(), type: defaultConditionType, operator: defaultOperator, value: ''};

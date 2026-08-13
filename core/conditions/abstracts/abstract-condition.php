@@ -81,6 +81,17 @@ abstract class AbstractCondition implements ConditionInterface {
 	}
 
 	/**
+	 * Safe-by-default: a condition must explicitly opt in (override this to
+	 * `true`) to be considered headless-compatible, rather than every existing
+	 * condition needing to opt out.
+	 *
+	 * @return bool
+	 */
+	public function is_headless_compatible(): bool {
+		return false;
+	}
+
+	/**
 	 * Returns the supported operators (default: is, is_not).
 	 * Child classes should override this to provide specific operators.
 	 *

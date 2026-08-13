@@ -140,6 +140,39 @@ $spacing-unit: 1rem; // Base spacing unit
 			flex-basis: 40%;
 		}
 	}
+
+	&.adpresso-condition-row__readonly {
+		background-color: #f3f3f3;
+		border-style: dashed;
+
+		.adpresso-condition-readonly-label {
+			font-weight: 600;
+		}
+		.adpresso-condition-readonly-value {
+			display: block;
+		}
+		.adpresso-condition-readonly-hint {
+			display: block;
+			font-size: 0.85em;
+			font-style: italic;
+			opacity: 0.75;
+		}
+	}
+
+	&.adpresso-condition-row__incompatible {
+		background-color: #fcf0f1;
+		border-style: dashed;
+		border-color: #d63638;
+		flex-wrap: wrap;
+
+		.adpresso-condition-incompatible-hint {
+			flex-basis: 100%;
+			order: -1;
+			font-size: 0.85em;
+			font-style: italic;
+			color: #d63638;
+		}
+	}
 }
 
 

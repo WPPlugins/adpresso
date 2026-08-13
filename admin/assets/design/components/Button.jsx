@@ -1,7 +1,7 @@
 import {Button as HeadlessButton} from '@headlessui/react';
 import {Dashicon} from '@wordpress/components';
 
-const Button = ( {children, onClick, variant = 'secondary', icon, className = '', disabled = false, ...props} ) => {
+const Button = ( {children, onClick, variant = 'secondary', icon, className = '', disabled = false, label, isDestructive, ...props} ) => {
 	const classNames = [
 		`adpresso-color-${variant}`,
 		className
@@ -20,7 +20,7 @@ const Button = ( {children, onClick, variant = 'secondary', icon, className = ''
 	};
 
 	return (
-		<HeadlessButton className={classNames} onClick={onClick} disabled={disabled} {...props}>
+		<HeadlessButton className={classNames} onClick={onClick} disabled={disabled} aria-label={label} {...props}>
 			{icon && (
 				<span className="adpresso-btn-icon">
                   {renderIcon()}

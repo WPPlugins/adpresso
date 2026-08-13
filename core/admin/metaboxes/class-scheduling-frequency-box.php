@@ -1,0 +1,256 @@
+<?php
+
+namespace AdPresso\Admin\Metaboxes;
+
+use AdPresso\Constants;
+use AdPresso\Infrastructure\ParamsHandler;
+
+/**
+ * Shared "Scheduling & Frequency" box for ads, placements, and groups.
+ *
+ * Hosts:
+ * - (ads only) the active-period scheduling fields (start/end date, weekdays,
+ *   hours), gated by the 'scheduling_enabled' toggle.
+ * - the Max Impressions shortcut (count + period + cooldown), which
+ *   synthesizes/updates a 'max_impressions' condition node in the shared
+ *   conditions_tree.
+ * - (ads only) the "Single Appearance" (display_only_once) toggle.
+ *
+ * IMPORTANT: this box must run BEFORE Conditions_Box in the same orchestrator's
+ * $default_boxes array - it hands its merged tree to Conditions_Box::save() via
+ * ParamsHandler::override(), since Conditions_Box independently re-reads
+ * 'conditions_tree' from the same ParamsHandler instance later in the save loop.
+ */
+class Scheduling_Frequency_Box extends AbstractMetaboxHandler {
+
+	public const META_KEY_SHORTCUT = Constants::META_PREFIX . 'max_impressions_shortcut';
+
+	public string $summary_callback = 'getSchedulingFrequencySummary';
+
+	public function get_box_id(): string {
+		return 'adpresso_scheduling_frequency';
+	}
+
+	public function get_box_title(): string {
+		return __( 'Scheduling & Frequency', 'adpresso' );
+	}
+
+	protected function get_entity_type( object $entity ): ?string {
+		return method_exists( $entity, 'get_type' ) ? $entity->get_type() : null;
+	}
+
+	/**
+	 * Saves the fields for this box.
+	 *
+	 * @param int           $post_id
+	 * @param ParamsHandler $params_handler
+	 *
+	 * @internal This method should not be called directly. Security checks (nonce verification,
+	 *           capability checks) are handled by the calling orchestrator class.
+	 */
+	public function save( int $post_id, ParamsHandler $params_handler ): void {
+		static $is_saving = false;
+		if ( $is_saving ) {
+			return;
+		}
+		$is_saving = true;
+
+		$this->save_scheduling( $post_id, $params_handler );
+		$this->save_impression_limits( $post_id, $params_handler );
+
+		parent::save( $post_id, $params_handler );
+
+		$is_saving = false;
+	}
+
+	/**
+	 * Saves the active-period scheduling fields. Ads only - unrelated to
+	 * premium status, so this always runs regardless of tier.
+	 *
+	 * @param int           $post_id
+	 * @param ParamsHandler $params_handler
+	 *
+	 * @return void
+	 */
+	private function save_scheduling( int $post_id, ParamsHandler $params_handler ): void {
+		if ( get_post_type( $post_id ) !== Constants::POST_TYPE_AD ) {
+			return;
+		}
+
+		// DATE (Start & End)
+		// We expect strings in the format "2025-07-04 07:37" or "2025-07-04".
+		// We save them as Y-m-d H:i strings for SQL comparison.
+		$date_fields = [ 'start_date', 'end_date' ];
+		foreach ( $date_fields as $field ) {
+			$raw_date = $params_handler->getString( $field );
+			$meta_key = Constants::META_PREFIX . $field;
+
+			if ( ! empty( $raw_date ) ) {
+				// Try to validate and format the date with strtotime
+				$timestamp = strtotime( $raw_date );
+				if ( $timestamp ) {
+					// Save in standardized format for DB comparison
+					update_post_meta( $post_id, $meta_key, gmdate( 'Y-m-d H:i:s', $timestamp ) );
+				} else {
+					// Unknown date format, delete the meta field
+					delete_post_meta( $post_id, $meta_key );
+				}
+			} else {
+				// Delete the meta field if the date is empty
+				delete_post_meta( $post_id, $meta_key );
+			}
+		}
+
+		// Days of the week, e.g. ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
+		$days_raw      = $params_handler->getArray( 'schedule_days' );
+		$meta_key_days = Constants::META_PREFIX . 'schedule_days';
+
+		if ( ! empty( $days_raw ) ) {
+			// Whitelist-Validation
+			$allowed_days = [ 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ];
+			$clean_days   = array_values( array_intersect( $days_raw, $allowed_days ) );
+
+			if ( ! empty( $clean_days ) ) {
+				update_post_meta( $post_id, $meta_key_days, $clean_days );
+			} else {
+				delete_post_meta( $post_id, $meta_key_days );
+			}
+		} else {
+			// If the array is empty, delete the key (default = all days)
+			delete_post_meta( $post_id, $meta_key_days );
+		}
+
+		// Times
+		$time_mode = $params_handler->getKey( 'schedule_time_mode', 'all_day' );
+		update_post_meta( $post_id, Constants::META_PREFIX . 'schedule_time_mode', $time_mode );
+
+		if ( $time_mode === 'scheduled' ) {
+			// Only save start/end times if the mode is 'scheduled'
+			// we validate the format of the time fields to be HH:MM
+			$time_fields = [ 'schedule_time_start', 'schedule_time_end' ];
+
+			foreach ( $time_fields as $field ) {
+				$val = $params_handler->getString( $field );
+				// Simple regex for time format
+				if ( preg_match( '/^([01][0-9]|2[0-3]):([0-5][0-9])$/', $val ) ) {
+					update_post_meta( $post_id, Constants::META_PREFIX . $field, $val );
+				} else {
+					delete_post_meta( $post_id, Constants::META_PREFIX . $field );
+				}
+			}
+		} else {
+			// Cleanup: If "All day", delete the start/end time meta fields
+			delete_post_meta( $post_id, Constants::META_PREFIX . 'schedule_time_start' );
+			delete_post_meta( $post_id, Constants::META_PREFIX . 'schedule_time_end' );
+		}
+	}
+
+	/**
+	 * Saves the shortcut fields and merges/removes the corresponding
+	 * 'max_impressions' condition node in the shared conditions_tree.
+	 *
+	 * @param int           $post_id
+	 * @param ParamsHandler $params_handler
+	 *
+	 * @return void
+	 */
+	private function save_impression_limits( int $post_id, ParamsHandler $params_handler ): void {
+		if ( ! adpresso_fs()->can_use_premium_code() ) {
+			delete_post_meta( $post_id, self::META_KEY_SHORTCUT );
+			return;
+		}
+
+		$raw              = $params_handler->getUnsanitized( 'max_impressions_shortcut', [] );
+		$raw              = is_array( $raw ) ? $raw : [];
+		$enabled          = ! empty( $raw['enabled'] );
+		$count            = max( 1, absint( $raw['count'] ?? 0 ) );
+		$period_amount    = max( 1, absint( $raw['period_amount'] ?? 0 ) );
+		$period_unit      = in_array( $raw['period_unit'] ?? '', [ 'hour', 'day', 'week', 'month' ], true )
+			? $raw['period_unit']
+			: 'day';
+		$cooldown_minutes = absint( $raw['cooldown_minutes'] ?? 0 );
+
+		if ( $enabled ) {
+			update_post_meta( $post_id, self::META_KEY_SHORTCUT, [
+				'enabled'          => true,
+				'count'            => $count,
+				'period_amount'    => $period_amount,
+				'period_unit'      => $period_unit,
+				'cooldown_minutes' => $cooldown_minutes,
+			] );
+		} else {
+			delete_post_meta( $post_id, self::META_KEY_SHORTCUT );
+		}
+
+		$this->sync_condition_tree( $params_handler, $enabled, $count, $period_amount, $period_unit, $cooldown_minutes );
+	}
+
+	/**
+	 * Finds the first 'max_impressions' leaf node in the current conditions_tree
+	 * (as submitted this request) and creates/updates/removes it, then hands the
+	 * merged tree back to the ParamsHandler for Conditions_Box::save() to persist.
+	 *
+	 * @param ParamsHandler $params_handler
+	 * @param bool          $enabled
+	 * @param int           $count
+	 * @param int           $period_amount
+	 * @param string        $period_unit
+	 * @param int           $cooldown_minutes
+	 *
+	 * @return void
+	 */
+	private function sync_condition_tree( ParamsHandler $params_handler, bool $enabled, int $count, int $period_amount, string $period_unit, int $cooldown_minutes ): void {
+		$tree = $params_handler->getDecodedJson( 'conditions_tree', [
+			'outer_connector' => 'AND',
+			'groups'          => [],
+		] );
+
+		$groups = is_array( $tree['groups'] ?? null ) ? $tree['groups'] : [];
+
+		$found_group_index     = null;
+		$found_condition_index = null;
+
+		foreach ( $groups as $group_index => $group ) {
+			foreach ( ( $group['conditions'] ?? [] ) as $condition_index => $condition ) {
+				if ( ( $condition['type'] ?? '' ) === 'max_impressions' ) {
+					$found_group_index     = $group_index;
+					$found_condition_index = $condition_index;
+					break 2;
+				}
+			}
+		}
+
+		if ( $enabled ) {
+			$node_value = [
+				'count'            => $count,
+				'period_amount'    => $period_amount,
+				'period_unit'      => $period_unit,
+				'cooldown_minutes' => $cooldown_minutes,
+			];
+
+			if ( $found_group_index !== null ) {
+				$groups[ $found_group_index ]['conditions'][ $found_condition_index ]['value'] = $node_value;
+			} else {
+				if ( empty( $groups ) ) {
+					$groups[] = [
+						'id'              => uniqid( 'g_' ),
+						'inner_connector' => 'AND',
+						'conditions'      => [],
+					];
+				}
+				$groups[0]['conditions'][] = [
+					'id'       => uniqid( 'c_' ),
+					'type'     => 'max_impressions',
+					'operator' => 'is',
+					'value'    => $node_value,
+				];
+			}
+		} elseif ( $found_group_index !== null ) {
+			array_splice( $groups[ $found_group_index ]['conditions'], $found_condition_index, 1 );
+		}
+
+		$tree['groups'] = $groups;
+
+		$params_handler->override( 'conditions_tree', wp_json_encode( $tree ) );
+	}
+}

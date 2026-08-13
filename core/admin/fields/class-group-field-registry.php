@@ -5,6 +5,7 @@ namespace AdPresso\Fields;
 use AdPresso\Admin\Metaboxes\Group_Ads_Box;
 use AdPresso\Admin\Metaboxes\Group_Banner_Blindness_Box;
 use AdPresso\Admin\Metaboxes\Group_Output_Box;
+use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
 
 /**
  * Registry for group-related fields.
@@ -19,6 +20,11 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 	 * @return void
 	 */
 	protected function load_default_fields(): void {
+		$show_premium_upsells = true;
+		if ( adpresso_fs()->is_premium() ) {
+			$show_premium_upsells = false;
+		}
+
 		$this->base_fields = apply_filters( 'adpresso/groups/fields/base', [
 			[
 				'id'          => 'ads_with_weights',
@@ -187,6 +193,21 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 						'value'    => 'grid',
 					],
 				],
+			],
+			[
+				'id'                  => 'max_impressions_shortcut',
+				'type'                => 'max_impressions',
+				'label'               => __( 'Impression Limit', 'adpresso' ),
+				'description'         => __( 'Limit how many times a visitor sees this group within a time period.', 'adpresso' ),
+				'default'             => [ 'enabled' => false, 'count' => 3, 'period_amount' => 1, 'period_unit' => 'day', 'cooldown_minutes' => 0 ],
+				'show_enabled_toggle' => true,
+				// Scheduling_Frequency_Box::save() already writes this meta key itself before
+				// delegating to the generic per-field loop; without a real sanitize_type the
+				// loop's fallback (getString()) sees a non-scalar value and stomps it back to
+				// an empty string. 'array:key' keeps the generic pass a harmless no-op re-write.
+				'sanitize_type'       => 'array:key',
+				'box'                 => Scheduling_Frequency_Box::class,
+				'premium'             => $show_premium_upsells,
 			],
 		] );
 	}

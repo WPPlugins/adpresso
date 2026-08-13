@@ -43,6 +43,13 @@ class DeviceCondition extends AbstractCondition {
 	}
 
 	/**
+	 * Show headless compatibility.
+	 */
+	public function is_headless_compatible(): bool {
+		return true;
+	}
+
+	/**
 	 * Returns the supported operators (default: is, is_not).
 	 */
 	public function get_supported_operators(): array {

@@ -31,6 +31,11 @@ class RuntimeDebugger {
 	private static array $output_triggered_placements = [];
 
 	/**
+	 * @var array<string,string> Unique reasons
+	 */
+	private static array $js_forcing_reasons = [];
+
+	/**
 	 * Adds the necessary hooks to WordPress to enable debugging.
 	 * Enables the debug mode only for users with the correct capabilities.
 	 *
@@ -127,6 +132,7 @@ class RuntimeDebugger {
 	public static function reset_logs(): void {
 		self::$debug_log                   = [];
 		self::$output_triggered_placements = [];
+		self::$js_forcing_reasons          = [];
 	}
 
 	/**
@@ -273,6 +279,32 @@ class RuntimeDebugger {
 		}
 		/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log Error logging is intended for debugging.*/
 		error_log( 'AdPresso DEBUG: ' . $message );
+	}
+
+	/**
+	 * Records a reason why JS-mode rendering was forced somewhere on this request
+	 *
+	 * @param string $key   Stable id for the source, e.g. 'privacy', 'traffic_guard', 'condition_user_role'.
+	 * @param string $label Human-readable reason, shown as-is in the admin bar.
+	 *
+	 * @return void
+	 */
+	public static function note_js_forcing_reason( string $key, string $label ): void {
+		if ( ! self::is_active( 1 ) ) {
+			return;
+		}
+		if ( ! isset( self::$js_forcing_reasons[ $key ] ) ) {
+			self::$js_forcing_reasons[ $key ] = $label;
+		}
+	}
+
+	/**
+	 * Returns all reasons recorded so far in this request.
+	 *
+	 * @return array<string,string>
+	 */
+	public static function get_js_forcing_reasons(): array {
+		return self::$js_forcing_reasons;
 	}
 
 	/**

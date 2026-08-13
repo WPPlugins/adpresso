@@ -82,6 +82,7 @@ class Html5 implements AdTypeInterface {
 	 */
 	public function get_frontend_config( Ad $ad ): array {
 		return [
+			'type'      => $this->get_id(),
 			'title'     => $ad->get_title(),
 			'directory' => $ad->get_meta( 'html5_directory' ),
 			'url'       => $ad->get_meta( 'html5_url' ),

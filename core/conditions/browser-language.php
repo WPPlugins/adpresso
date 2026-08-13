@@ -243,14 +243,21 @@ class BrowserLanguageCondition extends AbstractCondition {
 	}
 
 	/**
-	 * Diese Bedingung MUSS im Frontend JavaScript ausgewertet werden.
+	 * Frontend JS condition
 	 */
 	public function get_execution_context(): string {
 		return ConditionInterface::CONTEXT_FRONTEND_JS;
 	}
 
 	/**
-	 * Definiert die Operatoren (ist / ist nicht).
+	 * If this is an headless condition
+	 */
+	public function is_headless_compatible(): bool {
+		return true;
+	}
+
+	/**
+	 * Defines the operators
 	 */
 	public function get_supported_operators(): array {
 		return [
@@ -260,21 +267,20 @@ class BrowserLanguageCondition extends AbstractCondition {
 	}
 
 	/**
-	 * Konfiguriert das Auswahlfeld für die Sprachen im Admin UI.
+	 * Configures the select field for the languages in the admin UI.
 	 */
 	public function get_value_config( array $stored_node_data = [] ): array {
 		return [
 			'type'        => 'token_select',
-			'multiple'    => true, // Erlaube Auswahl mehrerer Sprachen
+			'multiple'    => true,
 			'options'     => $this->get_language_options(),
 			'placeholder' => __( 'Select languages...', 'adpresso' ),
-			// Optional: Hinweis hinzufügen, dass dies im Browser geprüft wird
 			'description' => __( 'Show ads based on selected browser languages.', 'adpresso' ),
 		];
 	}
 
 	/**
-	 * Formatiert die ausgewählten Sprachcodes für die Anzeige (z.B. im Debugger).
+	 * Format the language codes for display (e.g. in the debugger).
 	 */
 	public function format_value( mixed $raw ): string {
 		if ( ! is_array( $raw ) ) {
@@ -282,28 +288,22 @@ class BrowserLanguageCondition extends AbstractCondition {
 		}
 		$all_options = $this->get_language_options();
 		$names       = array_map(
-			fn( $code ) => $all_options[ $code ] ?? strtoupper( (string) $code ), // Zeige Namen oder Code
+			fn( $code ) => $all_options[ $code ] ?? strtoupper( (string) $code ),
 			$raw
 		);
 		return implode( ', ', $names );
 	}
 
 	/**
-	 * PHP Evaluate Methode.
-	 * Da der Kontext FRONTEND_JS ist, wird diese Methode im Backend
-	 * vom ConditionEvaluator ignoriert (er gibt 'true' zurück).
-	 * Sie muss aber formal existieren.
+	 * PHP Evaluate Method.
 	 *
-	 * @param string $operator Der ausgewählte Operator.
-	 * @param mixed  $value    Die gespeicherten Sprachcodes (Array).
-	 * @param Entity $entity   Das Objekt (Ad/Group/Placement), für das geprüft wird.
+	 * @param string $operator The chosen operator.
+	 * @param mixed  $value    The saved language codes.
+	 * @param Entity $entity   The entity object.
 	 *
-	 * @return bool Gibt IMMER true zurück, da die Prüfung im JS stattfindet.
+	 * @return bool Always true.
 	 */
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
-		// Die eigentliche Logik passiert im Frontend JavaScript.
-		// Im Backend-Kontext wird diese Bedingung als "pass" betrachtet,
-		// da sie erst im Browser des Besuchers relevant wird.
 		return true;
 	}
 }

@@ -102,7 +102,7 @@ class GeneralTab extends AbstractSettingsTab {
 					</span>
 				</p>
 				<div style="display: flex; gap: 5px; align-items: center; margin-bottom: 10px;">
-					<code class="adpresso-code" ><?php echo $token_info ? esc_attr( $token_info['token'] ) : ''; ?></code>
+					<code class="adpresso-code adpresso-debug-token-value"><?php echo $token_info ? esc_html( $token_info['token'] ) : ''; ?></code>
 					<button type="button" class="adpresso-btn adpresso-color-accent adpresso-btn-action adpresso-debug-token-copy">
 						<?php _e( 'Copy', 'adpresso' ); ?>
 					</button>
@@ -200,10 +200,9 @@ class GeneralTab extends AbstractSettingsTab {
 
 				if ( copyBtn ) {
 					copyBtn.addEventListener( 'click', function () {
-						const tokenInput = document.querySelector( '.adpresso-debug-token-value' );
-						if ( tokenInput ) {
-							tokenInput.select();
-							document.execCommand( 'copy' );
+						const tokenEl = document.querySelector( '.adpresso-debug-token-value' );
+						if ( tokenEl ) {
+							navigator.clipboard.writeText( tokenEl.textContent );
 
 							const originalText = copyBtn.textContent;
 							copyBtn.textContent = '<?php _e( 'Copied!', 'adpresso' ); ?>';

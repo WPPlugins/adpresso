@@ -19,6 +19,7 @@ const saveSectionState = ( key, stateObj ) => {
 
 const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, availableConditions, entityData, i18n, onSetDirty}, ref ) => {
 	const [dependentFields, setDependentFields] = useState( [] );
+	const [compatibleConditions, setCompatibleConditions] = useState( null );
 	const [collapsedStates, setCollapsedStates] = useState( null );
 
 	const onToggleSection = useCallback( ( id ) => {
@@ -54,6 +55,25 @@ const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, avai
 		} );
 	}, [onDataChange] );
 
+	// Finds the controller field (e.g. Placement Type) across all sections
+	const hiddenSectionIds = useMemo( () => {
+		for ( const section of sections || [] ) {
+			const controllerField = section.fields?.find( f => f.controls_dependencies === true );
+			if ( !controllerField ) {
+				continue;
+			}
+			const selectedValue = entityData?.meta_data?.[controllerField.id];
+			const selectedOption = controllerField.options ? controllerField.options[selectedValue] : null;
+			return selectedOption?.hidden_sections || [];
+		}
+		return [];
+	}, [sections, entityData?.meta_data] );
+
+	const visibleSections = useMemo(
+		() => (sections || []).filter( section => !hiddenSectionIds.includes( section.id ) ),
+		[sections, hiddenSectionIds]
+	);
+
 	if ( !sections || sections.length === 0 ) {
 		return null;
 	}
@@ -64,7 +84,7 @@ const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, avai
 
 	return (
 		<div className="adpresso-modal-sections">
-			{sections.map( section => {
+			{visibleSections.map( section => {
 				const isAdTypeSection = section.fields?.some( f => f.type === 'image_group' );
 				const sectionProps = {
 					entityData:          entityData,
@@ -73,6 +93,7 @@ const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, avai
 					allMetaData:         entityData.meta_data,
 					onDataChange:        isAdTypeSection ? handleAdTypeChange : onDataChange,
 					availableConditions: availableConditions,
+					compatibleConditions: compatibleConditions,
 					i18n:                i18n,
 					isCollapsed:         collapsedStates[section.id] ?? true,
 					onToggleSection:     onToggleSection,
@@ -83,6 +104,7 @@ const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, avai
 
 				if ( section.controls_dependencies === true ) {
 					sectionProps.setDependentFields = setDependentFields;
+					sectionProps.setCompatibleConditions = setCompatibleConditions;
 				}
 
 				if ( section.receives_dependencies === true ) {

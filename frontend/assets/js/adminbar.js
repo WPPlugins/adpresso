@@ -85,6 +85,10 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			lines.push( `   was not called on this page.` );
 		} else if ( exec.status === 'success' || status === 'rendered' ) {
 			lines.push( `✅ Status: Success (${exec.output_mode || 'SSR'})` );
+			if ( exec.output_mode === 'js' && exec.js_reasons && exec.js_reasons.length ) {
+				lines.push( `🧩 Why JS?` );
+				exec.js_reasons.forEach( reason => lines.push( `   - ${reason}` ) );
+			}
 		} else if ( status === 'fallback' ) {
 			lines.push( `⚠️ FALLBACK: Primary item failed. Using fallback.` );
 		} else {
@@ -93,12 +97,15 @@ document.addEventListener( 'DOMContentLoaded', () => {
 
 		if ( entry.payload ) {
 			const p = entry.payload;
-			if ( entry.payload.info ) {
-				const i = entry.payload.info;
+			if ( p.info ) {
+				const i = p.info;
 				lines.push( `⚙️ Group Config: Mode=${i.output}, Visible ads=${i.visible_ads}, Random=${i.random}` );
 			}
-			lines.push( `📦 Payload: ${p.type.toUpperCase()} #${p.id} (${p.status})` );
-			if ( p.status !== 'valid' && p.checks ) {
+			const pType = ( p.type || 'unknown' ).toUpperCase();
+			const pId = p.id || '0';
+			const pStatus = p.status || 'unknown';
+			lines.push( `📦 Payload: ${pType} #${pId} (${pStatus})` );
+			if ( p.status && p.status !== 'valid' && p.checks ) {
 				const failed = Object.entries( p.checks ).filter( ( [k, v] ) => !v ).map( ( [k] ) => k ).join( ', ' );
 				if ( failed ) {
 					lines.push( `   Failed Checks: ${failed}` );
@@ -204,10 +211,14 @@ document.addEventListener( 'DOMContentLoaded', () => {
 
 		// C. Output Mode Badge
 		if ( exec.output_mode ) {
-			const isUnused = li && li.classList.contains( 'is-unused' );
-			if ( ! isUnused ) {
-				const mode = exec.output_mode.toUpperCase();
-				header.append( el( 'span', `adpresso-badge is-${exec.output_mode}`, mode ) );
+			const mode = exec.output_mode.toUpperCase();
+			header.append( el( 'span', `adpresso-badge is-${exec.output_mode}`, mode ) );
+
+			if ( exec.output_mode === 'js' && exec.js_reasons && exec.js_reasons.length ) {
+				const reasonsTooltip = `Why JS?\n${exec.js_reasons.map( r => `- ${r}` ).join( '\n' )}`;
+				const reasonsIcon = icon( 'dashicons-info-outline', reasonsTooltip );
+				reasonsIcon.classList.add( 'adpresso-js-reasons-icon' );
+				header.append( reasonsIcon );
 			}
 		}
 

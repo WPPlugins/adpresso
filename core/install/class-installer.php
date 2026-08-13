@@ -2,6 +2,8 @@
 
 namespace AdPresso\Install;
 
+use AdPresso\Modules\AdblockerAssetMasking\AssetMaskingAdmin;
+use AdPresso\Modules\ModuleManager;
 use AdPresso\Modules\Tracking\TrackingAdmin;
 
 /**
@@ -23,7 +25,10 @@ class Installer {
 	public function install(): void {
 		$this->create_notification_table();
 		$this->create_import_log_table();
-		$this->create_cfp_log_table();
+		$this->create_traffic_guard_log_table();
+		$this->create_traffic_guard_ban_table();
+		$this->create_traffic_guard_click_table();
+		$this->create_traffic_guard_impression_table();
 		TrackingAdmin::activate();
 
 		update_option( 'adpresso_db_version', ADPRESSO_VERSION );
@@ -38,18 +43,30 @@ class Installer {
 
 		if ( version_compare( $installed_version, ADPRESSO_VERSION, '<' ) ) {
 			$this->install();
+			$this->handle_asset_masking_rebuild();
 		}
 	}
 
 	/**
-	 * Creates the table for the CFP logs.
+	 * Rebuilds masked assets if the module is enabled.
 	 *
 	 * @return void
 	 */
-	public function create_cfp_log_table(): void {
+	private function handle_asset_masking_rebuild(): void {
+		if ( ModuleManager::is_active( 'asset_masking', \AdPresso\Constants::OPTION_PREFIX . 'settings_adblocker' ) ) {
+			AssetMaskingAdmin::get_instance()->rebuild_assets();
+		}
+	}
+
+	/**
+	 * Creates the table for the Traffic Guard logs.
+	 *
+	 * @return void
+	 */
+	public function create_traffic_guard_log_table(): void {
 		global $wpdb;
 
-		$table_name      = $wpdb->prefix . 'adpresso_cfp_logs';
+		$table_name      = $wpdb->prefix . 'adpresso_traffic_guard_logs';
 		$charset_collate = $wpdb->get_charset_collate();
 
 		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
@@ -63,13 +80,101 @@ class Installer {
 				event_type VARCHAR(50) NOT NULL,
 				category VARCHAR(50) NOT NULL,
 				score INT(11) NOT NULL DEFAULT 0,
+				click_id_type VARCHAR(20) NOT NULL DEFAULT '',
+				click_id_value VARCHAR(191) NOT NULL DEFAULT '',
+				session_context TEXT NULL,
+				placement_ref VARCHAR(191) NOT NULL DEFAULT '',
 				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
 				PRIMARY KEY (id),
 				KEY render_id (render_id),
 				KEY placement_ad (placement_id, ad_id),
 				KEY event_type (event_type),
-				KEY created_at (created_at)
+				KEY created_at (created_at),
+				KEY click_id_type (click_id_type),
+				KEY placement_ref (placement_ref)
+			) $charset_collate;
+		" );
+	}
+
+	/**
+	 * Creates the table backing BanManager.
+	 *
+	 * @return void
+	 */
+	public function create_traffic_guard_ban_table(): void {
+		global $wpdb;
+
+		$table_name      = $wpdb->prefix . 'adpresso_traffic_guard_bans';
+		$charset_collate = $wpdb->get_charset_collate();
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		dbDelta( "
+			CREATE TABLE $table_name (
+				identity_key VARCHAR(64) NOT NULL,
+				banned_until DATETIME NOT NULL,
+				score INT(11) NOT NULL DEFAULT 0,
+				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+				PRIMARY KEY (identity_key),
+				KEY banned_until (banned_until)
+			) $charset_collate;
+		" );
+	}
+
+	/**
+	 * Creates the table backing RateLimiter.
+	 *
+	 * @return void
+	 */
+	public function create_traffic_guard_click_table(): void {
+		global $wpdb;
+
+		$table_name      = $wpdb->prefix . 'adpresso_traffic_guard_clicks';
+		$charset_collate = $wpdb->get_charset_collate();
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		dbDelta( "
+			CREATE TABLE $table_name (
+				identity_key VARCHAR(64) NOT NULL,
+				ad_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+				target_key VARCHAR(191) NOT NULL DEFAULT '',
+				click_count INT(11) UNSIGNED NOT NULL DEFAULT 0,
+				expires_at DATETIME NOT NULL,
+
+				PRIMARY KEY (identity_key, ad_id, target_key),
+				KEY expires_at (expires_at)
+			) $charset_collate;
+		" );
+	}
+
+	/**
+	 * Creates the table backing ImpressionStore looked up again once a click comes in.
+	 *
+	 * @return void
+	 */
+	public function create_traffic_guard_impression_table(): void {
+		global $wpdb;
+
+		$table_name      = $wpdb->prefix . 'adpresso_traffic_guard_impressions';
+		$charset_collate = $wpdb->get_charset_collate();
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		dbDelta( "
+			CREATE TABLE $table_name (
+				impression_id VARCHAR(32) NOT NULL,
+				identity_key VARCHAR(64) NOT NULL,
+				ad_id BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+				placement_id VARCHAR(191) NOT NULL DEFAULT '',
+				clicked TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
+				created_at INT(10) UNSIGNED NOT NULL,
+				expires_at DATETIME NOT NULL,
+
+				PRIMARY KEY (impression_id),
+				KEY expires_at (expires_at)
 			) $charset_collate;
 		" );
 	}

@@ -6,6 +6,7 @@ use AdPresso\Admin\Metaboxes\Fallback_Box;
 use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Admin\Metaboxes\Placement_General_Box;
 use AdPresso\Admin\Metaboxes\Placement_Type_Box;
+use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
 use AdPresso\Placements\PlacementTypeRegistry;
 use Exception;
 
@@ -73,6 +74,11 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'box'                 => Layout_Box::class,
 				'meta_key'            => Layout_Box::META_KEY_LAYOUT,
 				'sanitize_type'       => 'key',
+				// Meaningless for Popup - there's no surrounding content to float
+				// against inside a fixed-position modal.
+				'depends_on'          => [
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'popup' ],
+				],
 				'positioning_options' => [
 					'default' => [
 						'title'       => __( 'Theme Default', 'adpresso' ),
@@ -108,6 +114,10 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'box'           => Layout_Box::class,
 				'meta_key'      => Layout_Box::META_KEY_LAYOUT,
 				'sanitize_type' => 'array:int',
+				// Same reasoning as 'position' above - not applicable to Popup.
+				'depends_on'    => [
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'popup' ],
+				],
 				'options'       => [
 					'top'    => [ 'label' => _x( 'Top', 'Ad positioning spacing label', 'adpresso' ) ],
 					'right'  => [ 'label' => _x( 'Right', 'Ad positioning spacing label', 'adpresso' ) ],
@@ -148,6 +158,31 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'placeholder'   => __( 'Optional field for custom scripts or code snippets to be injected immediately after the placement.', 'adpresso' ),
 				'box'           => Layout_Box::class,
 				'premium'       => $show_premium_upsells,
+			],
+			[
+				'id'                  => 'max_impressions_shortcut',
+				'type'                => 'max_impressions',
+				'label'               => __( 'Impression Limit', 'adpresso' ),
+				'description'         => __( 'Limit how many times a visitor sees this placement within a time period.', 'adpresso' ),
+				'default'             => [ 'enabled' => false, 'count' => 3, 'period_amount' => 1, 'period_unit' => 'day', 'cooldown_minutes' => 0 ],
+				'show_enabled_toggle' => true,
+				// Scheduling_Frequency_Box::save() already writes this meta key itself before
+				// delegating to the generic per-field loop; without a real sanitize_type the
+				// loop's fallback (getString()) sees a non-scalar value and stomps it back to
+				// an empty string. 'array:key' keeps the generic pass a harmless no-op re-write.
+				'sanitize_type'       => 'array:key',
+				'box'                 => Scheduling_Frequency_Box::class,
+				'premium'             => $show_premium_upsells,
+				// Only meaningful for placement types with their own "appearance event"
+				// (Popup, Ad Bar/Sticky) - a "normal" placement (Header, Footer, Content, ...)
+				// renders passively whatever it's assigned, so a frequency limit belongs on
+				// the assigned ad/group, not the slot itself (see design doc §08). A regular
+				// placement that already had this configured before the restriction existed
+				// keeps working exactly as before - depends_on only hides the field, it never
+				// stops the underlying condition from being saved/enforced.
+				'depends_on'          => [
+					[ 'field_id' => 'placement_type', 'operator' => 'is_one_of', 'value' => [ 'popup', 'ad_bar' ] ],
+				],
 			],
 		] );
 

@@ -269,18 +269,23 @@ class Placement extends Entity {
 			return '';
 		}
 
-		// Hat die Gruppe uns gesagt, wir sollen ruhig sein, weil die Labels gemischt sind?
+		// Remove label if inline override is set.
+		if ( $this->is_inline_override ) {
+			return '';
+		}
+
+		// Suppress label if group told so.
 		if ( ! empty( $this->suppress_label ) ) {
 			return '';
 		}
 
 		$label = '';
 
-		// Hat die Gruppe ein Unified Label für uns berechnet?
+		// Use unified label if the group computed one.
 		if ( ! empty( $this->unified_label ) ) {
 			$label = $this->unified_label;
 		} else {
-			// Fallback für Einzel-Anzeigen
+			// Fallback for single ads
 			$item = $this->get_item();
 			if ( $item instanceof Ad ) {
 				$label = $item->get_meta( 'label_override', '' );
@@ -343,7 +348,13 @@ class Placement extends Entity {
 			$data['shortcode'] = '[adpresso_placement id="' . $id . '"]';
 		}
 
-		return $data;
+		/**
+		 * Filters a Placement's fully-assembled REST response data, right before it's sent to the edit modal
+		 *
+		 * @param array     $data      The prepared response data.
+		 * @param Placement $placement This placement.
+		 */
+		return apply_filters( 'adpresso_placement_rest_response', $data, $this );
 	}
 
 	/**
