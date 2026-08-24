@@ -3,6 +3,7 @@
 namespace AdPresso\Admin\Ajax;
 
 use AdPresso\DebugTokenManager;
+use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,7 +35,7 @@ class DebugTokenAjaxHandler {
 			wp_send_json_error( 'Unauthorized', 403 );
 		}
 
-		$note = isset( $_POST['note'] ) ? sanitize_text_field( $_POST['note'] ) : '';
+		$note = Params::post()->getString( 'note' );
 		$token = DebugTokenManager::create_token( $note );
 
 		if ( $token ) {

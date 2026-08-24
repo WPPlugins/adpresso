@@ -108,14 +108,13 @@ class Uninstall {
 	 * @return void
 	 */
 	private function uninstall(): void {
-		$general_settings = get_option( 'adpresso_settings_general', false );
-		$keep_data        = true;
-
-		if ( is_array( $general_settings ) && isset( $general_settings['uninstall_keep_data'] ) ) {
-			$keep_data = (bool) $general_settings['uninstall_keep_data'];
+		// Never delete data a still-active sibling AdPresso installation needs.
+		// This check applies regardless of the "keep data" toggle below.
+		if ( $this->sibling_plugin_is_active() ) {
+			return;
 		}
 
-		if ( $keep_data ) {
+		if ( self::keep_data_is_enabled() ) {
 			return;
 		}
 
@@ -127,6 +126,44 @@ class Uninstall {
 	}
 
 	/**
+	 * Reads the "Keep Ad Setup Data" toggle - defaults to true
+	 *
+	 * @return bool
+	 */
+	public static function keep_data_is_enabled(): bool {
+		$general_settings = get_option( 'adpresso_settings_general', false );
+
+		if ( is_array( $general_settings ) && isset( $general_settings['uninstall_keep_data'] ) ) {
+			return (bool) $general_settings['uninstall_keep_data'];
+		}
+
+		return true;
+	}
+
+	/**
+	 * True if the other AdPresso variant (Free or Pro) is still installed and active.
+	 *
+	 * @return bool
+	 */
+	private function sibling_plugin_is_active(): bool {
+		if ( ! function_exists( 'adpresso_fs' ) ) {
+			return false;
+		}
+
+		if ( ! function_exists( 'is_plugin_active' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$fs        = adpresso_fs();
+		$file_name = basename( ADPRESSO_FILE );
+
+		$free_basename    = $fs->get_slug() . '/' . $file_name;
+		$premium_basename = $fs->get_premium_slug() . '/' . $file_name;
+
+		return is_plugin_active( $free_basename ) || is_plugin_active( $premium_basename );
+	}
+
+	/**
 	 * Removes custom database tables.
 	 *
 	 * @return void
@@ -135,16 +172,16 @@ class Uninstall {
 		global $wpdb;
 
 		$table_notifications = $wpdb->prefix . 'adpresso_notifications';
-		$wpdb->query( "DROP TABLE IF EXISTS `{$table_notifications}`" );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_notifications ) );
 
 		$table_tg_bans        = $wpdb->prefix . 'adpresso_traffic_guard_bans';
 		$table_tg_clicks      = $wpdb->prefix . 'adpresso_traffic_guard_clicks';
 		$table_tg_impressions = $wpdb->prefix . 'adpresso_traffic_guard_impressions';
 		$table_tg_logs        = $wpdb->prefix . 'adpresso_traffic_guard_logs';
-		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_bans}`" );
-		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_clicks}`" );
-		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_impressions}`" );
-		$wpdb->query( "DROP TABLE IF EXISTS `{$table_tg_logs}`" );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_bans ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_clicks ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_impressions ) );
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_logs ) );
 
 		wp_clear_scheduled_hook( 'adpresso_traffic_guard_cleanup' );
 	}

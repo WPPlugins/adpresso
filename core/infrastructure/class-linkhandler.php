@@ -25,8 +25,16 @@ class LinkHandler {
 			return '';
 		}
 
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$is_cloaked = (bool) Util::get_effective_setting( $ad, 'link_masking' );
+
+			/**
+			 * Filter to force link masking/cloaking on or off for a specific ad
+			 *
+			 * @param bool $is_cloaked Whether the ad's link should be cloaked.
+			 * @param Ad   $ad         The ad entity.
+			 */
+			$is_cloaked = (bool) apply_filters( 'adpresso_ad_link_masking_enabled', $is_cloaked, $ad );
 		}
 
 		if ( ! $is_cloaked ) {

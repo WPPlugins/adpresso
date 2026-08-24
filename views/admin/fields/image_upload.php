@@ -17,6 +17,6 @@ $preview = $value ? wp_get_attachment_image( $value, 'medium' ) : '';
 		<?php esc_html_e( 'Select Image', 'adpresso' ); ?>
 	</button>
 	<input type="hidden" name="<?php echo esc_attr( $name ); ?>" id="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $value ); ?>">
-	<?php // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped Sanitized and secured output from PHP. ?>
-	<div class="adpresso-image-preview"><?php echo $preview; ?></div>
+	<?php // $preview is built via wp_get_attachment_image(), which already returns escaped markup. ?>
+	<div class="adpresso-image-preview"><?php echo $preview; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- wp_get_attachment_image() already returns escaped markup. ?></div>
 </div>

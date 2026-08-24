@@ -113,12 +113,12 @@ class Header implements PlacementTypeInterface {
 			]
 		);
 		add_action( 'wp_head', function() {
-			/*
-			 * phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is pre-checked by the placement renderer.
-			 * The output deliberately contains unfiltered HTML/JS for an advertisement.
-			 * Security is ensured by the preceding check `author_can( $post, ‘unfiltered_html’ )`.
-			 * This ensures that the code is only output raw if the author of the ad has the appropriate permission. When saving, entries from users without this permission are already rigorously cleaned up with `wp_kses_post()`.
-			 */
+			// The output deliberately contains unfiltered HTML/JS for an advertisement.
+			// Security is ensured by the preceding check `author_can( $post, 'unfiltered_html' )`:
+			// the code is only output raw if the author of the ad has that permission. When
+			// saving, entries from users without this permission are already rigorously
+			// cleaned up with `wp_kses_post()`.
+			// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is pre-checked by the placement renderer, see comment above.
 			echo $this->render();
 		}, 5 );
 	}

@@ -19,6 +19,7 @@ $fs->add_filter( 'pricing/show_annual_in_monthly', '__return_false' );
 
 // TODO: Try out the new "Connect Message" feature.
 $fs->add_filter( 'connect_message', fn( string $message ): string => sprintf(
+	/* translators: %s: the plugin name, wrapped in <strong> tags. */
 	__( 'Hey! Please help us improve <strong>%s</strong> by allowing us to gather some anonymous usage stats. This helps us build the features you actually need.', 'adpresso' ),
 	$fs->get_plugin_name()
 )

@@ -316,6 +316,7 @@ abstract class Entity {
 		if ( ! $this->is_virtual && $this->post ) {
 			if ( $this->post->post_status !== 'publish' && ! is_preview() ) {
 				$this->is_backend_valid  = false;
+				/* translators: %s: the post status of the entity, e.g. draft or pending. */
 				$this->skip_reason       = sprintf( __( 'Entity is not published (Status: %s).', 'adpresso' ), $this->post->post_status );
 				$this->backend_processed = true;
 				return;

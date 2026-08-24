@@ -54,6 +54,7 @@ class SvgLoader {
 
 		if ( ! file_exists( $path ) || ! is_readable( $path ) ) {
 			if ( function_exists( 'error_log' ) ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Only reachable for a missing/unreadable file path, not routine production logging.
 				error_log( sprintf( 'Svg_Loader: SVG file not found or not readable: %s', $path ) );
 			}
 			return '';

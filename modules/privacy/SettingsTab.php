@@ -53,7 +53,7 @@ class SettingsTab extends AbstractSettingsTab {
 	protected function define_options(): array {
 
 		$show_premium_upsells = true;
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$show_premium_upsells = false;
 		}
 		$options                             = [

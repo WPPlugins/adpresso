@@ -46,7 +46,7 @@ class SettingsTab extends AbstractSettingsTab {
 
 		];
 
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$sections['tracking_external'] = [
 				'title'       => __( 'External', 'adpresso' ),
 				'description' => __( 'Send your clicks and impressions to external analytics providers.', 'adpresso' ),
@@ -63,7 +63,7 @@ class SettingsTab extends AbstractSettingsTab {
 	 */
 	protected function define_options(): array {
 		$show_premium_upsells = true;
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$show_premium_upsells = false;
 		}
 

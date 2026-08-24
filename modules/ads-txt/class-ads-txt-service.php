@@ -121,6 +121,9 @@ class AdsTxtService {
 				$url = Settings::get_setting( 'ads_txt_external_url', '' );
 
 				if ( wp_http_validate_url( $url ) ) {
+					// wp_safe_redirect() would defeat the purpose here - this deliberately redirects
+					// to the admin-configured, already-validated external ads.txt URL.
+					// phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- Intentional external redirect, see comment above.
 					wp_redirect( esc_url_raw( $url ), 302 );
 					exit;
 				}

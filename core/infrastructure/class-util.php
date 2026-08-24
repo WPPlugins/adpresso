@@ -50,6 +50,31 @@ final class Util {
 	}
 
 	/**
+	 * Checks whether a Pro-only class is safe to reference from Free-tier code.
+	 *
+	 * Freemius' license state (is_premium()/can_use_premium_code()) reflects what Freemius currently believes about this install, not whether the
+	 * /pro/ files are actually present on disk right now - those two can desync
+	 *
+	 * @param string $class_name Fully-qualified Pro class name, e.g. Ad_Rendered_Tracker::class.
+	 *
+	 * @return bool
+	 */
+	public static function pro_class_available( string $class_name ): bool {
+		return adpresso_fs()->can_use_premium_code() && class_exists( $class_name );
+	}
+
+	/**
+	 * Whether the fast-track.php SHORTINIT tracking endpoint should be used
+	 * instead of the adpresso/v1/track REST route.
+	 *
+	 * @return bool
+	 */
+	public static function is_fast_tracking_enabled(): bool {
+		return ( defined( 'ADPRESSO_FAST_TRACKING' ) && ADPRESSO_FAST_TRACKING )
+			|| apply_filters( 'adpresso_enable_fast_tracking', false );
+	}
+
+	/**
 	 * Checks if the current request is a REST request.
 	 *
 	 * @return bool
@@ -217,10 +242,11 @@ final class Util {
 
 		if ( $tab !== '' ) {
 			$args['tab'] = $tab;
-		} elseif ( isset( $_GET['page'] ) && $_GET['page'] === $list_table_page ) {
+		} elseif ( Params::get()->getKey( 'page' ) === $list_table_page ) {
 			// Keep tab if possible.
-			if ( isset( $_GET['tab'] ) && $_GET['tab'] !== '' ) {
-				$args['tab'] = sanitize_key( $_GET['tab'] );
+			$current_tab = Params::get()->getKey( 'tab' );
+			if ( $current_tab !== '' ) {
+				$args['tab'] = $current_tab;
 			}
 		} else {
 			// If we are not on the list table.

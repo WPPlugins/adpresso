@@ -87,43 +87,45 @@ class GeneralTab extends AbstractSettingsTab {
 		<div class="adpresso-debug-token-manager" style="margin-top: -10px;">
 			<div class="adpresso-debug-token-active" style="<?php echo $token_info ? '' : 'display: none;'; ?>">
 				<div class="adpresso-notification-box adpresso-success">
-					<strong><?php _e( 'Active Support Token:', 'adpresso' ); ?></strong>
+					<strong><?php esc_html_e( 'Active Support Token:', 'adpresso' ); ?></strong>
 				</div>
 				<p>
 					<span class="adpresso-debug-token-expiry">
 						<?php if ( $token_info ) {
-							printf( __( 'Expires at: %s', 'adpresso' ), date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $token_info['expires_at'] ) );
+							/* translators: %s: formatted date and time the support token expires at. */
+							printf( esc_html__( 'Expires at: %s', 'adpresso' ), esc_html( date_i18n( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $token_info['expires_at'] ) ) );
 						} ?>
 					</span><br>
 					<span class="adpresso-debug-token-note-display">
 						<?php if ( $token_info && $token_info['note'] ) {
-							printf( __( 'Note: %s', 'adpresso' ), esc_html( $token_info['note'] ) );
+							/* translators: %s: the optional note attached to the support token. */
+							printf( esc_html__( 'Note: %s', 'adpresso' ), esc_html( $token_info['note'] ) );
 						} ?>
 					</span>
 				</p>
 				<div style="display: flex; gap: 5px; align-items: center; margin-bottom: 10px;">
 					<code class="adpresso-code adpresso-debug-token-value"><?php echo $token_info ? esc_html( $token_info['token'] ) : ''; ?></code>
 					<button type="button" class="adpresso-btn adpresso-color-accent adpresso-btn-action adpresso-debug-token-copy">
-						<?php _e( 'Copy', 'adpresso' ); ?>
+						<?php esc_html_e( 'Copy', 'adpresso' ); ?>
 					</button>
 				</div>
 				<button type="button" class="adpresso-btn adpresso-color-primary adpresso-btn-action adpresso-debug-token-revoke">
-					<?php _e( 'Deactivate Token', 'adpresso' ); ?>
+					<?php esc_html_e( 'Deactivate Token', 'adpresso' ); ?>
 				</button>
 			</div>
 
 			<div class="adpresso-debug-token-create-ui" style="<?php echo $token_info ? 'display: none;' : ''; ?>">
-				<label for="adpresso_debug_token_note" style="display: block; margin-bottom: 5px;"><?php _e( 'Note (optional)', 'adpresso' ); ?></label>
+				<label for="adpresso_debug_token_note" style="display: block; margin-bottom: 5px;"><?php esc_html_e( 'Note (optional)', 'adpresso' ); ?></label>
 				<div style="display: flex; gap: 10px; align-items: center;">
 					<div>
 						<input type="text" id="adpresso_debug_token_note" placeholder="<?php esc_attr_e( 'e.g. Support Case #123', 'adpresso' ); ?>" class="adpresso-input">
 					</div>
 					<button type="button" class="adpresso-btn adpresso-btn-action adpresso-color-accent adpresso-debug-token-create">
-						<?php _e( 'Create Debug Token', 'adpresso' ); ?>
+						<?php esc_html_e( 'Create Debug Token', 'adpresso' ); ?>
 					</button>
 				</div>
 				<p class="description" style="margin-top: 10px;">
-					<?php _e( 'Creates a secure, 72-hour access token for support representatives.', 'adpresso' ); ?>
+					<?php esc_html_e( 'Creates a secure, 72-hour access token for support representatives.', 'adpresso' ); ?>
 				</p>
 			</div>
 		</div>
@@ -140,12 +142,12 @@ class GeneralTab extends AbstractSettingsTab {
 
 						createBtn.disabled = true;
 						const originalText = createBtn.textContent;
-						createBtn.textContent = '<?php _e( 'Creating...', 'adpresso' ); ?>';
+						createBtn.textContent = '<?php echo esc_js( __( 'Creating...', 'adpresso' ) ); ?>';
 
 						const formData = new FormData();
 						formData.append( 'action', 'adpresso_create_debug_token' );
 						formData.append( 'note', note );
-						formData.append( '_ajax_nonce', '<?php echo wp_create_nonce( 'adpresso_debug_token' ); ?>' );
+						formData.append( '_ajax_nonce', '<?php echo esc_js( wp_create_nonce( 'adpresso_debug_token' ) ); ?>' );
 
 						fetch( ajaxurl, {
 							method: 'POST',
@@ -171,17 +173,17 @@ class GeneralTab extends AbstractSettingsTab {
 
 				if ( revokeBtn ) {
 					revokeBtn.addEventListener( 'click', function () {
-						if ( !confirm( '<?php _e( 'Are you sure you want to deactivate the token?', 'adpresso' ); ?>' ) ) {
+						if ( !confirm( '<?php echo esc_js( __( 'Are you sure you want to deactivate the token?', 'adpresso' ) ); ?>' ) ) {
 							return;
 						}
 
 						revokeBtn.disabled = true;
 						const originalText = revokeBtn.textContent;
-						revokeBtn.textContent = '<?php _e( 'Deactivating...', 'adpresso' ); ?>';
+						revokeBtn.textContent = '<?php echo esc_js( __( 'Deactivating...', 'adpresso' ) ); ?>';
 
 						const formData = new FormData();
 						formData.append( 'action', 'adpresso_revoke_debug_token' );
-						formData.append( '_ajax_nonce', '<?php echo wp_create_nonce( 'adpresso_debug_token' ); ?>' );
+						formData.append( '_ajax_nonce', '<?php echo esc_js( wp_create_nonce( 'adpresso_debug_token' ) ); ?>' );
 
 						fetch( ajaxurl, {
 							method: 'POST',
@@ -205,7 +207,7 @@ class GeneralTab extends AbstractSettingsTab {
 							navigator.clipboard.writeText( tokenEl.textContent );
 
 							const originalText = copyBtn.textContent;
-							copyBtn.textContent = '<?php _e( 'Copied!', 'adpresso' ); ?>';
+							copyBtn.textContent = '<?php echo esc_js( __( 'Copied!', 'adpresso' ) ); ?>';
 							setTimeout( () => {
 								copyBtn.textContent = originalText;
 							}, 2000 );
@@ -411,7 +413,7 @@ class GeneralTab extends AbstractSettingsTab {
 				'label'         => __( 'Show ads for specific user roles', 'adpresso' ),
 				'type'          => 'checkbox_button_group',
 				'sanitize_type' => 'array:key',
-				'description'   => __( 'Allow ads to be displayed only for specific user roles. This is useful on community sites or multi-author blogs where you want to hide ads from logged-in members. Please note that customizing this setting from the default may have a slight impact on your page speed.', 'adpresso' ),
+				'description'   => __( 'Allow ads to be displayed only for specific user roles. This is useful on community sites or multi-author blogs where you want to hide ads from logged-in members. Note that customizing this setting from the default will switch to a dynamic ad serving method, which can have a slight impact on your page speed.', 'adpresso' ),
 				'default'       => array_keys( $user_roles ),
 				'options'       => array_map(
 					fn( $key, $label ) => [ 'key' => $key, 'label' => $label ],
@@ -428,6 +430,16 @@ class GeneralTab extends AbstractSettingsTab {
 				'description'   => __( 'Enter one IP address (IPv4 or IPv6) per line to block ads for those users. Note that this feature will switch to a dynamic ad serving method, which can have a slight negative impact on page speed.', 'adpresso' ),
 				'placeholder'   => "127.0.0.1\n192.168.0.1\n2001:0db8:130F:0000:0000:09C0:876A:130B",
 				'premium'       => true,
+			],
+			'disable_for_bots'      => [
+				'section'       => 'disable',
+				'label'         => __( 'Disable ads for bots', 'adpresso' ),
+				'type'          => 'toggle',
+				'sanitize_type' => 'uint',
+				'default'       => '0',
+				'description'   => __( 'Prevent ads from being served to known bots and crawlers, based on their user agent. Useful for saving ad impressions and keeping your traffic and click statistics clean. Note that enabling this feature will switch to a dynamic ad serving method, which can have a slight impact on your page speed.', 'adpresso' ),
+				'premium'       => true,
+				'disabled'      => ! adpresso_fs()->can_use_premium_code(),
 			],
 			// Revision Section
 			//			'revision_' . Constants::POST_TYPE_AD        => [

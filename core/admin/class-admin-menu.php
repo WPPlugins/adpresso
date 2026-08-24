@@ -7,6 +7,7 @@
 
 namespace AdPresso\Admin;
 
+use AdPresso\Infrastructure\Params;
 use AdPresso\Admin\Screens\Ads;
 use AdPresso\Admin\Screens\Groups;
 use AdPresso\Admin\Screens\ListTableViewScreen;
@@ -111,7 +112,7 @@ class Admin_Menu {
 		}
 
 		// Check if we are on the list table
-		if ( isset( $_GET['page'] ) && $_GET['page'] === 'adpresso-list-tables' ) {
+		if ( Params::get()->getKey( 'page' ) === 'adpresso-list-tables' ) {
 
 			// Keep the main menu open.
 			if ( current_filter() === 'parent_file' ) {
@@ -122,7 +123,7 @@ class Admin_Menu {
 
 			// Highlight the active tab in the menu.
 			if ( current_filter() === 'submenu_file' ) {
-				$current_tab = $_GET['tab'] ?? 'ads';
+				$current_tab = Params::get()->getKey( 'tab', 'ads' );
 
 				// Return exactly the same string, we pushed manually in register_screens.
 				return 'admin.php?page=adpresso-list-tables&tab=' . $current_tab;

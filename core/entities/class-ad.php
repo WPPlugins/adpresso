@@ -54,7 +54,7 @@ class Ad extends Entity {
 			return false;
 		}
 
-		if ( adpresso_fs()->is_premium() && $this->get_meta( 'display_only_once', false ) ) {
+		if ( Util::pro_class_available( Ad_Rendered_Tracker::class ) && $this->get_meta( 'display_only_once', false ) ) {
 			if ( Ad_Rendered_Tracker::get()->is_rendered( $this->get_id() ) ) {
 				$this->is_backend_valid = false;
 				$this->skip_reason      = __( 'Display limit reached (only once).', 'adpresso' );
@@ -70,7 +70,7 @@ class Ad extends Entity {
 	 * Marks the ad as rendered in the tracker.
 	 */
 	public function mark_as_rendered(): void {
-		if ( adpresso_fs()->is_premium() && $this->get_meta( 'display_only_once', false ) ) {
+		if ( Util::pro_class_available( Ad_Rendered_Tracker::class ) && $this->get_meta( 'display_only_once', false ) ) {
 			Ad_Rendered_Tracker::get()->mark_rendered( $this->get_id() );
 		}
 	}
@@ -99,9 +99,9 @@ class Ad extends Entity {
 			return;
 		}
 
-		// 2. Scheduling needs JS rendering path since dates can be cached.
-		$scheduling_enabled = ScheduleValidator::get()->is_scheduling_enabled( $this );
-		if ( $scheduling_enabled ) {
+		// 2. Scheduling needs JS rendering path since dates can be cached but only when a restriction is actually configured.
+		$has_schedule_restriction = ScheduleValidator::get()->has_effective_schedule_restriction( $this );
+		if ( $has_schedule_restriction ) {
 			$this->requires_frontend_logic = true;
 		}
 
@@ -136,10 +136,10 @@ class Ad extends Entity {
 			$custom_ad_code = wp_kses_post( $custom_ad_code );
 		}
 		$this->frontend_config_data['custom_ad_code'] = $custom_ad_code;
-		if ( $scheduling_enabled ) {
+		if ( $has_schedule_restriction ) {
 			$this->frontend_config_data['schedule'] = ScheduleValidator::get()->get_frontend_schedule_data( $this );
 		}
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
 			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
 			$this->frontend_config_data['privacy_custom_service_id'] = $this->get_meta( 'privacy_custom_service_id', '' );
@@ -220,11 +220,17 @@ class Ad extends Entity {
 		$type_object = $this->get_type_object();
 		$id          = $this->get_id();
 
-		$data['type']      = $type_object ? $type_object->get_title() : '';
-		$data['image']     = $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
+		$data['type']      = $type_object ? $type_object->get_title() : $this->get_type();
+		$data['image']     = $this->get_image();
 		$data['shortcode'] = '[adpresso_ad id="' . $id . '"]';
-		if ( adpresso_fs()->is_premium() && (bool) $this->get_meta( 'link_masking', false ) ) {
-			$data['masked_link'] = LinkHandler::get_final_url( $this );
+		if ( adpresso_fs()->can_use_premium_code() ) {
+			// Goes through get_final_url() so this preview also reflects the
+			// adpresso_ad_link_masking_enabled filter forcing cloaking on/off,
+			$final_url = LinkHandler::get_final_url( $this );
+			$raw_url   = trim( (string) $this->get_meta( 'target_url', '' ) );
+			if ( $final_url !== '' && $final_url !== $raw_url ) {
+				$data['masked_link'] = $final_url;
+			}
 		}
 		$data['preview'] = ( $this->get_type() === 'image' )
 			? wp_get_attachment_image_url( $this->get_meta( 'image_id' ) )
@@ -294,6 +300,7 @@ class Ad extends Entity {
 	 */
 	public function get_image(): string {
 		$type_object = $this->get_type_object();
-		return $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
+		$icon_path   = $type_object ? $type_object->get_image() : 'admin/assets/img/ad-types/ap-ui-type-fallback.svg';
+		return SvgLoader::get( ADPRESSO_ABSPATH . $icon_path, [ 'class' => 'adpresso-icon-main' ] );
 	}
 }

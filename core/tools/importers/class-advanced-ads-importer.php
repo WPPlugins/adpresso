@@ -3,6 +3,7 @@
 namespace AdPresso\Core\Tools\Importers;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\ParamsHandler;
 
 defined( 'ABSPATH' ) || exit;
@@ -97,6 +98,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 					$name            = 'import_content[' . $key . ']';
 					$value           = $data['count'] > 0 ? 1 : 0;
 					$label           = $data['label'];
+					/* translators: %d: number of items found to import. */
 					$desc            = sprintf( __( '(%d found)', 'adpresso' ), $data['count'] );
 					$link            = '';
 					$highlighted     = false;
@@ -153,7 +155,8 @@ class AdvancedAdsImporter extends AbstractImporter {
 		$counts   = [ 'ads' => 0, 'groups' => 0, 'placements' => 0, 'settings' => 0 ];
 		$messages = [];
 
-		$import_selection = $_POST['import_content'] ?? [];
+		// Nonce already verified by the caller (ImportExportManager::process_actions()) before import() is invoked.
+		$import_selection = Params::post()->getArray( 'import_content' );
 		if ( empty( $import_selection ) ) {
 			return [ [ 'type' => 'error', 'message' => __( 'Please select at least one content type to import.', 'adpresso' ) ] ];
 		}
@@ -183,6 +186,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 			update_option( 'adpresso_a2_group_map', $this->group_map, false );
 			update_option( 'adpresso_a2_placement_map', $this->placement_map, false );
 
+			/* translators: %1$d: number of ads imported, %2$d: number of groups imported, %3$d: number of placements imported. */
 			$summary = sprintf(
 				__( 'Import finished. Processed: %1$d Ads, %2$d Groups, %3$d Placements.', 'adpresso' ),
 				$counts['ads'], $counts['groups'], $counts['placements']
@@ -243,7 +247,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 	private function import_ads(): int {
 		$imported_count = 0;
-		$keep_status    = ! empty( $_POST['import_options']['keep_status'] );
+		$keep_status    = ! empty( Params::post()->getArray( 'import_options' )['keep_status'] );
 		$posts          = get_posts( [
 			'post_type'      => 'advanced_ads',
 			'post_status'    => $this->allowed_post_statuses,
@@ -344,7 +348,10 @@ class AdvancedAdsImporter extends AbstractImporter {
 								}
 								$ins_tag .= '></ins>';
 
-								// Create the final HTML block.
+								// Create the final HTML block. The inline <script> tags are the AdSense
+								// loader snippet, required by Google to sit directly next to the rendered
+								// <ins> ad unit - not a static page asset, so wp_enqueue_script() doesn't apply.
+								// phpcs:ignore WordPress.WP.EnqueuedResources.NonEnqueuedScript -- See comment above.
 								$adsense_html = sprintf(
 									'<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=%s" crossorigin="anonymous"></script>' . "\n" .
 									'%s' . "\n" .
@@ -826,7 +833,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 	private function import_placements(): int {
 		$imported_count = 0;
-		$keep_status    = ! empty( $_POST['import_options']['keep_status'] );
+		$keep_status    = ! empty( Params::post()->getArray( 'import_options' )['keep_status'] );
 
 		// Get the global A2-Settings
 		$a2_general = get_option( 'advanced-ads', [] );

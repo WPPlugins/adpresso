@@ -3,6 +3,7 @@
 namespace AdPresso\Notifications;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Util;
 use AdPresso\RuntimeDebugger;
 use WP_Admin_Bar;
@@ -199,8 +200,8 @@ class NotificationManager {
 	 * AJAX callback to dismiss a persistent notice.
 	 */
 	public function ajax_dismiss_notification(): void {
-		$slug  = sanitize_key( $_POST['slug'] ?? '' );
-		$nonce = sanitize_text_field( $_POST['nonce'] ?? '' );
+		$slug  = Params::post()->getKey( 'slug' );
+		$nonce = Params::post()->getString( 'nonce' );
 
 		if ( ! $slug || ! wp_verify_nonce( $nonce, 'adpresso-dismiss-' . $slug ) ) {
 			wp_send_json_error( 'Security check failed.' );

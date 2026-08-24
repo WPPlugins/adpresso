@@ -21,7 +21,7 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 	 */
 	protected function load_default_fields(): void {
 		$show_premium_upsells = true;
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$show_premium_upsells = false;
 		}
 

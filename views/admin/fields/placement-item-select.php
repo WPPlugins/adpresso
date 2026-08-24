@@ -34,10 +34,10 @@ $ads       = $ad_repo->get_all( [ 'publish', 'draft' ], false );
 $groups    = $group_repo->get_all( [ 'publish', 'draft' ], false );
 $edit_link = $item_id ? Util::get_entity_edit_url( $item_type, $item_id, $item_type ) : '';
 ?>
-<label for="adpresso-placement-item-select-<?php echo $id; ?>" class="<?php echo $premium ? 'is-premium' : ''; ?>"><?php echo esc_html( $label ); ?></label>
+<label for="adpresso-placement-item-select-<?php echo esc_attr( $id ); ?>" class="<?php echo $premium ? 'is-premium' : ''; ?>"><?php echo esc_html( $label ); ?></label>
 <div class="adpresso-edit-link-wrapper">
 	<select
-		id="adpresso-placement-item-select-<?php echo $id; ?>"
+		id="adpresso-placement-item-select-<?php echo esc_attr( $id ); ?>"
 		name="<?php echo esc_attr( $name ); ?>"
 		class="adpresso-choices-select <?php echo $premium ? 'is-premium' : ''; ?>"
 		<?php disabled( $disabled ); ?>

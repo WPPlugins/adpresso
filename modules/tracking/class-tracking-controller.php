@@ -54,6 +54,7 @@ class TrackingController {
 	 */
 	public function handle_request( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 
+		// Same-HOST check, not a full same-origin check (scheme/port aren't compared).
 		$origin              = $request->get_header( 'origin' );
 		$referer             = $request->get_header( 'referer' );
 		$home_url_parts      = wp_parse_url( home_url() );
@@ -75,11 +76,19 @@ class TrackingController {
 			return new WP_REST_Response( null, 204 );
 		}
 
+		// Publicly reachable endpoint - guard against an oversized batch.
+		if ( count( $events ) > TrackingStorage::MAX_EVENTS_PER_BATCH ) {
+			return new WP_Error(
+				'rest_too_many_events',
+				'Too many events in a single batch.',
+				[ 'status' => 413 ]
+			);
+		}
+
 		$success = StatsManager::get_instance()->record_batch( $events );
 
 		if ( $success ) {
 			// Acknowledge receipt with a 202 Accepted status.
-			// This tells the client the data was received and is being processed.
 			return new WP_REST_Response( [ 'status' => 'accepted' ], 202 );
 		}
 
@@ -88,7 +97,7 @@ class TrackingController {
 	}
 
 	/**
-	 * Robust JSON/body parser for WP REST.
+	 * JSON/body parser for WP REST.
 	 * Order:
 	 * 1) get_json_params()
 	 * 2) Parse raw body as JSON

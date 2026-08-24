@@ -4,16 +4,17 @@ import './Toggle.scss';
 /**
  * Reusable toggle component.
  *
- * @param {object} props - Props: enabled (bool), setEnabled (function), label (string)
+ * @param {object} props - Props: enabled (bool), setEnabled (function), label (string), disabled (bool)
  */
-const Toggle = ( {enabled, setEnabled, label} ) => {
+const Toggle = ( {enabled, setEnabled, label, disabled = false} ) => {
 	return (
 		// Uses the helper components Group and Label from Headless UI
 		<Switch.Group as="div" className="adpresso-toggle-container">
 			<Switch
 				checked={enabled}
 				onChange={setEnabled}
-				className={`adpresso-toggle ${enabled ? 'is-active' : ''}`}
+				disabled={disabled}
+				className={`adpresso-toggle ${enabled ? 'is-active' : ''} ${disabled ? 'is-disabled' : ''}`}
 			>
 				<span className="adpresso-toggle__thumb"/>
 			</Switch>

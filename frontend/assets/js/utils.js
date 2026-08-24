@@ -232,15 +232,17 @@ window.AdPresso = window.AdPresso || {};
 		const resolvedContent = resolveLinkPlaceholders( config );
 
 		if ( context.isRawOutput ) {
-			const fragment = document.createDocumentFragment();
+			const container = config.wrapLinkUrl
+				? createElement( 'a', { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer' } )
+				: document.createDocumentFragment();
 			const tempDiv = document.createElement( 'div' );
 
 			try {
 				tempDiv.innerHTML = resolvedContent;
 				while ( tempDiv.firstChild ) {
-					fragment.appendChild( tempDiv.firstChild );
+					container.appendChild( tempDiv.firstChild );
 				}
-				return fragment;
+				return container;
 			} catch ( e ) {
 				if ( IS_DEBUG_MODE ) {
 					console.error( 'AdPresso Utils: Error parsing raw HTML.', e );
@@ -524,6 +526,68 @@ window.AdPresso = window.AdPresso || {};
 		return selectedAdConfigs;
 	}
 
+	/**
+	 * Browsers never execute <script> tags inserted via innerHTML or createContextualFragment()
+	 * only a <script> created via document.createElement() and attached to an already-live document actually runs.
+	 * Re-creates every <script> found inside container as a fresh element so it executes.
+	 *
+	 * @param {HTMLElement} container Must already be attached to the live document.
+	 */
+	function executeInlineScripts( container ) {
+		// querySelectorAll() only matches descendants
+		const scripts = ( container.nodeType === 1 && container.tagName === 'SCRIPT' )
+			? [ container ]
+			: container.querySelectorAll( 'script' );
+		if ( !scripts.length ) {
+			return;
+		}
+
+		const originalWrite = document.write;
+		const originalWriteln = document.writeln;
+		const blockedWrite = function () {
+			if ( IS_DEBUG_MODE ) {
+				console.warn( 'AdPresso: blocked a document.write() call from dynamically-inserted ad code - this ad tag is incompatible with JS rendering.' );
+			}
+		};
+		document.write = blockedWrite;
+		document.writeln = blockedWrite;
+
+		try {
+			scripts.forEach( oldScript => {
+				const newScript = document.createElement( 'script' );
+				for ( const attr of oldScript.attributes ) {
+					newScript.setAttribute( attr.name, attr.value );
+				}
+				newScript.textContent = oldScript.textContent;
+				oldScript.replaceWith( newScript );
+			} );
+		} finally {
+			document.write = originalWrite;
+			document.writeln = originalWriteln;
+		}
+	}
+
+	/**
+	 * Parses an HTML string into live-insertable nodes without executing any <script> tags yet.
+	 *
+	 * @param {string} htmlString
+	 * @returns {Node[]} Top-level nodes, still detached.
+	 */
+	function parseHtmlToNodes( htmlString ) {
+		if ( typeof htmlString !== 'string' || htmlString.trim() === '' ) {
+			return [];
+		}
+		try {
+			const fragment = document.createRange().createContextualFragment( htmlString );
+			return Array.from( fragment.childNodes );
+		} catch ( e ) {
+			if ( IS_DEBUG_MODE ) {
+				console.error( 'AdPresso Utils: Error parsing HTML string.', e, htmlString );
+			}
+			return [];
+		}
+	}
+
 	AdPresso.utils = {
 		createElement,
 		renderImageAd,
@@ -533,7 +597,9 @@ window.AdPresso = window.AdPresso || {};
 		shuffleArray,
 		selectAdsFromGroup,
 		createPlacementWrapper,
-		getStandardItemAttributes
+		getStandardItemAttributes,
+		executeInlineScripts,
+		parseHtmlToNodes
 	};
 
 })( window.AdPresso );

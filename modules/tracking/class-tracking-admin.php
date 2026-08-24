@@ -5,6 +5,7 @@ namespace AdPresso\Modules\Tracking;
 use AdPresso\Constants;
 use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
 use WP_Screen;
 
@@ -133,7 +134,8 @@ class TrackingAdmin {
 		}
 
 		// Check if the user called the page with parameters, e.g. bookmarks.
-		$query_params = $_GET;
+		// Only checked for presence/absence below, values are never processed - wp_unslash() is enough here.
+		$query_params = wp_unslash( $_GET );
 		unset( $query_params['page'], $query_params['message'], $query_params['updated'] );
 
 		if ( ! empty( $query_params ) ) {
@@ -196,11 +198,11 @@ class TrackingAdmin {
 			true
 		);
 
-		$is_premium               = adpresso_fs()->is_premium();
+		$is_premium               = adpresso_fs()->can_use_premium_code();
 		$active_view              = false;
 		$external_tracking_config = [];
 
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$active_view       = (bool) Settings::get_setting( 'activate_active_view', true );
 			$external_settings = Settings::get_setting( 'activate_external', [] );
 
@@ -272,7 +274,16 @@ class TrackingAdmin {
 			],
 		];
 
+		$fast_tracking_enabled = Util::is_fast_tracking_enabled();
+		if ( $fast_tracking_enabled ) {
+			$tracking_config['fast_track_url'] = ADPRESSO_BASE_URL . 'fast-track.php';
+		}
+
 		wp_localize_script( 'adpresso-tracking', 'adpressoTrackingConfig', $tracking_config );
+
+		// Both kept in sync on every normal frontend page load, and read back via plain get_option().
+		update_option( 'adpresso_fast_tracking_enabled', $fast_tracking_enabled ? '1' : '0', false );
+		update_option( 'adpresso_track_premium', $is_premium ? '1' : '0', false );
 	}
 
 	/**

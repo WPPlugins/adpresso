@@ -245,13 +245,29 @@
 						}
 					}
 
+					// Custom Ad Code: appended as an extra sibling after the ad's own content
+					const customAdCodeNodes = adConfig.custom_ad_code
+						? AdPresso.utils.parseHtmlToNodes( adConfig.custom_ad_code )
+						: [];
+
+					const appendTarget = ( isRefresh && mainPlacementWrapper )
+						? (gridContainer || mainPlacementWrapper)
+						: (gridContainer || mainPlacementWrapper || fragment);
+
+					appendTarget.appendChild( finalNodeToAppend );
+					customAdCodeNodes.forEach( node => appendTarget.appendChild( node ) );
+
 					if ( isRefresh && mainPlacementWrapper ) {
-						(gridContainer || mainPlacementWrapper).appendChild( finalNodeToAppend );
-					} else {
-						// Initial: in fragment for performance
-						(gridContainer || mainPlacementWrapper || fragment).appendChild( finalNodeToAppend );
+						// appendTarget is already live (mainPlacementWrapper was found), so scripts can run right away.
+						AdPresso.utils.executeInlineScripts( finalNodeToAppend );
+						customAdCodeNodes.forEach( node => {
+							if ( node.nodeType === 1 ) {
+								AdPresso.utils.executeInlineScripts( node );
+							}
+						} );
 					}
 
+					// Initial render: appendTarget still sits inside the detached fragment - scripts can't run yet, executed once inserted below.
 					const adRenderedEvent = {
 						adElement:   innerAdNode, // The node is our tracked element.
 						placementId: placementId,
@@ -274,19 +290,13 @@
 					fragment.appendChild( mainPlacementWrapper );
 				}
 				if ( config.custom_placement_code ) {
-					try {
-						const customCodeFragment = document.createRange().createContextualFragment( config.custom_placement_code );
-						fragment.appendChild( customCodeFragment );
-					} catch ( e ) {
-						if ( IS_DEBUG_MODE ) {
-							console.error( 'AdPresso CoreRenderer: Error parsing custom_placement_code', e );
-						}
-					}
+					AdPresso.utils.parseHtmlToNodes( config.custom_placement_code )
+						.forEach( node => fragment.appendChild( node ) );
 				}
 
 				if ( isPopup ) {
 					// For popups, we dispatch an event with the rendered fragment.
-					// The impression events are deferred until the popup is actually shown.
+					// The impression events are deferred until the popup is actually shown, and popup-placement.js runs executeInlineScripts() itself.
 					AdPresso.events.dispatch( 'adpresso:popupFragmentReady', {
 						placementId: placementId,
 						controller:  controller,
@@ -294,7 +304,15 @@
 						pendingAdRenderedEvents: pendingAdRenderedEvents
 					} );
 				} else if ( placeholderElement && placeholderElement.parentNode ) {
+					// Scripts inside the fragment (mainPlacementWrapper's own content/ custom_ad_code, plus custom_placement_code's top-level nodes) can't
+					// run until actually attached to the live document.
+					const topLevelNodes = Array.from( fragment.childNodes );
 					placeholderElement.parentNode.insertBefore( fragment, placeholderElement );
+					topLevelNodes.forEach( node => {
+						if ( node.nodeType === 1 ) {
+							AdPresso.utils.executeInlineScripts( node );
+						}
+					} );
 				}
 			}
 
@@ -302,13 +320,7 @@
 				controller.removePlaceholder();
 			}
 
-			// For popups, "fragment built" isn't "shown to the user" - same reasoning
-			// as the deferred adRendered events above. Reporting 'rendered' here would
-			// mark the placement as displayed (admin-bar/RuntimeDebugger status, and
-			// adpresso:placementRendered - which e.g. group-refresh.js starts its
-			// refresh timer from) even if the popup's trigger never fires or frequency
-			// capping blocks it entirely. popup-placement.js's PopupPlacement.markAsShown()
-			// calls controller.markAsRendered() itself, once the popup is genuinely shown.
+			// For popups, "fragment built" isn't "shown to the user".
 			if ( !isPopup ) {
 				controller.markAsRendered( renderedCount );
 			}

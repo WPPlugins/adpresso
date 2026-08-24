@@ -11,8 +11,15 @@
 defined( 'ABSPATH' ) || exit;
 ?>
 <div class="adpresso-card <?php echo $is_assigned ? 'is-assigned' : ''; ?>">
-	<!--	<span>--><?php //echo wp_kses( $image, wp_kses_allowed_html( 'post' ) ); ?><!--</span>-->
-	<span class="adpresso-card__type-image"><?php echo $image; ?></span>
+	<span class="adpresso-card__type-image">
+		<?php
+		// $image is the entity type's own icon markup (e.g. an inline <svg>), generated
+		// internally by the ad/group type registry - never derived from request input.
+		// wp_kses_post() would strip <svg>/<path>, so it's intentionally not used here.
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- See comment above.
+		echo $image;
+		?>
+	</span>
 	<div class="adpresso-card__main">
 		<span class="adpresso-card__title"><?php echo esc_html( $title ); ?></span>
 		<span class="adpresso-card__meta"><?php echo esc_html( $type ); ?></span>

@@ -73,6 +73,7 @@ abstract class AbstractExporter {
 	 * This is the main public method to be called by the manager.
 	 */
 	#[NoReturn] public function download_export_file(): void {
+		// phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- @-suppressed: no-op on hosts where it's disabled, otherwise avoids timing out on a large export.
 		@set_time_limit( 0 );
 
 		$file_content = $this->generate_export_data();

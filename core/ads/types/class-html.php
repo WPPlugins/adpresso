@@ -217,7 +217,7 @@ class Html implements AdTypeInterface {
 		$tcf                  = false;
 		$plugin_mode          = false;
 		$show_premium_upsells = true;
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$show_premium_upsells = false;
 		}
 		$fields = [
@@ -281,6 +281,20 @@ class Html implements AdTypeInterface {
 					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
 				],
 			];
+
+			// Only show if the TCF Vendor select is actually usable.
+			if ( $tcf && ! $show_premium_upsells ) {
+				foreach ( $fields as &$field ) {
+					if ( ( $field['id'] ?? '' ) === 'content' ) {
+						$field['vendor_detection'] = [
+							'target_field' => 'privacy_tcf_vendor',
+							'patterns'     => PrivacyService::get_vendor_detection_patterns(),
+						];
+						break;
+					}
+				}
+				unset( $field );
+			}
 		}
 
 		AdFieldRegistry::get()->register_type_fields( $this->get_id(), $fields );

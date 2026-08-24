@@ -1,12 +1,14 @@
 import {useMemo, useState} from '@wordpress/element';
-import {__} from '@wordpress/i18n';
+import {__, sprintf} from '@wordpress/i18n';
+import Button from '../../../../design/components/Button';
 import ButtonGroup from '../../../../design/components/ButtonGroup';
 import CodeMirrorEditor from '../editor/CodeMirrorEditor';
 import ClassicEditor from '../editor/ClassicEditor';
 // import GutenbergEditor from '../editor/GutenbergEditor';
+import {detectScriptLifecycleWarning} from '../../../../design/utils/scriptLifecycleWarning';
 import './GutenbergEditor.scss';
 
-const HtmlEditorField = ( {field, value, onChange, allMetaData} ) => {
+const HtmlEditorField = ( {field, value, onChange, allMetaData, fields} ) => {
 	const [activeEditor, setActiveEditor] = useState( 'text' );
 	const editorOptions = [
 		{key: 'text', label: __( 'Plain Text', 'adpresso' )},
@@ -38,8 +40,47 @@ const HtmlEditorField = ( {field, value, onChange, allMetaData} ) => {
 			} );
 		}
 
+		const lifecycleWarning = detectScriptLifecycleWarning( content, window?.adpressoAdminData?.docsUrlScriptLifecycle );
+		if ( lifecycleWarning ) {
+			msgs.push( lifecycleWarning );
+		}
+
 		return msgs;
 	}, [value, targetUrl] );
+
+	// Suggest a matching TCF Vendor when the pasted code is recognizable as one of the big, known ad scripts.
+	const vendorDetection = field.vendor_detection;
+	const vendorOptions = useMemo(
+		() => fields?.find( ( f ) => f.id === vendorDetection?.target_field )?.options || [],
+		[fields, vendorDetection]
+	);
+
+	const detectedVendor = useMemo( () => {
+		if ( !vendorDetection?.patterns || typeof value !== 'string' || !value.trim() ) {
+			return null;
+		}
+		const content = value.toLowerCase();
+
+		for ( const [keyword, needles] of Object.entries( vendorDetection.patterns ) ) {
+			const isMatch = needles.some( ( needle ) => content.includes( String( needle ).toLowerCase() ) );
+			if ( !isMatch ) {
+				continue;
+			}
+			const option = vendorOptions.find(
+				( opt ) => opt.value !== '0' && opt.label.toLowerCase().includes( keyword.toLowerCase() )
+			);
+			if ( option ) {
+				return option;
+			}
+		}
+
+		return null;
+	}, [value, vendorDetection, vendorOptions] );
+
+	const currentVendorValue = allMetaData?.[vendorDetection?.target_field];
+	const showVendorSuggestion = Boolean( Number( allMetaData?.show_privacy_options ) )
+		&& detectedVendor
+		&& String( currentVendorValue ) !== String( detectedVendor.value );
 
 	return (
 		<div className="adpresso-html-editor-field">
@@ -48,6 +89,31 @@ const HtmlEditorField = ( {field, value, onChange, allMetaData} ) => {
 				value={activeEditor}
 				onChange={setActiveEditor}
 			/>
+			{showVendorSuggestion && (
+				<div className="adpresso-notification-box">
+					<div>
+						<strong>{__( 'Automatic detection', 'adpresso' )}:</strong>{' '}
+						{sprintf(
+							/* translators: %s is the detected vendor name, e.g. "Google Advertising Products" */
+							__( 'It looks like you\'ve inserted a %s script. Would you like to select it as the TCF Vendor for this ad?', 'adpresso' ),
+							detectedVendor.label
+						)}
+						{' '}
+
+						<Button
+							variant="primary"
+							onClick={() => onChange( vendorDetection.target_field, detectedVendor.value )}
+							className="adpresso-btn adpresso-btn-action"
+						>
+							{sprintf(
+								/* translators: %s is the detected vendor name, e.g. "Google Advertising Products" */
+								__( 'Select %s', 'adpresso' ),
+								detectedVendor.label
+							)}
+						</Button>
+					</div>
+				</div>
+			)}
 			{warnings.length > 0 && (
 				<>
 					{warnings.map( ( warning, index ) => (
@@ -55,6 +121,14 @@ const HtmlEditorField = ( {field, value, onChange, allMetaData} ) => {
 							<p>
 								<strong>{warning.type === 'error' ? __( 'Error', 'adpresso' ) : __( 'Notice', 'adpresso' )}: </strong>
 								{warning.text}
+								{warning.link && (
+									<>
+										{' '}
+										<a href={warning.link} target="_blank" rel="noopener noreferrer">
+											{__( 'Learn more', 'adpresso' )}
+										</a>
+									</>
+								)}
 							</p>
 						</div>
 					) )}

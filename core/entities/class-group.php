@@ -9,6 +9,7 @@ use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
 use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Infrastructure\SvgLoader;
+use AdPresso\Infrastructure\Util;
 
 /**
  * Group entity class.
@@ -148,11 +149,6 @@ class Group extends Entity {
 		$this->is_backend_valid        = true;
 		$this->requires_frontend_logic = $group_item_requires_js;
 
-		// Also check if the group itself has settings that require JS (e.g., refresh)
-		if ( $this->get_meta( 'refresh_enabled', false ) ) {
-			$this->requires_frontend_logic = true;
-		}
-
 		// Check if the group's own conditions require JS.
 		if ( ConditionHelper::tree_contains_frontend_conditions( $this->conditions_json ) ) {
 			$this->requires_frontend_logic = true;
@@ -247,7 +243,7 @@ class Group extends Entity {
 		if ( $group_type_object && method_exists( $group_type_object, 'output' ) ) {
 			$valid_ads = $this->get_valid_ads();
 
-			if ( adpresso_fs()->is_premium() ) {
+			if ( Util::pro_class_available( \AdPresso\Pro\Pipeline\Ad_Rendered_Tracker::class ) ) {
 				$tracker = \AdPresso\Pro\Pipeline\Ad_Rendered_Tracker::get();
 
 				foreach ( $valid_ads as $ad_id => $ad ) {
@@ -361,7 +357,7 @@ class Group extends Entity {
 				'id'         => $ad->get_id(),
 				'title'      => [ 'raw' => $ad->get_title() ],
 				'type'       => $ad->get_type(),
-				'image'      => $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '',
+				'image'      => $ad->get_image(),
 				'type_label' => $type_object ? $type_object->get_title() : $ad->get_type(),
 				'status'     => $ad->get_post()->post_status,
 				'conditions' => $ad->conditions_json ? json_decode( $ad->conditions_json, true ) : [],

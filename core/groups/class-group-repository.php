@@ -143,8 +143,9 @@ class GroupRepository {
 			return null;
 		}
 
-		// Delegate Meta Data Saving to the Orchestrator.
-		$meta_data = $params->getArray( 'meta_data', 'sanitize_text_field', [] );
+		// Delegate Meta Data Saving to the Orchestrator. Deliberately NOT sanitize_text_field() - that would blanket-strip every string value
+		// in meta_data, including HTML/scripts in fields that are SUPPOSED to preserve them for trusted users.
+		$meta_data = $params->getArray( 'meta_data', fn( $value ) => $value, [] );
 
 		if ( ! empty( $meta_data ) ) {
 			// Instantiate the orchestrator for groups.

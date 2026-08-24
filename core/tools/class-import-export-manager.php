@@ -170,7 +170,10 @@ class ImportExportManager {
 
 				<?php wp_nonce_field( 'adpresso_import_nonce', 'adpresso_import_nonce_field' ); ?>
 				<h2 style="font-size:1.6em;"><?php echo esc_html($importer->get_title()); ?></h2>
-				<p><?php echo sprintf( esc_html__( 'Import data directly from your existing %s installation.', 'adpresso' ), '<strong>' . esc_html( $importer->get_title() ) . '</strong>' ); ?></p>
+				<p><?php
+					/* translators: %s: name of the third-party plugin being imported from, wrapped in <strong> tags. */
+					echo sprintf( esc_html__( 'Import data directly from your existing %s installation.', 'adpresso' ), '<strong>' . esc_html( $importer->get_title() ) . '</strong>' );
+				?></p>
 
 				<?php $importer->render_form(); ?>
 

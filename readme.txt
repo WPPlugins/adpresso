@@ -2,8 +2,8 @@
 Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon
 Requires at least: 6.5
-Tested up to: 7.0
-Stable tag: 1.2.0
+Tested up to: 7.1
+Stable tag: 1.3.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -84,6 +84,12 @@ AdPresso supports multiple consent methods to ensure your ads are delivered in f
 * Cookie consent 
 * TCF consent
 
+**Import & Migration** 
+
+AdPresso provides a migration tool to import existing ad setups from the following ad management plugins:
+ 
+* Advanced Ads
+
 **AdPresso Pro**
 
 The free AdPresso plugin is a complete toolkit for monetizing any website. But AdPresso Pro is the next step: a package of proven features designed to help you fine-tune your ad performance.
@@ -123,6 +129,16 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.3.0 =
+- Feature: add bbPress, GamiPress, BuddyBoss, BuddyPress, PeepSo, WPML & PMPro integration (Pro) 
+- Improvement: add live check for TCF vendors (Pro)
+- Improvement: optimize frontend performance
+- Improvement: add WP filter to enable or disable link masking
+- Fix: resolve cache busting issue with background placements
+- Fix: wrap ad links correctly
+- Fix: translate global search header
+- Fix: prevent Pro from breaking in specific cases (Pro)
 
 = 1.2.0 =
 - Feature: add new "Scheduling & Frequency" section

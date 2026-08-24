@@ -4,6 +4,7 @@ namespace AdPresso\Core\Rest;
 
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
+use AdPresso\Groups\GroupRepository;
 use AdPresso\Placements\PlacementRepository;
 use WP_Error;
 use WP_Query;

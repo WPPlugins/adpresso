@@ -4,6 +4,7 @@ namespace AdPresso;
 
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
 use AdPresso\Entities\Group;
+use AdPresso\Entities\Placement;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Pipeline\AdPipelineProcessor;
@@ -38,6 +39,10 @@ class Runtime {
 	public static function hooks(): void {
 		add_action( 'wp', [ self::class, 'maybe_execute_processor' ], 5 );
 		add_action( 'wp_footer', [ self::class, 'localize_frontend_data' ], 18 );
+		add_filter( 'adpresso_requires_frontend_logic', [ self::class, 'force_js_for_role_restriction' ], 10, 3 );
+		add_filter( 'adpresso_global_gates_active', [ self::class, 'role_restriction_adds_global_gate' ] );
+		add_filter( 'adpresso_global_gate_blocks_visitor', [ self::class, 'role_restriction_blocks_visitor' ] );
+
 		// RuntimeDebugger::hooks() already gates itself
 		RuntimeDebugger::hooks();
 	}
@@ -99,17 +104,7 @@ class Runtime {
 ////		} elseif ( self::is_ip_disabled( $settings['disable_for_ips_list'] ?? '' ) ) {
 ////			$disabled  = true;
 ////			$disable_reason = __( 'Ads disabled for the current IP address via settings.', 'adpresso' );
-//		} elseif ( ( ! empty( $settings['disable_for_bots'] ) && self::is_bot_request() ) ) {
-//			$disabled  = true;
-//			$disable_reason = __( 'Ads disabled for bots via settings.', 'adpresso' );
 			}
-		}
-
-		// Independent of activate_ads - "Show ads for specific user roles" is its own
-		// setting and must apply even if activate_ads itself was never customized.
-		if ( ! $disabled && self::is_user_role_disabled() ) {
-			$disabled       = true;
-			$disable_reason = __( 'Ads disabled for the current user role via settings.', 'adpresso' );
 		}
 
 		/**
@@ -129,20 +124,74 @@ class Runtime {
 	}
 
 	/**
-	 * Checks the "Show ads for specific user roles" general setting against the
-	 * current visitor. Per the setting's own description ("hide ads from logged-in
-	 * members"), this only ever restricts logged-in users - a guest is never affected,
-	 * regardless of which roles are selected.
+	 * Whether the "Show ads for specific user roles" setting is currently configured.
 	 *
-	 * Unset (never saved) resolves to "all roles", i.e. no restriction - matching the
-	 * setting's own field default - since get_setting()'s $default only applies when
-	 * the option doesn't exist yet, not when it was explicitly saved as an empty array.
-	 *
-	 * @return bool True if ads should be disabled for the current user.
+	 * @return bool
 	 */
-	private static function is_user_role_disabled(): bool {
-		if ( ! is_user_logged_in() ) {
+	public static function is_role_restriction_active(): bool {
+		global $wp_roles;
+		if ( ! isset( $wp_roles ) ) {
+			$wp_roles = new \WP_Roles();
+		}
+		$all_roles = array_keys( $wp_roles->get_names() );
+
+		$enabled_roles = Settings::get_setting( 'enable_for_user_roles', $all_roles );
+		if ( ! is_array( $enabled_roles ) ) {
+			// Malformed/unexpected value - treat as restricted.
+			return true;
+		}
+
+		sort( $all_roles );
+		$normalized_enabled = $enabled_roles;
+		sort( $normalized_enabled );
+
+		return $normalized_enabled !== $all_roles;
+	}
+
+	/**
+	 * Forces JS rendering whenever the "Show ads for specific user roles" setting could restrict someone
+	 *
+	 * @param bool      $needs_js
+	 * @param Placement $placement
+	 * @param mixed     $item
+	 *
+	 * @return bool
+	 */
+	public static function force_js_for_role_restriction( bool $needs_js, Placement $placement, mixed $item ): bool {
+		if ( $needs_js ) {
+			return true;
+		}
+		if ( ! self::is_role_restriction_active() ) {
 			return false;
+		}
+
+		RuntimeDebugger::note_js_forcing_reason( 'enable_for_user_roles', __( 'Show ads for specific user roles is restricted - forcing JS rendering so the cached page stays visitor-agnostic.', 'adpresso' ) );
+
+		return true;
+	}
+
+	/**
+	 * Feeds into the 'adpresso_global_gates_active' filter (visitor-independent), which
+	 * tells the frontend whether it's worth making the single, page-wide AJAX check.
+	 *
+	 * @param bool $active
+	 *
+	 * @return bool
+	 */
+	public static function role_restriction_adds_global_gate( bool $active ): bool {
+		return $active || self::is_role_restriction_active();
+	}
+
+	/**
+	 * Feeds into the 'adpresso_global_gate_blocks_visitor' filter
+	 *
+	 * @param bool $blocked
+	 *
+	 * @return bool
+	 */
+	public static function role_restriction_blocks_visitor( bool $blocked ): bool {
+		if ( $blocked || ! is_user_logged_in() ) {
+			return $blocked;
 		}
 
 		global $wp_roles;
@@ -249,21 +298,25 @@ class Runtime {
 		// Guarantee that the processor has run before localizing data.
 		self::maybe_execute_processor();
 
-		$general_fallback = Util::get_global_fallback_entity();
-		$general_fallback_data = [
+		$general_fallback      = Util::get_global_fallback_entity();
+		$general_fallback_data = $general_fallback ? [
 			'config' => $general_fallback->frontend_config_data,
-			'type'=> ( $general_fallback instanceof Group ) ? 'group' : 'ad'
-		];
+			'type'   => ( $general_fallback instanceof Group ) ? 'group' : 'ad',
+		] : null;
 		$localize_data = [
 			'frontendPrefix' => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
 			'ajaxURL'        => admin_url( 'admin-ajax.php' ),
 			'conditionNonce' => wp_create_nonce( UserRoleConditionAjaxHandler::NONCE_ACTION ),
+			/**
+			 * Filter to let global gates (e.g. "Show ads for specific user roles", the Pro "Disable ads for bots" setting) announce that they're active
+			 */
+			'globalGatesActive' => apply_filters( 'adpresso_global_gates_active', false ),
 			'globalFallbacks' => apply_filters('adpresso_global_fallbacks', [
 				'general' => $general_fallback_data,
 			])
 		];
 
-		if ( adpresso_fs()->is_premium() ) {
+		if ( Util::pro_class_available( Pro\Pipeline\Ad_Rendered_Tracker::class ) ) {
 			$localize_data['serverRenderedAds'] = Pro\Pipeline\Ad_Rendered_Tracker::get()->get_rendered_ad_ids();
 		}
 

@@ -112,6 +112,10 @@
 			this.placementId = this.config.id;
 
 			this.itemConfig = this.config.item || null;
+			// AdPipelineProcessor::_prepare_placement_output() sends the primary item's frontend-only conditions as a SIBLING of `item` on the placement config (config.item_conditions_json).
+			if ( this.itemConfig && this.config.item_conditions_json ) {
+				this.itemConfig.item_conditions_json = this.config.item_conditions_json;
+			}
 			if ( !this.itemConfig ) {
 				if ( IS_DEBUG_MODE ) {
 					console.warn( `AdPresso Controller [P#${this.placementId}]: No item (Ad/Group) configured. Placeholder will be removed.` );
@@ -186,6 +190,15 @@
 			} );
 
 			try {
+				// Global gates, a single, page-wide check shared across every placement
+				if ( AdPresso.globalGates && typeof AdPresso.globalGates.check === 'function' ) {
+					const gateResult = await AdPresso.globalGates.check();
+					if ( !gateResult.allowed ) {
+						this.skipProcessing( `Blocked by a global gate (${gateResult.reason || 'unknown'})` );
+						return;
+					}
+				}
+
 				if ( AdPresso.privacy && typeof AdPresso.privacy.getEffectiveConsentDetails === 'function' ) {
 					const allowedTypes = window.adpressoData?.privacyConfig?.allowed_privacy_types || [];
 					const isExceptionalType = allowedTypes.includes( this.itemConfig.type ) || allowedTypes.includes( this.itemConfig.type_slug ) || !!this.itemConfig.ignore_privacy;

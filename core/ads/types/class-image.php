@@ -167,7 +167,7 @@ class Image implements AdTypeInterface {
 		}
 
 		$is_atf = false;
-		if ( adpresso_fs()->is_premium() && isset( $context['placement'] ) && $context['placement'] instanceof Placement ) {
+		if ( adpresso_fs()->can_use_premium_code() && isset( $context['placement'] ) && $context['placement'] instanceof Placement ) {
 			$is_atf = (bool) $context['placement']->get_meta( 'optimize_for_lcp', false );
 		}
 
@@ -176,7 +176,7 @@ class Image implements AdTypeInterface {
 		$width  = (int) $image_data[1];
 		$height = (int) $image_data[2];
 
-		if ( adpresso_fs()->is_premium() && $is_atf ) {
+		if ( adpresso_fs()->can_use_premium_code() && $is_atf ) {
 			PerformanceOptimizer::add_preload_url( $src );
 		}
 
@@ -198,7 +198,7 @@ class Image implements AdTypeInterface {
 		);
 
 		$loading_attributes = 'loading="lazy"';
-		if ( adpresso_fs()->is_premium() && $is_atf ) {
+		if ( adpresso_fs()->can_use_premium_code() && $is_atf ) {
 			$loading_attributes = 'fetchpriority="high"';
 		}
 

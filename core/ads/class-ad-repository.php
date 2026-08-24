@@ -157,6 +157,7 @@ class AdRepository {
 		$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
 		$params       = array_merge( [ Constants::META_PREFIX . 'ad_type', Constants::POST_TYPE_AD, $status ], $types );
 
+		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Sniff can't count placeholders passed via ...$params spread (count always matches: 3 fixed + one %s per $type); $placeholders itself is only the literal "%s,%s,..." placeholder syntax, built with no user input.
 		$sql = $wpdb->prepare(
 			"
 		SELECT pm.meta_value AS type, COUNT(DISTINCT p.ID) AS cnt
@@ -222,7 +223,9 @@ class AdRepository {
 			return null;
 		}
 
-		$meta_data = $params->getArray( 'meta_data' );
+		// Deliberately NOT sanitize_text_field() (getArray()'s own default) - that would blanket-strip every string value in meta_data, including
+		// HTML/scripts in fields like custom_ad_code that are SUPPOSED to preserve them for trusted users.
+		$meta_data = $params->getArray( 'meta_data', fn( $value ) => $value );
 
 		if ( ! empty( $meta_data ) ) {
 			$metabox_orchestrator = new Ad_Metaboxes_Orchestrator();

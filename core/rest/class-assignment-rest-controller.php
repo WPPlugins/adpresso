@@ -144,7 +144,7 @@ class AssignmentController {
 			$placements_response[] = [
 				'id'         => $placement_id,
 				'title'      => $placement->get_title(),
-				'type_label' => $placement->get_type_object() ? $placement->get_type_object()->get_title() : '',
+				'type_label' => $placement->get_type_object() ? $placement->get_type_object()->get_title() : $placement->get_type(),
 				'item_id'    => $item ? $item->get_id() : 0,
 				'image'      => $placement->get_image(),
 			];
@@ -211,7 +211,7 @@ class AssignmentController {
 			$placements_response[] = [
 				'id'         => $placement_id,
 				'title'      => $placement->get_title(),
-				'type_label' => $placement->get_type_object() ? $placement->get_type_object()->get_title() : '',
+				'type_label' => $placement->get_type_object() ? $placement->get_type_object()->get_title() : $placement->get_type(),
 				'item_id'    => $item ? $item->get_id() : 0, // Important for the replacement logic
 				'image'      => $placement->get_image(),
 			];

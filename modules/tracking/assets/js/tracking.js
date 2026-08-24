@@ -28,6 +28,29 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	/**
+	 * Sends via the opt-in fast-track.php SHORTINIT endpoint.
+	 * Uses fetch+keepalive rather than navigator.sendBeacon() specifically so a failure can be detected here and the caller can fall
+	 * back to the REST route.
+	 *
+	 * @param {string} body Pre-serialized JSON payload.
+	 * @returns {Promise<boolean>} Whether the server accepted it.
+	 */
+	async function sendViaFastTrack( body ) {
+		try {
+			const response = await fetch( config.fast_track_url, {
+				method: 'POST',
+				body,
+				headers: {'Content-Type': 'application/json'},
+				keepalive: true,
+				credentials: 'omit'
+			} );
+			return response.ok;
+		} catch ( error ) {
+			return false;
+		}
+	}
+
+	/**
 	 * Sends the current batch to the server.
 	 *
 	 * @returns {Promise<void>}
@@ -44,10 +67,15 @@ window.AdPresso = window.AdPresso || {};
 		const payloadObject = {
 			events: eventsToSend
 		};
-
-		const blob = new Blob( [JSON.stringify( payloadObject )], {type: 'application/json'} );
+		const body = JSON.stringify( payloadObject );
 
 		try {
+			if ( config.fast_track_url && await sendViaFastTrack( body ) ) {
+				return;
+			}
+
+			// Either fast-track isn't configured, or it just failed.
+			const blob = new Blob( [body], {type: 'application/json'} );
 			if ( navigator.sendBeacon ) {
 				navigator.sendBeacon( config.rest_url, blob );
 			} else {

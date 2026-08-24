@@ -3,6 +3,7 @@
 namespace AdPresso;
 
 use AdPresso\Entities\Group;
+use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
 use WP_Admin_Bar;
 
@@ -96,8 +97,9 @@ class RuntimeDebugger {
 		$level = (int) Settings::get_setting( 'debug_mode', 1 );
 
 		// L3: Highest priority
-		if ( $level >= 3 && isset( $_GET['adpresso_token'] ) ) {
-			if ( DebugTokenManager::validate_token( $_GET['adpresso_token'] ) ) {
+		$token = Params::get()->getString( 'adpresso_token' );
+		if ( $level >= 3 && $token !== '' ) {
+			if ( DebugTokenManager::validate_token( $token ) ) {
 				self::$token_active = true;
 				$cached_level       = 3;
 				return $cached_level;

@@ -56,7 +56,7 @@ const MetricToggles = ( {visibleMetrics, onMetricsChange} ) => {
 				values={groupValues}
 				onChange={handleGroupChange}
 			/>
-			{!isPro && <PremiumBadge/>}
+			{!isPro && <PremiumBadge href={rawData.upgradeUrl}/>}
 		</div>
 	);
 };

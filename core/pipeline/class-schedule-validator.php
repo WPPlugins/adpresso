@@ -36,28 +36,26 @@ class ScheduleValidator {
 	 * @return array
 	 */
 	public function get_frontend_schedule_data( Ad $ad ): array {
-		$tz = wp_timezone();
+		$tz         = wp_timezone();
+		// Weekday/hour-of-day scheduling is Pro-only
+		// A Free install must never enforce this, even if the meta still holds values from a lapsed Pro period.
+		$is_premium = adpresso_fs()->can_use_premium_code();
 
 		return [
 			'start_ts'   => $this->parse_schedule_timestamp( $ad->get_meta( 'start_date' ), $tz ),
 			'end_ts'     => $this->parse_schedule_timestamp( $ad->get_meta( 'end_date' ), $tz ),
-			'days'       => $ad->get_meta( 'schedule_days', [] ),
-			'time_mode'  => $ad->get_meta( 'schedule_time_mode', 'all_day' ),
-			'time_start' => $ad->get_meta( 'schedule_time_start', '' ),
-			'time_end'   => $ad->get_meta( 'schedule_time_end', '' ),
-			// PHP's DateTime interprets a naive "Y-m-d H:i:s" string as being in
-			// $tz (see is_ad_active() below) - the frontend needs to know which
-			// timezone 'days'/'time_start'/'time_end' are meant in, since those are
-			// recurring wall-clock concepts, unlike start_ts/end_ts (absolute instants).
+			'days'       => $is_premium ? $ad->get_meta( 'schedule_days', [] ) : [],
+			'time_mode'  => $is_premium ? $ad->get_meta( 'schedule_time_mode', 'all_day' ) : 'all_day',
+			'time_start' => $is_premium ? $ad->get_meta( 'schedule_time_start', '' ) : '',
+			'time_end'   => $is_premium ? $ad->get_meta( 'schedule_time_end', '' ) : '',
+			// PHP's DateTime interprets a naive "Y-m-d H:i:s" string as being in $tz
+			// the frontend needs to know which timezone is meant
 			'timezone'   => wp_timezone_string(),
 		];
 	}
 
 	/**
-	 * Parses a stored schedule date string ("Y-m-d H:i:s" or similar) into a Unix
-	 * timestamp, using the exact same interpretation as is_ad_active() below
-	 * (naive string + wp_timezone()) - so a value sent to the frontend always means
-	 * the same absolute instant PHP itself would have decided.
+	 * Parses a stored schedule date string ("Y-m-d H:i:s" or similar) into a Unix timestamp.
 	 *
 	 * @param mixed        $date_string
 	 * @param DateTimeZone $tz
@@ -113,6 +111,11 @@ class ScheduleValidator {
 			return false;
 		}
 
+		// 2. + 3. Weekday and hour-of-day checks are Pro-only
+		if ( ! adpresso_fs()->can_use_premium_code() ) {
+			return true;
+		}
+
 		// 2. Weekday check.
 		$allowed_days = $ad->get_meta( 'schedule_days', [] );
 		// Wenn not set, we assume that all days are allowed.
@@ -133,11 +136,6 @@ class ScheduleValidator {
 	/**
 	 * Whether the "Show Scheduling Options" toggle is effectively on for this ad.
 	 *
-	 * 'scheduling_enabled' is a newer meta key - an ad that never explicitly saved
-	 * it (empty string, meaning "never touched", see MetaHandler) falls back to
-	 * whether it already has any legacy schedule data, so ads terminated before
-	 * this toggle existed keep being enforced exactly as before.
-	 *
 	 * @param Ad $ad
 	 *
 	 * @return bool
@@ -149,6 +147,43 @@ class ScheduleValidator {
 			|| $ad->get_meta( 'schedule_time_mode', 'all_day' ) === 'scheduled';
 
 		return (bool) $ad->get_meta( 'scheduling_enabled', $has_legacy_schedule ? '1' : '' );
+	}
+
+	/**
+	 * Whether this ad currently has an actual schedule restriction configured.
+	 *
+	 * @param Ad $ad
+	 *
+	 * @return bool
+	 */
+	public function has_effective_schedule_restriction( Ad $ad ): bool {
+		if ( ! $this->is_scheduling_enabled( $ad ) ) {
+			return false;
+		}
+
+		if ( ! empty( $ad->get_meta( 'start_date', '' ) ) || ! empty( $ad->get_meta( 'end_date', '' ) ) ) {
+			return true;
+		}
+
+		// Weekday/hour-of-day restrictions are Pro-only.
+		if ( ! adpresso_fs()->can_use_premium_code() ) {
+			return false;
+		}
+
+		$allowed_days = $ad->get_meta( 'schedule_days', [] );
+		if ( ! empty( $allowed_days ) && is_array( $allowed_days ) ) {
+			return true;
+		}
+
+		// empty start/end time isn't actually a restriction either.
+		if ( $ad->get_meta( 'schedule_time_mode', 'all_day' ) === 'scheduled'
+			&& ! empty( $ad->get_meta( 'schedule_time_start', '' ) )
+			&& ! empty( $ad->get_meta( 'schedule_time_end', '' ) )
+		) {
+			return true;
+		}
+
+		return false;
 	}
 
 	/**

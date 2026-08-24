@@ -106,8 +106,8 @@ class ConditionHelper {
 
 		if ( $total_conditions > count( $summary ) ) {
 			$remaining = $total_conditions - count( $summary );
-			/* translators: %d is the number of additional conditions to show. */
 			$summary['...'] = sprintf(
+				/* translators: %d is the number of additional conditions to show. */
 				_n( '%d more condition', '%d more conditions', $remaining, 'adpresso' ),
 				$remaining
 			);

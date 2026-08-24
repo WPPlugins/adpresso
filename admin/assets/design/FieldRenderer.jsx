@@ -202,7 +202,7 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 			return <HtmlField field={field} value={value}/>;
 
 		case 'html-editor':
-			return <HtmlEditorField field={field} value={value} onChange={handleChange} allMetaData={allMetaData}/>;
+			return <HtmlEditorField field={field} value={value} onChange={handleChange} allMetaData={allMetaData} fields={fields}/>;
 
 		case 'image_upload':
 			return renderWithWrapper(<ImageUploadField field={field} value={value} onChange={handleChange}/>);

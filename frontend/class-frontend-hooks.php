@@ -53,6 +53,9 @@ class FrontendHooks {
 		}
 
 		$entity = Util::get_entity_from_post( $id );
+		if ( ! $entity ) {
+			return '';
+		}
 		return FrontendHooks::render_virtual_entity( $entity, 'shortcode', $atts );
 	}
 
@@ -71,6 +74,12 @@ class FrontendHooks {
 		}
 
 		$entity = Util::get_entity_from_post( $id );
+		if ( ! $entity ) {
+			// Referenced post no longer resolves to a real entity (e.g. trashed/
+			// deleted since the shortcode was written) - render_virtual_entity()
+			// requires a real Entity, so fail closed instead of a fatal TypeError.
+			return '';
+		}
 		return FrontendHooks::render_virtual_entity( $entity, 'shortcode', $atts );
 	}
 
@@ -206,15 +215,19 @@ class FrontendHooks {
 				FrontendHooks::$virtual_js_configs[ $uid ] = $placement->frontend_config_data;
 				$entity->mark_as_rendered();
 			} else {
-				$renderer = PlacementRenderer::get_instance();
+				$renderer    = PlacementRenderer::get_instance();
+				$type_object = $entity->get_type_object();
 				try {
-					$inner_content = $entity->get_type_object()->output( $entity, $context );
+					if ( ! $type_object || ! method_exists( $type_object, 'output' ) ) {
+						throw new \RuntimeException( sprintf( 'Type "%s" is not registered.', $entity->get_type() ) );
+					}
+					$inner_content = $type_object->output( $entity, $context );
 					$output        = $renderer->render( $placement, $inner_content );
 
 					if ( ! empty( $inner_content ) ) {
 						$entity->mark_as_rendered();
 					}
-				} catch ( \Exception $e ) {
+				} catch ( \Throwable $e ) {
 					$output              = '';
 					$entity->skip_reason = 'Rendering exception: ' . $e->getMessage();
 				}

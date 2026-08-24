@@ -103,7 +103,7 @@ class Content implements PlacementTypeInterface {
 	 */
 	public function register_fields(): void {
 		$show_premium_upsells = true;
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$show_premium_upsells = false;
 		}
 		$fields = [
@@ -195,7 +195,7 @@ class Content implements PlacementTypeInterface {
 			],
 		];
 
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$fields = array_merge( $fields, [
 				[
 					'id'            => 'repeat_density',

@@ -85,4 +85,12 @@ class Constants {
 	 * Link basis for cloaked links
 	 */
 	public const LINK_MASKING_LINKBASE = 'go';
+
+	/**
+	 * Docs page explaining why DOMContentLoaded/window.onload listeners inside
+	 * a custom-code field (Ad Content, Custom Ad Code, Placement Custom Code) may never fire
+	 *
+	 * TODO: Replace constant directly with the URL.
+	 */
+	public const DOCS_URL_SCRIPT_LIFECYCLE = 'https://wpadpresso.com/docs/';
 }

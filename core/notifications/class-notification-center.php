@@ -55,22 +55,24 @@ class Notification_Center {
 		$exists_id = $this->db->get_var( $query );
 
 		$db_data = [
-			'type'            => sanitize_key( $data['type'] ?? 'info' ),
-			'slug'            => sanitize_key( $data['slug'] ),
-			'location'        => sanitize_text_field( $data['location'] ?? 'dashboard' ),
-			'message'         => wp_kses_post( $data['message'] ),
-			'link'            => esc_url_raw( $data['link'] ?? '' ),
-			'dismissible'     => intval( $data['dismissible'] ?? 1 ),
-			'user_id'         => $user_id,
-			'context'         => sanitize_key( $data['context'] ?? 'adpresso' ),
-			'status'          => 'active',
-			'dismissed_until' => null,
+			'type'        => sanitize_key( $data['type'] ?? 'info' ),
+			'slug'        => sanitize_key( $data['slug'] ),
+			'location'    => sanitize_text_field( $data['location'] ?? 'dashboard' ),
+			'message'     => wp_kses_post( $data['message'] ),
+			'link'        => esc_url_raw( $data['link'] ?? '' ),
+			'dismissible' => intval( $data['dismissible'] ?? 1 ),
+			'user_id'     => $user_id,
+			'context'     => sanitize_key( $data['context'] ?? 'adpresso' ),
 		];
 
 		if ( $exists_id ) {
+			// Re-registering an existing notice must not resurrect a dismissal.
 			$this->db->update( $this->table, $db_data, [ 'id' => $exists_id ] );
 		} else {
-			$db_data['created_at'] = current_time( 'mysql' );
+			// A genuinely new notice always starts active.
+			$db_data['status']          = 'active';
+			$db_data['dismissed_until'] = null;
+			$db_data['created_at']      = current_time( 'mysql' );
 			$this->db->insert( $this->table, $db_data );
 		}
 	}

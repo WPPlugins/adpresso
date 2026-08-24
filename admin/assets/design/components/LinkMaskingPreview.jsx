@@ -9,12 +9,13 @@ const LinkMaskingPreview = ( { allMetaData} ) => {
 
 
 	const previewUrl = useMemo( () => {
-		let activeBase = overrideBase && overrideBase.trim() !== '' ? overrideBase.trim() : linkbase;
+		// linkbase is only localized when the site can currently use premium code
+		let activeBase = overrideBase && overrideBase.trim() !== '' ? overrideBase.trim() : ( linkbase || '' );
 
 		activeBase = activeBase.replace(/^\/|\/$/g, '');
 
-		return `${homeUrl}/${activeBase}/${adId}`;
-	}, [ overrideBase, linkbase, adId ] );
+		return `${homeUrl || ''}/${activeBase}/${adId}`;
+	}, [ overrideBase, linkbase, adId, homeUrl ] );
 
 	return (
 		<div className="adpresso-link-preview-box">

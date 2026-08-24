@@ -2,6 +2,7 @@
 
 namespace AdPresso\Conditions;
 
+use AdPresso\Plugin;
 use AdPresso\RuntimeDebugger;
 use WP_Post;
 use AdPresso\Conditions\Abstracts\AbstractCondition;
@@ -68,12 +69,16 @@ class Content_Age_Condition extends AbstractCondition {
 	}
 
 	/**
-	 * Wertet die Bedingung aus: Ist der Inhalt älter/jünger als X Tage?
+	 * Wertet die Bedingung aus: Ist der angezeigte Inhalt älter/jünger als X Tage?
+	 *
+	 * Per docs (wpadpresso.com/docs/conditions/content-age): this checks the age
+	 * of the post/page the ad is being displayed on - not the age of the ad/
+	 * group/placement entity's own post - matching Post_Condition's and
+	 * Author_Condition's use of the currently queried object rather than $entity.
 	 *
 	 * @param string $operator 'older_than' oder 'younger_than'.
 	 * @param mixed  $value    Die Anzahl der Tage (sollte numerisch sein).
 	 * @param Entity $entity   Das Objekt (Ad/Group/Placement), für das geprüft wird.
-	 *                         Wir erwarten, dass es ein Post-Objekt enthält.
 	 *
 	 * @return bool True, wenn die Bedingung erfüllt ist.
 	 */
@@ -86,14 +91,15 @@ class Content_Age_Condition extends AbstractCondition {
 			return true;
 		}
 
-		if ( ! method_exists( $entity, 'get_post' ) ) {
-			RuntimeDebugger::add_server_error_log_entry( 'ContentAgeCondition: Entity does not have get_post() method.' );
+		$context = Plugin::get()->context;
+		if ( isset( $context['is_singular'] ) && ! $context['is_singular'] ) {
 			return false;
 		}
-		$post = $entity->get_post();
+
+		$post = get_queried_object();
 
 		if ( ! $post instanceof WP_Post || $post->post_status !== 'publish' ) {
-			RuntimeDebugger::add_server_error_log_entry( 'ContentAgeCondition: Entity is not a valid, published post.' );
+			RuntimeDebugger::add_server_error_log_entry( 'ContentAgeCondition: No valid, published post is currently displayed.' );
 			return false;
 		}
 

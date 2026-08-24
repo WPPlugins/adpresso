@@ -328,7 +328,7 @@ class Placement extends Entity {
 		$item        = $this->get_item( false );
 		$id          = $this->get_id();
 
-		$data['type'] = $type_object ? $type_object->get_title() : '';
+		$data['type'] = $type_object ? $type_object->get_title() : $this->get_type();
 		if ( $item instanceof Entity ) {
 			$item_id      = $item->get_id();
 			$data['item'] = [
@@ -364,7 +364,8 @@ class Placement extends Entity {
 	 */
 	public function get_image(): string {
 		$type_object = $this->get_type_object();
+		$icon_path   = $type_object ? $type_object->get_image() : 'admin/assets/img/placement-types/ap-ui-plcmnts-fallback.svg';
 
-		return $type_object ? SvgLoader::get( ADPRESSO_ABSPATH . $type_object->get_image(), [ 'class' => 'adpresso-icon-main' ] ) : '';
+		return SvgLoader::get( ADPRESSO_ABSPATH . $icon_path, [ 'class' => 'adpresso-icon-main' ] );
 	}
 }

@@ -333,6 +333,7 @@ class SettingsPage extends Screen {
 		if ( $current_screen->id === $settings_page_hook ) {
 			$assets_manager->enqueue_script( 'header' );
 			$assets_manager->enqueue_style( 'header' );
+			wp_set_script_translations( 'adpresso-header', 'adpresso' );
 		}
 	}
 }

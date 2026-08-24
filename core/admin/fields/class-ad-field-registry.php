@@ -69,7 +69,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 			'fields'     => [ 'ID', 'display_name', 'user_login' ],
 		] );
 		$show_premium_upsells = true;
-		if ( adpresso_fs()->is_premium() ) {
+		if ( adpresso_fs()->can_use_premium_code() ) {
 			$show_premium_upsells = false;
 		}
 
@@ -262,6 +262,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'placeholder'   => __( 'Optional field for custom scripts or code snippets to be injected immediately after the ad unit.', 'adpresso' ),
 				'box'           => Layout_Box::class,
 				'premium'       => $show_premium_upsells,
+				'scan_for_script_lifecycle' => true,
 			],
 			[
 				'id'            => 'label_override',

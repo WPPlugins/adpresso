@@ -3,6 +3,7 @@
 namespace AdPresso\Modules\Privacy;
 
 use AdPresso\Entities\Ad;
+use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 use AdPresso\Infrastructure\Settings;
@@ -139,7 +140,7 @@ class PrivacyService {
 			return false;
 		}
 
-		if ( ! $item || ( method_exists( $item, 'is_backend_valid' ) && ! $item->is_backend_valid ) ) {
+		if ( ! $item || ( $item instanceof Entity && ! $item->is_backend_valid ) ) {
 			return false;
 		}
 
@@ -242,6 +243,21 @@ class PrivacyService {
 			[ 'value' => '755', 'label' => 'Google Advertising Products' ],
 			[ 'value' => '102', 'label' => 'Taboola' ],
 			[ 'value' => '10', 'label' => 'Index Exchange' ],
+			[ 'value' => '793', 'label' => 'Amazon Advertising' ],
+		] );
+	}
+
+	/**
+	 * Maps a recognizable ad-vendor "keyword" to the TCF vendors.
+	 *
+	 * @return array<string, string[]> Keyword (matched against TCF vendor option labels) => needles.
+	 */
+	public static function get_vendor_detection_patterns(): array {
+		return apply_filters( 'adpresso_tcf_vendor_detection_patterns', [
+			'Google'         => [ 'googlesyndication.com', 'doubleclick.net', 'googletagservices.com', 'googletagmanager.com', 'adsbygoogle', 'googletag.' ],
+			'Taboola'        => [ 'taboola.com', '_taboola' ],
+			'Amazon'         => [ 'amazon-adsystem.com' ],
+			'Index Exchange' => [ 'casalemedia.com', 'indexexchange.com' ],
 		] );
 	}
 }

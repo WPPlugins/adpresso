@@ -260,7 +260,8 @@ class AdPipelineProcessor {
 					$fallback_entity = Util::get_global_fallback_entity( 'general_fallback', $is_item_valid ? $item->get_id() : 0 );
 				}
 
-				if ( $fallback_entity ) {
+				// render_ssr() only exists on Ad/Group, not the base Entity type
+				if ( $fallback_entity instanceof Ad || $fallback_entity instanceof Group ) {
 					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Fallback Ad #{$fallback_entity->get_id()}." );
 					$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
 
@@ -347,7 +348,7 @@ class AdPipelineProcessor {
 
 			// A Group's reason for JS-rendering
 			if ( $item instanceof Group ) {
-				if ( (bool) $item->get_meta( 'refresh_enabled', false ) ) {
+				if ( (bool) $item->get_meta( 'refresh', false ) ) {
 					$reasons[] = 'The assigned Group has "Refresh" enabled, which always needs JS.';
 				}
 
@@ -438,7 +439,7 @@ class AdPipelineProcessor {
 			'offset'      => $rules['position_after'] - 1, // -1, since arrays are 0-based.
 		];
 
-		if ( ! adpresso_fs()->is_premium() ) {
+		if ( ! adpresso_fs()->can_use_premium_code() ) {
 			$repeat_config['enabled'] = false;
 			$repeat_config['limit']   = 1;
 		} else {

@@ -5,7 +5,9 @@ namespace AdPresso;
 use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Admin\Admin_Menu;
 use AdPresso\Admin\AdminNotices;
+use AdPresso\Admin\UninstallWarning;
 use AdPresso\Admin\Ajax\DebugTokenAjaxHandler;
+use AdPresso\Admin\Ajax\GlobalGatesAjaxHandler;
 use AdPresso\Admin\Ajax\GlobalSearchHandler;
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
 use AdPresso\Admin\Group_Metaboxes_Orchestrator;
@@ -15,6 +17,7 @@ use AdPresso\Admin\Screens\SettingsPage;
 use AdPresso\Admin\Settings\Tabs\AdblockerTab;
 use AdPresso\Admin\Settings\Tabs\FallbackTab;
 use AdPresso\Admin\Settings\Tabs\GeneralTab;
+use AdPresso\Infrastructure\Params;
 use AdPresso\Ads\AdRepository;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Ads\Types\Dummy;
@@ -60,6 +63,8 @@ use AdPresso\Notifications\JsRendering_Debug;
 use AdPresso\Notifications\Migration_Debug;
 use AdPresso\Notifications\Modules_Debug;
 use AdPresso\Notifications\NotificationManager;
+use AdPresso\Notifications\Premium_Availability_Debug;
+use AdPresso\Notifications\Pro_Feature_Availability_Debug;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Placements\PlacementTypeRegistry;
 use AdPresso\Placements\Types\AfterContent;
@@ -140,6 +145,7 @@ class Plugin {
 		$this->load_rest_controllers();
 
 		$this->hook( UserRoleConditionAjaxHandler::class );
+		$this->hook( GlobalGatesAjaxHandler::class );
 		// Register Settings
 		$settings_page = SettingsPage::get();
 		$settings_page->register_tab( new GeneralTab() );
@@ -170,7 +176,10 @@ class Plugin {
 		$this->hook( MediaIntegration::class );
 		$this->hook( ImportExportManager::class, true );
 		$this->hook( AdminNotices::class );
+		$this->hook( UninstallWarning::class );
 		$this->hook( NotificationManager::class );
+		$this->hook( Premium_Availability_Debug::class );
+		$this->hook( Pro_Feature_Availability_Debug::class );
 	}
 
 	/**
@@ -370,7 +379,7 @@ class Plugin {
 			'queried_object_id'    => $wp_query->queried_object_id ?? null,
 			'queried_object'       => $wp_query->queried_object ?? null,
 			'current_time_gmt'     => current_time( 'mysql', true ),
-			'request_uri'          => $_SERVER['REQUEST_URI'] ?? '',
+			'request_uri'          => Params::server()->get( 'REQUEST_URI' ),
 		];
 	}
 }

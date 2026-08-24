@@ -19,7 +19,7 @@ class ImportRollback {
 	public static function get_import_history(): array {
 		global $wpdb;
 		$log_table = $wpdb->prefix . 'adpresso_import_log';
-		return $wpdb->get_results( "SELECT * FROM {$log_table} ORDER BY imported_at DESC LIMIT 20" );
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY imported_at DESC LIMIT 20', $log_table ) );
 	}
 
 	/**

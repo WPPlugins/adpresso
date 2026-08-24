@@ -145,6 +145,7 @@ class ListTableViewScreen extends Screen {
 			'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
 			'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
 			'homeUrl' => home_url(),
+			'docsUrlScriptLifecycle' => Constants::DOCS_URL_SCRIPT_LIFECYCLE,
 		];
 		if ( adpresso_fs()->can_use_premium_code() ) {
 			$admin_data['linkbase'] = Settings::get_setting('linkbase', Constants::LINK_MASKING_LINKBASE);

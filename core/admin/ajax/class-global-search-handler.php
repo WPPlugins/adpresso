@@ -139,7 +139,7 @@ class GlobalSearchHandler {
 				$type_label = __( 'Ad', 'adpresso' );
 				$type_slug  = 'ad';
 				$list_slug  = 'ads';
-				$context    = $entity->get_type_object() ? $entity->get_type_object()->get_title() : '';
+				$context    = $entity->get_type_object() ? $entity->get_type_object()->get_title() : $entity->get_type();
 			} elseif ( $entity instanceof Group ) {
 				$type_label = __( 'Group', 'adpresso' );
 				$type_slug  = 'group';
@@ -148,7 +148,7 @@ class GlobalSearchHandler {
 				$type_label = __( 'Placement', 'adpresso' );
 				$type_slug  = 'placement';
 				$list_slug  = 'placements';
-				$context    = $entity->get_type_object() ? $entity->get_type_object()->get_title() : '';
+				$context    = $entity->get_type_object() ? $entity->get_type_object()->get_title() : $entity->get_type();
 			} else {
 				continue;
 			}
