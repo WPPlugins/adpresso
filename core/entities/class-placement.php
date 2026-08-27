@@ -17,12 +17,12 @@ use AdPresso\Placements\PlacementTypeRegistry;
  */
 class Placement extends Entity {
 
-	private mixed $item_cache = null;
-	public bool $suppress_label = false;
-	public string $unified_label = '';
-	public bool $is_inline_override = false;
-	public string $css_override = '';
-	public string $classes_override = '';
+	private mixed $item_cache         = null;
+	public bool   $suppress_label     = false;
+	public string $unified_label      = '';
+	public bool   $is_inline_override = false;
+	public string $css_override       = '';
+	public string $classes_override   = '';
 
 	/**
 	 * Get the Placement type.
@@ -102,8 +102,7 @@ class Placement extends Entity {
 			$this->requires_frontend_logic = true;
 		}
 
-
-		$placement_type_object         = $this->get_type_object();
+		$placement_type_object = $this->get_type_object();
 		if ( $placement_type_object && $placement_type_object->requires_js_rendering() ) {
 			$this->requires_frontend_logic = true;
 		}
@@ -126,18 +125,18 @@ class Placement extends Entity {
 			}
 		}
 
-		$this->frontend_config_data['should_wrap']    = $this->should_wrap();
-		$this->frontend_config_data['placement_type'] = $this->get_type();
-		$this->frontend_config_data['ad_label_text'] = Settings::get_setting( 'ad_label_text' ) ?? __( 'Advertisement', 'adpresso' );
-		$this->frontend_config_data['ad_allow_html'] = Settings::get_setting( 'ad_allow_html' ) ?? false;
-		$this->frontend_config_data['label_override'] = $this->get_meta( 'label_override', '' );
-		$this->frontend_config_data['id']            = $this->get_id();
-		$this->frontend_config_data['public_id']     = $this->get_public_id();
-		$this->frontend_config_data['layout_styles'] = $this->get_layout_styles_string();
-		$this->frontend_config_data['is_inline_override'] = $this->is_inline_override;
-		$this->frontend_config_data['classes_override']   = $this->classes_override;
-		$this->frontend_config_data['css_override']       = $this->css_override;
-
+		$this->frontend_config_data['should_wrap']         = $this->should_wrap();
+		$this->frontend_config_data['placement_type']      = $this->get_type();
+		$this->frontend_config_data['ad_label_enabled']    = (bool) Settings::get_setting( 'ad_label', false );
+		$this->frontend_config_data['ad_label_text']       = Settings::get_setting( 'ad_label_text' ) ?? __( 'Advertisement', 'adpresso' );
+		$this->frontend_config_data['ad_label_allow_html'] = (bool) Settings::get_setting( 'ad_label_allow_html', false );
+		$this->frontend_config_data['label_override']      = $this->get_meta( 'label_override', '' );
+		$this->frontend_config_data['id']                  = $this->get_id();
+		$this->frontend_config_data['public_id']           = $this->get_public_id();
+		$this->frontend_config_data['layout_styles']       = $this->get_layout_styles_string();
+		$this->frontend_config_data['is_inline_override']  = $this->is_inline_override;
+		$this->frontend_config_data['classes_override']    = $this->classes_override;
+		$this->frontend_config_data['css_override']        = $this->css_override;
 
 		$this->frontend_config_data = apply_filters(
 			'adpresso_placement_frontend_config_data',
@@ -171,11 +170,11 @@ class Placement extends Entity {
 			return apply_filters( 'adpresso.output.wrapper', $inner_content, $this );
 		}
 
-		$wrapper_tag           = $this->is_inline_override ? 'span' : 'div';
-		$frontend_prefix       = sanitize_html_class( Settings::get_setting( 'frontend_prefix' ) ?? Constants::DEFAULT_FRONTEND_PREFIX );
-		$type_class            = sprintf( '%s-type-%s', $frontend_prefix, sanitize_html_class( $this->get_type() ) );
+		$wrapper_tag     = $this->is_inline_override ? 'span' : 'div';
+		$frontend_prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix' ) ?? Constants::DEFAULT_FRONTEND_PREFIX );
+		$type_class      = sprintf( '%s-type-%s', $frontend_prefix, sanitize_html_class( $this->get_type() ) );
 
-		$custom_classes        = sanitize_html_class( $this->get_meta( 'custom_classes', '' ) );
+		$custom_classes = sanitize_html_class( $this->get_meta( 'custom_classes', '' ) );
 		if ( ! empty( $this->classes_override ) ) {
 			$custom_classes .= ' ' . $this->classes_override;
 		}
@@ -193,8 +192,8 @@ class Placement extends Entity {
 			$custom_classes
 		);
 
-		$inline_css = safecss_filter_attr( $this->get_meta( 'inline_css', '' ) );
-		$alignment  = safecss_filter_attr( $this->get_layout_styles_string() );
+		$inline_css   = safecss_filter_attr( $this->get_meta( 'inline_css', '' ) );
+		$alignment    = safecss_filter_attr( $this->get_layout_styles_string() );
 		$combined_css = trim( $inline_css . ' ' . $alignment . ' ' . $this->css_override );
 
 		$wrap_attributes = FrontendAttributes::for_wrap( $this );
@@ -203,7 +202,7 @@ class Placement extends Entity {
 			'<%1$s class="%2$s" style="%3$s" %4$s>%5$s%6$s</%1$s>%7$s',
 			$wrapper_tag,
 			esc_attr( trim( $css_classes ) ),
-			esc_attr( safecss_filter_attr($combined_css) ),
+			esc_attr( safecss_filter_attr( $combined_css ) ),
 			$wrap_attributes,
 			$this->get_label_html(), // returns pre-escaped, safe HTML. phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			$inner_content,

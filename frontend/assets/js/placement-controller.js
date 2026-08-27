@@ -139,21 +139,29 @@
 				hookFired:     true
 			} );
 
-			// Handle automatic refresh when privacy consent is granted after initial timeout.
+			// Handle automatic refresh when privacy consent is granted/revoked after initial timeout.
 			AdPresso.events.on( 'adpresso:privacyStateChange', ( event ) => {
 				const newState = event.detail.status;
 				const oldState = this.consentInfo?.status;
 
-				// If we were previously skipped or showing a fallback due to privacy rejection/timeout
-				// and now we have consent (accepted or partial), we should refresh the placement.
+				// If previously rejected/timeout, and now we have consent, we should refresh the placement.
 				const wasBlockedByPrivacy = ( oldState === 'rejected' || oldState === 'unknown' );
 				const nowHasConsent = ( newState === 'accepted' || newState === 'partial' );
+
+				// consent that was there got withdrawn after we already rendered.
+				const wasAllowedByPrivacy = ( oldState === 'accepted' || oldState === 'partial' || oldState === 'not_needed' );
+				const nowBlocked = ( newState === 'rejected' );
 
 				if ( wasBlockedByPrivacy && nowHasConsent ) {
 					if ( IS_DEBUG_MODE ) {
 						console.log( `AdPresso Controller [P#${this.placementId}]: Late consent detected (${newState}). Refreshing placement...` );
 					}
 					this.refresh();
+				} else if ( wasAllowedByPrivacy && nowBlocked ) {
+					if ( IS_DEBUG_MODE ) {
+						console.log( `AdPresso Controller [P#${this.placementId}]: Consent withdrawn. Handling privacy withdrawal...` );
+					}
+					this.handlePrivacyWithdrawal();
 				}
 
 				// Update internal consentInfo for future reference.
@@ -531,6 +539,62 @@
 					this.status = 'skipped';
 				}
 			} );
+		}
+
+		/**
+		 * Reacts to consent being withdrawn after this placement already showed something.
+		 */
+		handlePrivacyWithdrawal() {
+			const canWithdraw = ['rendered', 'rendered_fallback'].includes( this.status );
+			if ( ! canWithdraw ) {
+				return;
+			}
+
+			const globalPrivacyFallback = window.adpressoData?.globalFallbacks?.privacy;
+
+			const showFallbackOrRemove = ( fallbackAds ) => {
+				if ( fallbackAds && fallbackAds.length > 0 ) {
+					this.status = 'processing_refresh';
+					this.adsToRenderConfigs = fallbackAds;
+					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
+						placementId:        this.placementId,
+						controller:         this,
+						adsToRenderConfigs: this.adsToRenderConfigs,
+						placeholderElement: this.placeholderElement,
+						isRefresh:          true,
+						isFallback:         true
+					} );
+					return;
+				}
+
+				this.removeRenderedContent();
+				this.status = 'skipped';
+				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+					placementId:   this.placementId,
+					status:        'skipped',
+					reason:        'Consent withdrawn after rendering, no privacy fallback available.',
+					placementType: this.config.placement_type
+				} );
+				AdPresso.events.dispatch( 'adpresso:placementSkipped', {placementId: this.placementId, reason: 'Consent withdrawn', controller: this} );
+			};
+
+			if ( globalPrivacyFallback && globalPrivacyFallback.config ) {
+				const fallbackConfig = { ...globalPrivacyFallback.config, type_slug: globalPrivacyFallback.type };
+				this.evaluateItem( fallbackConfig ).then( showFallbackOrRemove );
+			} else {
+				showFallbackOrRemove( null );
+			}
+		}
+
+		/**
+		 * Removes the already-rendered ad wrapper from the DOM.
+		 */
+		removeRenderedContent() {
+			const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
+			const wrapper = document.querySelector( `[data-${prefix}-wrap="${this.config.public_id}"]` );
+			if ( wrapper ) {
+				wrapper.remove();
+			}
 		}
 
 	}

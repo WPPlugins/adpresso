@@ -47,7 +47,7 @@ class FallbackTab extends AbstractSettingsTab {
 				'title'          => __( 'Fallback Ads', 'adpresso' ),
 				'description'    => '',
 				'link'           => 'https://wpadpresso.com/docs/fallback-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=fallback-ads&utm_content=settings-page',
-				'controlled_by'  => '',
+				'controlled_by'  => 'enable_module_' . $this->get_id(),
 				'initially_open' => true,
 			],
 		];

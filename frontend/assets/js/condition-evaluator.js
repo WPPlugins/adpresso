@@ -31,7 +31,7 @@ window.AdPresso = window.AdPresso || {};
 	storeInitialExternalReferrer();
 
 	/**
-	 * Save the initial external referrer in sessionStorage.
+	 * Save the initial external referrer in sessionStorage. Gate on privacy consent.
 	 */
 	function storeInitialExternalReferrer() {
 		if ( sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY ) === null ) {
@@ -49,7 +49,43 @@ window.AdPresso = window.AdPresso || {};
 				}
 			}
 
+			writeReferrerWhenConsentAllows( externalReferrer );
+		}
+	}
+
+	/**
+	 * document.referrer stays valid for the lifetime of the document, so it's safe to defer
+	 * the actual storage write until a definitive consent decision is available.
+	 */
+	function writeReferrerWhenConsentAllows( externalReferrer ) {
+		const isAllowedStatus = ( status ) => status === 'accepted' || status === 'partial' || status === 'not_needed';
+
+		if ( !AdPresso.privacy || typeof AdPresso.privacy.getCurrentConsentDetails !== 'function' ) {
+			sessionStorage.setItem( SESSION_STORAGE_REFERRER_KEY, externalReferrer ); // Privacy module inactive - nothing to gate on.
+			return;
+		}
+
+		const current = AdPresso.privacy.getCurrentConsentDetails();
+		if ( isAllowedStatus( current.status ) ) {
 			sessionStorage.setItem( SESSION_STORAGE_REFERRER_KEY, externalReferrer );
+			return;
+		}
+		if ( current.status === 'rejected' ) {
+			return; // Consent declined - do not store.
+		}
+
+		if ( AdPresso.events && typeof AdPresso.events.on === 'function' ) {
+			const listener = ( event ) => {
+				const status = event.detail.status;
+				if ( status === 'unknown' ) {
+					return; // Still pending, keep waiting.
+				}
+				AdPresso.events.off( 'adpresso:privacyStateChange', listener );
+				if ( isAllowedStatus( status ) ) {
+					sessionStorage.setItem( SESSION_STORAGE_REFERRER_KEY, externalReferrer );
+				}
+			};
+			AdPresso.events.on( 'adpresso:privacyStateChange', listener );
 		}
 	}
 

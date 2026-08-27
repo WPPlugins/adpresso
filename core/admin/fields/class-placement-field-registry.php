@@ -23,11 +23,6 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 	 * @return void
 	 */
 	protected function load_default_fields(): void {
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
-
 		$this->base_fields = apply_filters( 'adpresso/placements/fields/base', [
 			[
 				'id'                    => 'placement_type',
@@ -157,7 +152,7 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'label'         => __( 'Custom Code', 'adpresso' ),
 				'placeholder'   => __( 'Optional field for custom scripts or code snippets to be injected immediately after the placement.', 'adpresso' ),
 				'box'           => Layout_Box::class,
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 				'scan_for_script_lifecycle' => true,
 			],
 			[
@@ -173,7 +168,7 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				// an empty string. 'array:key' keeps the generic pass a harmless no-op re-write.
 				'sanitize_type'       => 'array:key',
 				'box'                 => Scheduling_Frequency_Box::class,
-				'premium'             => $show_premium_upsells,
+				'premium'             => true,
 				// Only meaningful for placement types with their own "appearance event"
 				// (Popup, Ad Bar/Sticky) - a "normal" placement (Header, Footer, Content, ...)
 				// renders passively whatever it's assigned, so a frequency limit belongs on

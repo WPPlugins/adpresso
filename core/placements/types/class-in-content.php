@@ -102,10 +102,6 @@ class Content implements PlacementTypeInterface {
 	 * @return void
 	 */
 	public function register_fields(): void {
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
 		$fields = [
 			[
 				'id'                => 'position_after',
@@ -179,9 +175,14 @@ class Content implements PlacementTypeInterface {
 				'options'       => [
 					[ 'key' => 'off', 'label' => __( 'Off', 'adpresso' ) ],
 					[ 'key' => 'manual', 'label' => __( 'Manual', 'adpresso' ) ],
-					[ 'key' => 'auto', 'label' => __( 'Auto', 'adpresso' ), 'isPro' => $show_premium_upsells ],
+					// NOTE: isPro currently has no effect at all - ButtonGroup.jsx
+					// doesn't read per-option isPro/disabled, every option is always
+					// clickable. Kept data-correct (unlocked by Pro like everything
+					// else) in case that component gets per-option locking later;
+					// not a functional fix on its own.
+					[ 'key' => 'auto', 'label' => __( 'Auto', 'adpresso' ), 'isPro' => true ],
 				],
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 			],
 			[
 				'id'            => 'repeat_every',
@@ -195,8 +196,11 @@ class Content implements PlacementTypeInterface {
 			],
 		];
 
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$fields = array_merge( $fields, [
+		// Registered unconditionally, like every other Pro-gated field - never
+		// gated on a license check here (see Util::pro_class_available()'s
+		// docblock for why Free-tier code can't reliably tell whether pro/ is
+		// actually loaded). Pro's PremiumFieldUnlocker unlocks them for real.
+		$fields = array_merge( $fields, [
 				[
 					'id'            => 'repeat_density',
 					'type'          => 'button_group',
@@ -208,6 +212,7 @@ class Content implements PlacementTypeInterface {
 						[ 'key' => 'mid', 'label' => __( 'Mid', 'adpresso' ) ],
 						[ 'key' => 'high', 'label' => __( 'High', 'adpresso' ) ],
 					],
+					'premium'       => true,
 					'depends_on'    => [
 						[ 'field_id' => 'repeat_mode', 'operator' => 'is', 'value' => 'auto' ],
 					],
@@ -218,6 +223,7 @@ class Content implements PlacementTypeInterface {
 					'label'         => __( 'Limit to Y repetitions', 'adpresso' ),
 					'default'       => 0,
 					'sanitize_type' => 'int',
+					'premium'       => true,
 					'depends_on'    => [
 						[ 'field_id' => 'repeat_mode', 'operator' => 'is', 'value' => 'manual' ],
 					],
@@ -228,6 +234,7 @@ class Content implements PlacementTypeInterface {
 					'label'         => __( 'Min. words between ads', 'adpresso' ),
 					'default'       => 0,
 					'sanitize_type' => 'int',
+					'premium'       => true,
 					'depends_on'    => [
 						'field_id' => 'repeat_mode',
 						'operator' => 'is_not',
@@ -235,7 +242,6 @@ class Content implements PlacementTypeInterface {
 					],
 				],
 			] );
-		}
 		$fields = array_merge( $fields, [
 			[
 				'id'            => 'show_debug_options',

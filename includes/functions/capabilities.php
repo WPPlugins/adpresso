@@ -21,6 +21,9 @@ function adpresso_get_capability( string $action = 'manage_settings' ): string {
 		case 'delete_ad':
 		case 'delete_group':
 		case 'delete_placement':
+		case 'duplicate_ad':
+		case 'duplicate_group':
+		case 'duplicate_placement':
 			$default_cap = 'edit_posts'; // Default-Fallback for CPTs
 			break;
 

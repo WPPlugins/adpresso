@@ -81,8 +81,7 @@ final class Assets {
 		$this->enqueue_script( 'core-utils' );
 
 		// Conditionally enqueue the main JS application if needed.
-		// TODO: REmove again
-		if ( true || Runtime::has_js_placements() ) {
+		if ( Runtime::has_js_placements() ) {
 			$this->enqueue_script( 'rendering-pipeline' );
 			$this->enqueue_script( 'condition-evaluator' );
 			$this->enqueue_script( 'scheduling-check' );

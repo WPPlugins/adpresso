@@ -206,11 +206,23 @@ class Condition_Registry {
 				'headlessCompatible' => $condition->is_headless_compatible(),
 			];
 		}
-		if ( ! adpresso_fs()->can_use_premium_code() ) {
-			$available_conditions = array_merge( $configs, $this->get_pro_conditions() );
-		} else {
-			$available_conditions = $configs;
+
+		// A locked teaser is only shown for a Pro condition that isn't ALREADY
+		// genuinely registered - never gated on adpresso_fs()->can_use_premium_code()
+		// directly. Freemius can report a site as licensed for Premium even when
+		// the /pro/ file bundle was never actually delivered (see
+		// Util::pro_class_available()'s docblock); with the old license-only
+		// check, that desync made every Pro condition vanish from the condition
+		// builder entirely (no real entry AND no teaser). Keying off real
+		// registration instead means Pro conditions still show as a locked
+		// upsell whenever they're not actually available, whatever the license
+		// state claims - and never duplicate a genuinely registered one.
+		foreach ( $this->get_pro_conditions() as $id => $teaser ) {
+			if ( ! isset( $configs[ $id ] ) ) {
+				$configs[ $id ] = $teaser;
+			}
 		}
-		return $available_conditions;
+
+		return $configs;
 	}
 }

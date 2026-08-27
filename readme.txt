@@ -1,20 +1,20 @@
-=== AdPresso – The Next-Generation Ads Manager ===
+=== AdPresso – The Modern Ad Manager for AdSense, Banners & Ad Tracking ===
 Contributors: AdPresso
-Tags: ads, banner, adsense, affiliate, amazon
+Tags: ads, banner, adsense, affiliate, amazon, click fraud protection, lazy loading, tracking, ad manager, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-The smartest way to manage ads. Fast, reliable, no bloat.
+Manage AdSense, banner, and affiliate ads with reliable ad tracking. A fast, lightweight, no-bloat ad revenue engine built by experts.
 
 == Description ==
 
-We know monetizing your WordPress site can be challenging. That's why we built AdPresso with one goal in mind: to make ad management hassle-free. Our team of seasoned experts has spent years solving the challenges you face as a publisher, so you get a smart, time-saving solution. AdPresso is the complete tool that just works—letting you focus on your content while your revenue grows.
+We know monetizing your WordPress site can be challenging. That's why we built AdPresso with one goal in mind: to make ad management hassle-free. Our team of seasoned experts has spent years solving the challenges you face as a publisher, so you get a smart, time-saving solution. This plugin is the complete tool that just works—letting you focus on your content while your revenue grows.
 
-AdPresso provides a clean, structured interface and intelligent workflows that save you time and effort. The true power lies under the hood: a lightweight, high-performance code ensures fast loading times and an optimal user experience. Our plugin offers unmatched compatibility, working perfectly with all ad networks, ad types, and a wide range of popular third-party plugins. All of this is supported by an expert team with over 16 years of hands-on experience, ensuring you get fast, reliable help with any challenge.
+AdPresso provides a clean, structured interface and intelligent workflows that save you time and effort. The true power lies under the hood: lightweight, high-performance code ensures fast loading times and an optimal user experience. Our plugin offers unmatched compatibility, working perfectly with all ad networks, ad types, and a wide range of popular third-party plugins. Built by the creators of Advanced Ads, with 16+ years of experience, AdPresso brings everything we learned to deliver an even faster, simpler ad tool. 
 
 Learn more on [wpadpresso.com](https://wpadpresso.com)!
 
@@ -47,10 +47,9 @@ Managing your ads becomes smooth with a well-conceived UI that helps you maintai
 
 **Auto Ad Injection**
 
-AdPresso lets you automatically inject ads into your website using a wide range of placements, with no coding or manual content editing required. You can manage these time-saving placements centrally, giving you a clear overview of your entire ad setup. While you always have the option to insert ads manually, our auto-injection is the key to perfectly positioning your ads while saving you valuable time.
+AdPresso lets you automatically inject ads into your website using a wide range of placements, with no coding or manual content editing required. You can manage these time-saving [placements](https://wpadpresso.com/docs/placements/?utm_source=wordpress&utm_medium=manual-link&utm_campaign=placements&utm_content=description) centrally, giving you a clear overview of your entire ad setup. While you always have the option to insert ads manually, our auto-injection is the key to perfectly positioning your ads while saving you valuable time.
 
 * Inject ads at the top or bottom of post content, in the sidebar, footer, or header
-* All ad networks: e.g., Amazon, Google AdSense, Ezoic, Booking.com, AWIN, Tradedoubler, Mediavine, Infolinks
 * Inject ads within content after any specific paragraph, headline, image, or other HTML element
 
 **Google AdSense**
@@ -59,7 +58,7 @@ AdPresso supports Google AdSense ads with [dedicated AdSense features](https://w
 
 * Verify your website with Google AdSense
 * Easily integrate Google Auto Ads
-* Automatically add the required entry to your ads.txt file
+* Add the required entry to your ads.txt file automatically
 
 **Targeting**
 Target your ads with precision to control who sees what, when, and where. AdPresso allows you to deliver ads to specific user segments while simultaneously defining the exact content where they should appear.
@@ -78,7 +77,7 @@ Monitor impressions, clicks, and CTR directly inside WordPress. Analyze your ad 
 
 **Privacy** 
 
-AdPresso supports multiple consent methods to ensure your ads are delivered in full compliance with privacy regulations, and integrates with popular consent plugins.
+AdPresso supports multiple [consent methods](https://wpadpresso.com/docs/privacy-options/?utm_source=wordpress&utm_medium=description-link&utm_campaign=privacy&utm_content=description) to ensure your ads are delivered in full compliance with privacy regulations, and integrates with popular consent plugins.
  
 * Consent method auto-detection
 * Cookie consent 
@@ -94,11 +93,11 @@ AdPresso provides a migration tool to import existing ad setups from the followi
 
 The free AdPresso plugin is a complete toolkit for monetizing any website. But AdPresso Pro is the next step: a package of proven features designed to help you fine-tune your ad performance.
 
-Click here to purchase the best premium WordPress ad management plugin now!
+[Click here to purchase the best premium WordPress ad management plugin now!](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)
 
 * Advanced placements and layouts (e.g., ad grids, [ad refresh](https://wpadpresso.com/docs/ad-refresh/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-refresh&utm_content=description), background ads, floating ads, page peel banners)
 * Precision targeting (e.g., [keyword targeting](https://wpadpresso.com/docs/conditions/keywords/?utm_source=wordpress&utm_medium=description-link&utm_campaign=keyword-targeting&utm_content=description), browser width)
-* Optimization tools (e.g., fallback ads, [lazy loading](https://wpadpresso.com/docs/lazy-loading/?utm_source=wordpress&utm_medium=description-link&utm_campaign=lazy-loading&utm_content=description), ad blocker features, [link masking](https://wpadpresso.com/docs/link-masking?utm_source=wordpress&utm_medium=description-link&utm_campaign=link-masking&utm_content=description))
+* Optimization tools (e.g., [fallback ads](https://wpadpresso.com/docs/fallback-ads/?utm_source=wordpress&utm_medium=description-link&utm_campaign=fallback-ads&utm_content=description), [lazy loading](https://wpadpresso.com/docs/lazy-loading/?utm_source=wordpress&utm_medium=description-link&utm_campaign=lazy-loading&utm_content=description), ad blocker features, [link masking](https://wpadpresso.com/docs/link-masking?utm_source=wordpress&utm_medium=description-link&utm_campaign=link-masking&utm_content=description))
 * Advanced tracking (active view tracking & Google Analytics)
 * Advanced [scheduling options](https://wpadpresso.com/docs/scheduling-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=scheduling&utm_content=modal) (e.g., days of the week/hours)
 
@@ -113,6 +112,11 @@ We've spent years in the ad industry as both plugin developers and publishers, s
 
 = Can I use AdPresso with any WordPress theme? =
 Yes, we designed AdPresso to be compatible with any WordPress theme or page builder like Divi, Oxygen, or Elementor. Our clean, lightweight code doesn't interfere with your theme's files, ensuring it works perfectly whether you're using a classic, modern, or custom-built theme. For any specific placements, you always have the option to use manual insertion with shortcodes or PHP functions.
+
+= Can I import my ad setup from Advanced Ads? =
+Yes! You can migrate your entire setup from Advanced Ads with a single click. AdPresso automatically imports your ads, groups, placements, and settings in just seconds. Even better: existing Advanced Ads shortcodes on your site are fully supported and automatically mapped, so your live ads won’t break. Switching to AdPresso is completely risk-free and takes less than a minute. 
+
+Please note: AdPresso currently does not support the "Selling Ads" and "Google Ad Manager" add-ons from Advanced Ads.
 
 = How do I get support? =
 If you have questions or need assistance with the free AdPresso plugin, we're here to help. Your first stops should be our comprehensive documentation or the official support forum on wordpress.org, where we actively monitor and try to assist as quickly as possible.
@@ -129,6 +133,15 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.3.1 =
+- Improvement: handle automatic refresh on privacy consent changes
+- Improvement: add Google NPA mode for privacy
+- Fix: prevent ad labels from showing when disabled
+- Fix: show privacy fallback correctly (Pro)
+- Fix: improve compatibility with Real Cookie Banner privacy events
+- Fix: correct data table loading when scrolling
+- Fix: trash items from modal correctly
 
 = 1.3.0 =
 - Feature: add bbPress, GamiPress, BuddyBoss, BuddyPress, PeepSo, WPML & PMPro integration (Pro) 

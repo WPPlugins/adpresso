@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-08-24T08:43:23+00:00\n"
+"POT-Creation-Date: 2026-08-26T12:50:09+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: adpresso\n"
@@ -1136,7 +1136,7 @@ msgid "This text will appear on any ad that doesn’t have a custom label."
 msgstr ""
 
 #: core/admin/settings/class-general-tab.php:498
-#: core/entities/class-placement.php:131
+#: core/entities/class-placement.php:135
 #: core/groups/types/class-default.php:194
 msgid "Advertisement"
 msgstr ""
@@ -1228,52 +1228,52 @@ msgid "TCF Vendor"
 msgstr ""
 
 #: core/ads/types/class-html.php:261
-msgid "Select the IAB Vendor required for this ad to run."
+msgid "Select the IAB Vendor required for this ad to run. Selecting \"Google Advertising Products\" also enables the Non-Personalized Ads (NPA) Fallback setting for this ad, if active."
 msgstr ""
 
-#: core/ads/types/class-html.php:274
+#: core/ads/types/class-html.php:279
 msgid "CMP Service ID"
 msgstr ""
 
-#: core/ads/types/class-html.php:276
+#: core/ads/types/class-html.php:281
 msgid "Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run."
 msgstr ""
 
-#: core/ads/types/class-html.php:346
+#: core/ads/types/class-html.php:353
 #: admin/assets/modal/src/components/editor/HtmlEditorField.jsx:95
 msgid "Automatic detection"
 msgstr ""
 
-#: core/ads/types/class-html.php:347
+#: core/ads/types/class-html.php:354
 msgid "AdPresso automatically detects TCF or consent plugins. You can optionally set a specific Vendor or Service ID here."
 msgstr ""
 
-#: core/ads/types/class-html.php:350
+#: core/ads/types/class-html.php:357
 msgid "IAB TCF"
 msgstr ""
 
-#: core/ads/types/class-html.php:351
+#: core/ads/types/class-html.php:358
 msgid "In TCF mode you can optionally select a specific IAB Vendor. The Service ID field is disabled because TCF uses standardized vendor IDs."
 msgstr ""
 
-#: core/ads/types/class-html.php:354
+#: core/ads/types/class-html.php:361
 msgid "Consent Plugins (Borlabs, etc.)"
 msgstr ""
 
-#: core/ads/types/class-html.php:355
+#: core/ads/types/class-html.php:362
 msgid "In Consent plugin mode you can optionally select a specific Service ID or slug. The TCF Vendor field is disabled as plugins use custom identifiers."
 msgstr ""
 
-#: core/ads/types/class-html.php:358
+#: core/ads/types/class-html.php:365
 #: modules/privacy/SettingsTab.php:102
 msgid "Cookie"
 msgstr ""
 
-#: core/ads/types/class-html.php:359
+#: core/ads/types/class-html.php:366
 msgid "Both ID fields are disabled because the Cookie method does not require ad-specific identifiers."
 msgstr ""
 
-#: core/ads/types/class-html.php:369
+#: core/ads/types/class-html.php:376
 msgid "Change global privacy settings"
 msgstr ""
 
@@ -1718,7 +1718,7 @@ msgid "No valid ads available in group after backend checks"
 msgstr ""
 
 #: core/entities/class-group.php:289
-msgid "Single"
+msgid "Single Ad"
 msgstr ""
 
 #: core/entities/class-group.php:304
@@ -1782,30 +1782,30 @@ msgstr ""
 msgid "No Groups found in Trash"
 msgstr ""
 
-#: core/infrastructure/class-util.php:149
+#: core/infrastructure/class-util.php:150
 msgid "Thumbnail"
 msgstr ""
 
-#: core/infrastructure/class-util.php:150
+#: core/infrastructure/class-util.php:151
 msgid "Medium"
 msgstr ""
 
-#: core/infrastructure/class-util.php:151
+#: core/infrastructure/class-util.php:152
 msgid "Large"
 msgstr ""
 
-#: core/infrastructure/class-util.php:152
+#: core/infrastructure/class-util.php:153
 msgid "Full Size"
 msgstr ""
 
-#: core/infrastructure/class-util.php:351
+#: core/infrastructure/class-util.php:352
 #: admin/assets/design/partials/ManualLink.jsx:17
 msgid "Learn more."
 msgstr ""
 
 #. translators: %s is the title of the ad or group
-#: core/infrastructure/class-util.php:479
-#: core/pipeline/class-processor.php:493
+#: core/infrastructure/class-util.php:486
+#: core/pipeline/class-processor.php:491
 #, php-format
 msgid "The fallback item you registered for %s is the same as the item that could not be loaded."
 msgstr ""
@@ -1899,12 +1899,16 @@ msgstr ""
 msgid "Dismiss"
 msgstr ""
 
-#: core/notifications/class-premium-availability-debug.php:33
+#: core/notifications/class-premium-availability-debug.php:48
 msgid "Your AdPresso license is Premium, but the Premium plugin files are not installed on this site. Ad features may not work correctly until this is resolved - please download the AdPresso Pro plugin from your account, install it, and deactivate this Free version (Pro is a separate plugin that replaces Free, not an in-place update to it)."
 msgstr ""
 
-#: core/notifications/class-premium-availability-debug.php:48
+#: core/notifications/class-premium-availability-debug.php:61
 msgid "You have an active AdPresso Pro license that is not being used on this site yet. Since WordPress.org does not allow plugins to install additional code automatically, please download the AdPresso Pro plugin from your account, install and activate it, then deactivate this Free version - AdPresso Pro replaces it, it does not run next to it."
+msgstr ""
+
+#: core/notifications/class-premium-availability-debug.php:74
+msgid "AdPresso Pro is installed, but no license is activated for this site yet - Pro features stay locked until you do. Go to your account and activate your license to unlock them."
 msgstr ""
 
 #. translators: %d is the number of affected Ads/Groups/Placements
@@ -1941,7 +1945,7 @@ msgstr ""
 msgid "Display limit reached or item invalid."
 msgstr ""
 
-#: core/pipeline/class-processor.php:292
+#: core/pipeline/class-processor.php:290
 msgid "SSR rendering failed. Empty content."
 msgstr ""
 
@@ -1997,7 +2001,7 @@ msgstr ""
 msgid "Ads globally disabled by a filter."
 msgstr ""
 
-#: core/pipeline/class-runtime.php:170
+#: core/pipeline/class-runtime.php:168
 msgid "Show ads for specific user roles is restricted - forcing JS rendering so the cached page stays visitor-agnostic."
 msgstr ""
 
@@ -2335,8 +2339,8 @@ msgid "Use this placement via shortcode or PHP to place it manually anywhere in 
 msgstr ""
 
 #: core/rest/class-ad-rest-controller.php:121
-#: core/rest/class-ad-rest-controller.php:160
-#: core/rest/class-ad-rest-controller.php:228
+#: core/rest/class-ad-rest-controller.php:164
+#: core/rest/class-ad-rest-controller.php:246
 msgid "Ad not found."
 msgstr ""
 
@@ -2344,11 +2348,11 @@ msgstr ""
 msgid "Failed to create ad."
 msgstr ""
 
-#: core/rest/class-ad-rest-controller.php:212
+#: core/rest/class-ad-rest-controller.php:173
 msgid "Failed to update ad."
 msgstr ""
 
-#: core/rest/class-ad-rest-controller.php:237
+#: core/rest/class-ad-rest-controller.php:255
 msgid "Failed to delete ad."
 msgstr ""
 
@@ -2938,12 +2942,16 @@ msgstr ""
 msgid "Privacy method: %s"
 msgstr ""
 
-#: modules/privacy/class-privacy-service.php:186
-#: modules/privacy/class-privacy-service.php:202
+#: modules/privacy/class-privacy-service.php:165
+msgid "Privacy module active (forces JS for consent check because custom ad code is present, even on an otherwise exempt ad type)"
+msgstr ""
+
+#: modules/privacy/class-privacy-service.php:196
+#: modules/privacy/class-privacy-service.php:212
 msgid "Privacy module active (forces JS for consent check, except Image/Dummy ads and ads with \"Ignore Privacy Settings\" enabled)"
 msgstr ""
 
-#: modules/privacy/class-privacy-service.php:242
+#: modules/privacy/class-privacy-service.php:253
 #: pro/core/privacy/class-tcf-vendor-api.php:34
 msgid "None / No TCF Vendor"
 msgstr ""
@@ -2989,7 +2997,7 @@ msgid "Allow Non-Personalized Ads (NPA) Fallback"
 msgstr ""
 
 #: modules/privacy/SettingsTab.php:110
-msgid "If the user rejects personalized advertising but accepts basic cookies, allow AdPresso to load a non-personalized version of the ad (e.g., Google AdSense NPA) instead of blocking it completely."
+msgid "If the user rejects personalized advertising but accepts basic cookies, signal non-personalized ads mode to Google (AdSense / Ad Manager) instead of blocking the ad completely. Only applies to ads whose \"TCF Vendor\" field is set to \"Google Advertising Products\" - ads with a different vendor, or none selected, are not affected by this setting."
 msgstr ""
 
 #: modules/privacy/SettingsTab.php:121
@@ -4069,40 +4077,40 @@ msgctxt "Ad positioning spacing legend text"
 msgid "in px"
 msgstr ""
 
-#: admin/assets/app/src/App.js:268
+#: admin/assets/app/src/App.js:292
 msgid "Are you sure you want to delete all items from the trash permanently? This cannot be undone."
 msgstr ""
 
-#: admin/assets/app/src/App.js:282
+#: admin/assets/app/src/App.js:306
 msgid "Trash emptied successfully."
 msgstr ""
 
-#: admin/assets/app/src/App.js:553
+#: admin/assets/app/src/App.js:583
 #: admin/assets/modal/src/components/ModalEntityEditor.jsx:242
 msgid "Are you sure you want to move this item to the trash?"
 msgstr ""
 
-#: admin/assets/app/src/App.js:554
+#: admin/assets/app/src/App.js:584
 msgid "Are you sure you want to move these items to the trash?"
 msgstr ""
 
-#: admin/assets/app/src/App.js:584
+#: admin/assets/app/src/App.js:614
 msgid "Items moved to trash."
 msgstr ""
 
-#: admin/assets/app/src/App.js:605
+#: admin/assets/app/src/App.js:635
 msgid "Are you sure you want to duplicate these items?"
 msgstr ""
 
-#: admin/assets/app/src/App.js:635
+#: admin/assets/app/src/App.js:665
 msgid "Item duplicated successfully."
 msgstr ""
 
-#: admin/assets/app/src/App.js:636
+#: admin/assets/app/src/App.js:666
 msgid "Items duplicated successfully."
 msgstr ""
 
-#: admin/assets/app/src/App.js:644
+#: admin/assets/app/src/App.js:674
 msgid "Duplicating items failed."
 msgstr ""
 

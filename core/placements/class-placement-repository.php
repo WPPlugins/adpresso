@@ -382,8 +382,8 @@ class PlacementRepository {
 			return false;
 		}
 
-		// wp_delete_post handles both trashing and force deleting.
-		$result = wp_delete_post( $post_id, $force );
+		// wp_delete_post() only auto-routes to wp_trash_post() for the core 'post'/'page' types.
+		$result = $force ? wp_delete_post( $post_id, true ) : wp_trash_post( $post_id );
 
 		// If the post was successfully deleted, clear it from our request cache.
 		if ( $result !== false && $result !== null ) {

@@ -20,11 +20,6 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 	 * @return void
 	 */
 	protected function load_default_fields(): void {
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
-
 		$this->base_fields = apply_filters( 'adpresso/groups/fields/base', [
 			[
 				'id'          => 'ads_with_weights',
@@ -207,7 +202,7 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 				// an empty string. 'array:key' keeps the generic pass a harmless no-op re-write.
 				'sanitize_type'       => 'array:key',
 				'box'                 => Scheduling_Frequency_Box::class,
-				'premium'             => $show_premium_upsells,
+				'premium'             => true,
 			],
 		] );
 	}

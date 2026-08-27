@@ -439,7 +439,6 @@ class GeneralTab extends AbstractSettingsTab {
 				'default'       => '0',
 				'description'   => __( 'Prevent ads from being served to known bots and crawlers, based on their user agent. Useful for saving ad impressions and keeping your traffic and click statistics clean. Note that enabling this feature will switch to a dynamic ad serving method, which can have a slight impact on your page speed.', 'adpresso' ),
 				'premium'       => true,
-				'disabled'      => ! adpresso_fs()->can_use_premium_code(),
 			],
 			// Revision Section
 			//			'revision_' . Constants::POST_TYPE_AD        => [

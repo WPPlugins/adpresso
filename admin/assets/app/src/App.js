@@ -17,6 +17,7 @@ import DataTable from './DataTable';
 import BulkActionBar from './BulkActionBar';
 import TrashBanner from './TrashBanner';
 import {CACHE_PREFIX, clearApiCache, readCache, writeCache} from './apiCache';
+import {mergeUniqueItems} from './mergeUniqueItems';
 
 // Generates the cache key.
 const generateCacheKey = ( state ) => {
@@ -136,17 +137,19 @@ function App() {
 		}, 150 );
 	}, [] );
 
-	// Forces the main data-fetching effect to re-run against page 1, bypassing
-	// whatever was already loaded/cached. Used when we can't safely guess where
-	// a newly created item belongs (non-default sort, or active filters that might
-	// exclude it) instead of splicing it into the wrong spot client-side.
+	// Forces the main data-fetching effect to re-run against page 1, bypassing whatever was already loaded/cached.
 	const triggerReload = useCallback( () => {
 		setPagination( prev => ({...prev, currentPage: 1}) );
 		setReloadTrigger( prev => prev + 1 );
 	}, [] );
 
-	// Interaction observer to detect when the user scrolls to the bottom of the page
+	// Interaction observer to detect when the user scrolls to the bottom of the page.
 	const observer = useRef();
+	const isPageRequestInFlightRef = useRef( false );
+	const paginationRef = useRef( pagination );
+	const isFetchingMoreRef = useRef( isFetchingMore );
+	useEffect( () => { paginationRef.current = pagination; }, [pagination] );
+	useEffect( () => { isFetchingMoreRef.current = isFetchingMore; }, [isFetchingMore] );
 	const loadMoreRef = useCallback( node => {
 		if ( isLoading || isReloading ) {
 			return;
@@ -156,7 +159,9 @@ function App() {
 		}
 
 		observer.current = new IntersectionObserver( entries => {
-			if ( entries[0].isIntersecting && pagination.currentPage < pagination.totalPages && !isFetchingMore ) {
+			const currentPagination = paginationRef.current;
+			if ( entries[0].isIntersecting && currentPagination.currentPage < currentPagination.totalPages && !isFetchingMoreRef.current && !isPageRequestInFlightRef.current ) {
+				isPageRequestInFlightRef.current = true;
 				setPagination( prev => ({...prev, currentPage: prev.currentPage + 1}) );
 			}
 		} );
@@ -164,7 +169,7 @@ function App() {
 		if ( node ) {
 			observer.current.observe( node );
 		}
-	}, [isLoading, isReloading, isFetchingMore, pagination] );
+	}, [isLoading, isReloading] );
 
 	const handleSort = ( newOrderBy, newOrder ) => {
 		setPagination( prev => ({...prev, currentPage: 1}) );
@@ -337,6 +342,7 @@ function App() {
 				setIsLoading( false );
 				setIsReloading( false );
 				setIsFetchingMore( false );
+				isPageRequestInFlightRef.current = false;
 				setLoadTime( performance.now() - startTime );
 				return;
 			}
@@ -384,7 +390,8 @@ function App() {
 					if ( pagination.currentPage === 1 ) {
 						setItems( resultData ); // First page or reload: replace
 					} else {
-						setItems( prevItems => [...prevItems, ...resultData] ); // Subsequent pages: append
+						// Append, but dedupe by id - a fast scroll can occasionally trigger the same or an overlapping page more than once (
+						setItems( prevItems => mergeUniqueItems( prevItems, resultData ) );
 					}
 
 					// Cache the new data
@@ -406,6 +413,7 @@ function App() {
 					setIsLoading( false );
 					setIsReloading( false );
 					setIsFetchingMore( false );
+					isPageRequestInFlightRef.current = false;
 					setLoadTime( performance.now() - startTime );
 				}
 			}

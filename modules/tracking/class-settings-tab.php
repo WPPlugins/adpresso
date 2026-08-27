@@ -34,6 +34,11 @@ class SettingsTab extends AbstractSettingsTab {
 	 */
 	public function get_sections(): array {
 
+		// Registered unconditionally (like every Pro-gated field) - never gated on
+		// a license check here, since Free-tier code can't reliably tell whether
+		// pro/ is actually loaded (see Util::pro_class_available()'s docblock).
+		// The fields inside stay locked via their own 'premium' => true until Pro's
+		// PremiumFieldUnlocker actually unlocks them.
 		$sections = [
 			'tracking_module_activation' => [
 				'title'       => __( 'Tracking Settings', 'adpresso' ),
@@ -43,15 +48,11 @@ class SettingsTab extends AbstractSettingsTab {
 				'title'       => __( 'Activate Tracking', 'adpresso' ),
 				'description' => '',
 			],
-
-		];
-
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$sections['tracking_external'] = [
+			'tracking_external'          => [
 				'title'       => __( 'External', 'adpresso' ),
 				'description' => __( 'Send your clicks and impressions to external analytics providers.', 'adpresso' ),
-			];
-		}
+			],
+		];
 
 		return apply_filters( "adpresso_tab_{$this->get_id()}_sections", $sections, $this );
 	}
@@ -62,11 +63,6 @@ class SettingsTab extends AbstractSettingsTab {
 	 * @return array
 	 */
 	protected function define_options(): array {
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
-
 		$options = [
 			'enable_module_' . $this->get_id() => [
 				'type'          => 'toggle',
@@ -93,7 +89,7 @@ class SettingsTab extends AbstractSettingsTab {
 								'description'   => __( "Measure the percentage of impressions in which at least 50% of the ad was visible for 1 second in the user's viewport.", 'adpresso' ),
 								'default'       => 1,
 								'sanitize_type' => 'uint',
-								'premium'       => $show_premium_upsells,
+								'premium'       => true,
 							],
 						],
 					],
@@ -141,7 +137,7 @@ class SettingsTab extends AbstractSettingsTab {
 						'value'    => 1,
 					],
 				],
-				'premium'    => $show_premium_upsells,
+				'premium'    => true,
 			],
 			'analytics_ids'                    => [
 				'section'       => 'tracking_external',
@@ -150,7 +146,7 @@ class SettingsTab extends AbstractSettingsTab {
 				'label'         => __( 'Analytics IDs', 'adpresso' ),
 				'description'   => __( 'One or more Google Analytics properties to which you want the data to be sent. Separate multiple properties with commas. G-A12BC3D456', 'adpresso' ),
 				'placeholder'   => 'G-A12BC3D456, G-A12BC3D457',
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 			],
 		];
 

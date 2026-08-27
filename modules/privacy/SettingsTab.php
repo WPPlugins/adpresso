@@ -51,11 +51,6 @@ class SettingsTab extends AbstractSettingsTab {
 	 * @return array
 	 */
 	protected function define_options(): array {
-
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
 		$options                             = [
 			'enable_module_' . $this->get_id() => [
 				'type'        => 'toggle',
@@ -107,14 +102,14 @@ class SettingsTab extends AbstractSettingsTab {
 		$options['tcf_personalized_purpose'] = [
 			'type'        => 'toggle',
 			'label'       => __( 'Allow Non-Personalized Ads (NPA) Fallback', 'adpresso' ),
-			'description' => __( 'If the user rejects personalized advertising but accepts basic cookies, allow AdPresso to load a non-personalized version of the ad (e.g., Google AdSense NPA) instead of blocking it completely.', 'adpresso' ),
+			'description' => __( 'If the user rejects personalized advertising but accepts basic cookies, signal non-personalized ads mode to Google (AdSense / Ad Manager) instead of blocking the ad completely. Only applies to ads whose "TCF Vendor" field is set to "Google Advertising Products" - ads with a different vendor, or none selected, are not affected by this setting.', 'adpresso' ),
 			'default'     => 1,
 			'section'     => 'gdpr',
 			'depends_on'  => [
 				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
 				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'tcf', 'automatic' ] ],
 			],
-			'disable'     => $show_premium_upsells,
+			'premium'     => true,
 		];
 		$options['cookie_name']              = [
 			'type'        => 'text',

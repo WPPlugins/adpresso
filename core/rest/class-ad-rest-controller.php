@@ -141,6 +141,8 @@ final class AdController extends AbstractEntityController {
 			return new WP_Error( 'rest_cannot_create', __( 'Failed to create ad.', 'adpresso' ), [ 'status' => 500 ] );
 		}
 
+		$this->apply_assignment_changes( $request->get_param( 'assignment_changes' ), $saved_ad->get_id() );
+
 		$response = new WP_REST_Response( $saved_ad->prepare_for_rest_response(), 201 );
 		$response->header( 'Location', rest_url( sprintf( '%s/%s/%d', $this->namespace, $this->rest_base, $saved_ad->get_id() ) ) );
 
@@ -161,50 +163,7 @@ final class AdController extends AbstractEntityController {
 		}
 		$ad_id = $ad->get_id();
 
-		$assignment_changes = $request->get_param( 'assignment_changes' );
-
-		if ( ! empty( $assignment_changes ) && is_array( $assignment_changes ) ) {
-			/** @var GroupRepository $group_repository */
-			$group_repository     = adpresso_get_group_repository();
-			/** @var PlacementRepository $placement_repository */
-			$placement_repository = adpresso_get_placement_repository();
-
-			foreach ( $assignment_changes as $change ) {
-				$action = sanitize_key( $change['action'] ?? '' );
-
-				switch ( $action ) {
-					case 'add_to_group':
-						$group_id = absint( $change['groupId'] ?? 0 );
-						if ( $group_id > 0 ) {
-							$group_repository->add_ad_to_group( $group_id, $ad_id );
-						}
-						break;
-
-					case 'remove_from_group':
-						$group_id = absint( $change['groupId'] ?? 0 );
-						if ( $group_id > 0 ) {
-							$group_repository->remove_ad_from_group( $group_id, $ad_id );
-						}
-						break;
-
-					case 'assign_to_placement':
-						$placement_id = absint( $change['placementId'] ?? 0 );
-						$context_id   = absint( $change['context']['id'] ?? 0 );
-
-						if ( $placement_id > 0 && $context_id > 0 ) {
-							$placement_repository->assign_item_to_placement( $placement_id, $context_id );
-						}
-						break;
-
-					case 'unassign_from_placement':
-						$placement_id = absint( $change['placementId'] ?? 0 );
-						if ( $placement_id > 0 ) {
-							$placement_repository->unassign_item_from_placement( $placement_id );
-						}
-						break;
-				}
-			}
-		}
+		$this->apply_assignment_changes( $request->get_param( 'assignment_changes' ), $ad_id );
 
 		$saved_ad = adpresso_get_ad_repository()->save( $ad, $request->get_params() );
 
@@ -213,6 +172,61 @@ final class AdController extends AbstractEntityController {
 		}
 
 		return new WP_REST_Response( $saved_ad->prepare_for_rest_response(), 200 );
+	}
+
+	/**
+	 * Applies group/placement assignment changes sent by the editor modal.
+	 *
+	 * @param mixed $assignment_changes Raw value of the 'assignment_changes' request param.
+	 * @param int   $ad_id
+	 *
+	 * @return void
+	 */
+	private function apply_assignment_changes( mixed $assignment_changes, int $ad_id ): void {
+		if ( empty( $assignment_changes ) || ! is_array( $assignment_changes ) ) {
+			return;
+		}
+
+		/** @var GroupRepository $group_repository */
+		$group_repository     = adpresso_get_group_repository();
+		/** @var PlacementRepository $placement_repository */
+		$placement_repository = adpresso_get_placement_repository();
+
+		foreach ( $assignment_changes as $change ) {
+			$action = sanitize_key( $change['action'] ?? '' );
+
+			switch ( $action ) {
+				case 'add_to_group':
+					$group_id = absint( $change['groupId'] ?? 0 );
+					if ( $group_id > 0 ) {
+						$group_repository->add_ad_to_group( $group_id, $ad_id );
+					}
+					break;
+
+				case 'remove_from_group':
+					$group_id = absint( $change['groupId'] ?? 0 );
+					if ( $group_id > 0 ) {
+						$group_repository->remove_ad_from_group( $group_id, $ad_id );
+					}
+					break;
+
+				case 'assign_to_placement':
+					$placement_id = absint( $change['placementId'] ?? 0 );
+					$context_id   = absint( $change['context']['id'] ?? 0 );
+
+					if ( $placement_id > 0 && $context_id > 0 ) {
+						$placement_repository->assign_item_to_placement( $placement_id, $context_id );
+					}
+					break;
+
+				case 'unassign_from_placement':
+					$placement_id = absint( $change['placementId'] ?? 0 );
+					if ( $placement_id > 0 ) {
+						$placement_repository->unassign_item_from_placement( $placement_id );
+					}
+					break;
+			}
+		}
 	}
 
 	/**

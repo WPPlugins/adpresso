@@ -171,17 +171,22 @@ class Uninstall {
 	private function delete_tables(): void {
 		global $wpdb;
 
-		$table_notifications = $wpdb->prefix . 'adpresso_notifications';
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_notifications ) );
+		// Every custom table this plugin (Free or Pro) can create, anywhere in the codebase.
+		$tables = [
+			'adpresso_notifications',
+			'adpresso_traffic_guard_bans',
+			'adpresso_traffic_guard_clicks',
+			'adpresso_traffic_guard_impressions',
+			'adpresso_traffic_guard_logs',
+			'adpresso_import_log',
+			'adpresso_clicks_log',
+			'adpresso_stats',
+			'adpresso_hd_rate_limit',
+		];
 
-		$table_tg_bans        = $wpdb->prefix . 'adpresso_traffic_guard_bans';
-		$table_tg_clicks      = $wpdb->prefix . 'adpresso_traffic_guard_clicks';
-		$table_tg_impressions = $wpdb->prefix . 'adpresso_traffic_guard_impressions';
-		$table_tg_logs        = $wpdb->prefix . 'adpresso_traffic_guard_logs';
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_bans ) );
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_clicks ) );
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_impressions ) );
-		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table_tg_logs ) );
+		foreach ( $tables as $table ) {
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
+		}
 
 		wp_clear_scheduled_hook( 'adpresso_traffic_guard_cleanup' );
 	}

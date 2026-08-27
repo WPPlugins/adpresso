@@ -11,6 +11,7 @@ use AdPresso\Fields\AbstractFieldRegistry;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Fields\GroupFieldRegistry;
 use AdPresso\Fields\PlacementFieldRegistry;
+use AdPresso\Modules\ModuleManager;
 use AdPresso\Notifications\NotificationManager;
 use Exception;
 use WP_Post;
@@ -465,6 +466,10 @@ final class Util {
 	 * @return Entity|null
 	 */
 	public static function get_global_fallback_entity( string $fallback_key = 'general_fallback', int $current_item_id = 0 ): ?Entity {
+		if ( ! ModuleManager::is_active( 'fallback' ) ) {
+			return null;
+		}
+
 		$fallback_id = absint( Settings::get_setting( $fallback_key, 0 ) );
 
 		if ( $fallback_id === 0 ) {
@@ -505,7 +510,7 @@ final class Util {
 	 * @return Entity|null
 	 */
 	public static function resolve_placement_fallback_entity( Placement $placement ): ?Entity {
-		if ( apply_filters( 'adpresso_privacy_module_active', false ) ) {
+		if ( apply_filters( 'adpresso_privacy_module_active', ModuleManager::is_active( 'privacy' ) ) ) {
 			$privacy_fallback_id = (int) $placement->get_meta( 'privacy_fallback', 0 );
 
 			if ( $privacy_fallback_id > 0 ) {

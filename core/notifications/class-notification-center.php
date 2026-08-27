@@ -47,12 +47,12 @@ class Notification_Center {
 
 		$user_id = ! empty( $data['user_id'] ) ? absint( $data['user_id'] ) : null;
 
-		// Check if the slug/user combination already exists
+		// Check if the slug/user combination already exists, and if so, in what state.
 		$query = $user_id
-			? $this->db->prepare( "SELECT id FROM `{$this->table}` WHERE slug = %s AND user_id = %d", $data['slug'], $user_id )
-			: $this->db->prepare( "SELECT id FROM `{$this->table}` WHERE slug = %s AND user_id IS NULL", $data['slug'] );
+			? $this->db->prepare( "SELECT id, status FROM `{$this->table}` WHERE slug = %s AND user_id = %d", $data['slug'], $user_id )
+			: $this->db->prepare( "SELECT id, status FROM `{$this->table}` WHERE slug = %s AND user_id IS NULL", $data['slug'] );
 
-		$exists_id = $this->db->get_var( $query );
+		$existing = $this->db->get_row( $query );
 
 		$db_data = [
 			'type'        => sanitize_key( $data['type'] ?? 'info' ),
@@ -65,9 +65,15 @@ class Notification_Center {
 			'context'     => sanitize_key( $data['context'] ?? 'adpresso' ),
 		];
 
-		if ( $exists_id ) {
-			// Re-registering an existing notice must not resurrect a dismissal.
-			$this->db->update( $this->table, $db_data, [ 'id' => $exists_id ] );
+		if ( $existing ) {
+			// A user's own dismissal must not be resurrected by re-registering the same
+			// slug. A system resolve() is different - the condition recurring is a fresh
+			// occurrence, not a resurrection, so re-activate it in that case.
+			if ( $existing->status === 'resolved' ) {
+				$db_data['status']          = 'active';
+				$db_data['dismissed_until'] = null;
+			}
+			$this->db->update( $this->table, $db_data, [ 'id' => $existing->id ] );
 		} else {
 			// A genuinely new notice always starts active.
 			$db_data['status']          = 'active';
@@ -144,6 +150,23 @@ class Notification_Center {
 			],
 			[ '%s', '%s' ],
 			[ '%s', '%d' ]
+		);
+	}
+
+	/**
+	 * Clears a notice for every user it was registered for, because the condition that caused it no longer holds (as opposed to dismiss())
+	 *
+	 * @param string $slug
+	 *
+	 * @return void
+	 */
+	public function resolve( string $slug ): void {
+		$this->db->update(
+			$this->table,
+			[ 'status' => 'resolved' ],
+			[ 'slug' => $slug, 'status' => 'active' ],
+			[ '%s' ],
+			[ '%s', '%s' ]
 		);
 	}
 }

@@ -25,7 +25,14 @@ class LinkHandler {
 			return '';
 		}
 
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		// A license check alone (can_use_premium_code()) isn't enough: Freemius can
+		// report a site as licensed for Premium even when the /pro/ file bundle was
+		// never actually delivered (see Util::pro_class_available()'s docblock).
+		// Without this, a desynced site would cloak the link into a masked URL that
+		// nothing redirects - pro/core/infrastructure/class-link-redirect.php's
+		// LinkRedirector (the only thing that resolves a masked link back to its
+		// target) wouldn't be loaded, turning every masked ad link into a dead link.
+		if ( Util::pro_class_available( LinkRedirector::class ) ) {
 			$is_cloaked = (bool) Util::get_effective_setting( $ad, 'link_masking' );
 
 			/**

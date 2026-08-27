@@ -127,16 +127,17 @@
 			}
 
 			controller.status = 'rendering';
-
-			const globalLabelText = config.ad_label_text || '';
-			const allowHtml = config.ad_allow_html || false;
-			const placementLabelOverride = config.label_override || '';
+			
+			const adLabelEnabled = !!config.ad_label_enabled;
+			const globalLabelText = ( adLabelEnabled && config.ad_label_text ) || '';
+			const allowHtml = config.ad_label_allow_html || false;
+			const placementLabelOverride = ( adLabelEnabled && config.label_override ) || '';
+			const getAdLabel = ( adConf ) => adLabelEnabled ? ( adConf.label_override || placementLabelOverride || globalLabelText ) : '';
 
 			let isMixedLabels = false;
 			let unifiedLabel = globalLabelText;
 
 			if ( adsToRenderConfigs && adsToRenderConfigs.length > 0 ) {
-				const getAdLabel = ( adConf ) => adConf.label_override || placementLabelOverride || globalLabelText;
 				const firstLabel = getAdLabel( adsToRenderConfigs[0] );
 				unifiedLabel = firstLabel;
 
@@ -228,7 +229,7 @@
 					let finalNodeToAppend = innerAdNode;
 
 					if ( isMixedLabels ) {
-						const adLabelText = adConfig.label_override || placementLabelOverride || globalLabelText;
+						const adLabelText = getAdLabel( adConfig );
 						if ( adLabelText ) {
 							const labelDiv = AdPresso.utils.createElement( 'div', {class: `${prefix}-label`, style: 'margin-bottom:5px;'} );
 							if ( allowHtml ) {

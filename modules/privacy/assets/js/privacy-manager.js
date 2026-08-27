@@ -20,9 +20,7 @@ window.AdPresso = window.AdPresso || {};
 	const SESSION_CACHE_KEY = 'adpresso_privacy_consent_details';
 
 	const privacyConfig = {
-		consent_method:            'auto',
-		tcf_require_vendors:       true,
-		tcf_vendor_ids:            [],
+		consent_method:            'automatic',
 		tcf_purposes_personalized: [1, 3, 4],
 		tcf_purposes_npa:          [1],
 		cookie_name:               'cookie_consent',
@@ -64,17 +62,19 @@ window.AdPresso = window.AdPresso || {};
 			newStatus === 'accepted' ||
 			newStatus === 'partial' ||
 			newStatus === 'not_needed' ||
-			(newStatus === 'rejected' && (source === 'tcf' || source === 'cookie' || source === 'plugin' || source === 'tcf-init-timeout')); // Explizite Rejects
+			(newStatus === 'rejected' && (source === 'tcf' || source === 'cookie' || source.startsWith( 'plugin' ) || source === 'tcf-init-timeout')); // Explizite Rejects
 
 		if ( isDefinitiveUserOrCMPDecision || newStatus === 'unknown' ) {
 			try {
 				const detailsToStore = {...currentConsentDetails};
 				// TCF Data is often huge and contains circular references or functions in some implementations.
-				// We strip it for sessionStorage to avoid errors and save space, as it's re-fetched anyway if needed.
+				// We strip most of it for sessionStorage.
 				if ( detailsToStore.tcfData ) {
 					detailsToStore.tcfData = {
 						eventStatus: detailsToStore.tcfData.eventStatus,
-						gdprApplies: detailsToStore.tcfData.gdprApplies
+						gdprApplies: detailsToStore.tcfData.gdprApplies,
+						purpose:     { consents: detailsToStore.tcfData.purpose?.consents ?? {} },
+						vendor:      { consents: detailsToStore.tcfData.vendor?.consents ?? {} }
 					};
 				}
 				sessionStorage.setItem( SESSION_CACHE_KEY, JSON.stringify( detailsToStore ) );
@@ -123,8 +123,8 @@ window.AdPresso = window.AdPresso || {};
 				if ( IS_DEBUG_MODE ) {
 					console.warn( 'AdPresso Privacy (TCF): API event listener callback failed (success=false).' );
 				}
-				// Only if TCF was explicitly chosen as method or in auto mode with initial unknown state.
-				if ( (privacyConfig.consent_method === 'tcf' || privacyConfig.consent_method === 'auto') &&
+				// Only if TCF was explicitly chosen as method or in automatic mode with initial unknown state.
+				if ( (privacyConfig.consent_method === 'tcf' || privacyConfig.consent_method === 'automatic') &&
 					(currentConsentDetails.status === 'unknown' && currentConsentDetails.source === 'initial') ) {
 					updateConsentState( 'unknown', 'tcf-listener-fail', 'TCF API event listener callback reported failure.' );
 				}
@@ -132,12 +132,12 @@ window.AdPresso = window.AdPresso || {};
 			}
 
 			if ( tcData.eventStatus === 'tcloaded' || tcData.eventStatus === 'useractioncomplete' || tcData.eventStatus === null ) {
-				tcfListenerHasFiredRelevantEvent = true; // Received a relevant event
 				if ( IS_DEBUG_MODE ) {
 					console.log( `AdPresso Privacy (TCF): Received tcData (Event: ${tcData.eventStatus})`, tcData );
 				}
 
 				if ( typeof tcData.gdprApplies === 'boolean' && !tcData.gdprApplies ) {
+					tcfListenerHasFiredRelevantEvent = true; // Received a relevant, resolvable event.
 					updateConsentState( 'not_needed', 'tcf', 'GDPR does not apply per TCF.' );
 					// In this case we can stop listening.
 					if ( window.__tcfapi && tcfApiListenerCallback ) {
@@ -146,20 +146,24 @@ window.AdPresso = window.AdPresso || {};
 					return;
 				}
 
+				if ( tcData.cmpStatus === 'error' || tcData.isServiceSpecific === false ) {
+					if ( IS_DEBUG_MODE ) {
+						console.warn( 'AdPresso Privacy (TCF): Ignoring tcData - CMP error status or non-service-specific (globally scoped) string.', tcData );
+					}
+					return;
+				}
+
+				tcfListenerHasFiredRelevantEvent = true; // Received a relevant, resolvable event.
+
 				const purposesPersonalized = privacyConfig.tcf_purposes_personalized;
 				const purposesNPA = privacyConfig.tcf_purposes_npa;
-				const vendorIds = privacyConfig.tcf_vendor_ids;
-				const strictVendorCheck = privacyConfig.tcf_require_vendors;
 
 				let hasAllPersonalizedPurposes = purposesPersonalized.every( p => tcData.purpose?.consents?.[p] === true );
 				let hasAllNPAPurposes = purposesNPA.every( p => tcData.purpose?.consents?.[p] === true );
-				let hasAllVendors = vendorIds.length === 0 || vendorIds.every( v => tcData.vendor?.consents?.[v] === true );
 
-				if ( strictVendorCheck && !hasAllVendors ) {
-					updateConsentState( 'rejected', 'tcf', `TCF: Vendor consent missing (Strict). Checked: ${vendorIds.join( ',' ) || 'any'}`, tcData );
-				} else if ( hasAllPersonalizedPurposes && (!strictVendorCheck || hasAllVendors) ) {
-					updateConsentState( 'accepted', 'tcf', 'TCF: All required purposes/vendors consented.', tcData );
-				} else if ( hasAllNPAPurposes && privacyConfig.allow_npa_fallback && (!strictVendorCheck || hasAllVendors) ) {
+				if ( hasAllPersonalizedPurposes ) {
+					updateConsentState( 'accepted', 'tcf', 'TCF: All required purposes consented.', tcData );
+				} else if ( hasAllNPAPurposes && privacyConfig.allow_npa_fallback ) {
 					updateConsentState( 'partial', 'tcf', 'TCF: Partial consent for NPA ads.', tcData, true );
 				} else {
 					updateConsentState( 'rejected', 'tcf', 'TCF: Required purposes not consented.', tcData );
@@ -167,8 +171,9 @@ window.AdPresso = window.AdPresso || {};
 			}
 		};
 
+		// addEventListener() alone already invokes the callback once immediately with the
+		// current status - a separate getTCData() call (deprecated since TCF v2.2) is redundant.
 		window.__tcfapi( 'addEventListener', 2, tcfApiListenerCallback );
-		window.__tcfapi( 'getTCData', 2, tcfApiListenerCallback ); // Ping für initialen Status
 
 		// Timeout for the TCF API to ensure we don't wait indefinitely.
 		setTimeout( () => {
@@ -254,12 +259,8 @@ window.AdPresso = window.AdPresso || {};
 				if ( IS_DEBUG_MODE ) {
 					console.log( 'AdPresso Privacy (Plugin): Borlabs Cookie detected.' );
 				}
-				// Check for a generic 'marketing' or 'statistics' consent group.
-				// This could be made configurable in the future.
 				if ( window.BorlabsCookie.checkConsent( 'marketing' ) ) {
 					updateConsentState( 'accepted', 'plugin-borlabs', 'Borlabs: "marketing" consent given.' );
-				} else if ( privacyConfig.allow_npa_fallback && window.BorlabsCookie.checkConsent( 'statistics' ) ) {
-					updateConsentState( 'partial', 'plugin-borlabs', 'Borlabs: "statistics" consent given (NPA).', null, true );
 				} else {
 					updateConsentState( 'rejected', 'plugin-borlabs', 'Borlabs: No required consent given.' );
 				}
@@ -289,11 +290,8 @@ window.AdPresso = window.AdPresso || {};
 					console.log( 'AdPresso Privacy (Plugin): Cookiebot detected.' );
 				}
 				if ( window.Cookiebot.consented ) {
-					// Cookiebot's `consented` is a simple boolean. We can check specific categories.
 					if ( window.Cookiebot.consent.marketing ) {
 						updateConsentState( 'accepted', 'plugin-cookiebot', 'Cookiebot: Marketing consent is true.' );
-					} else if ( privacyConfig.allow_npa_fallback && window.Cookiebot.consent.statistics ) {
-						updateConsentState( 'partial', 'plugin-cookiebot', 'Cookiebot: Statistics consent is true (NPA).', null, true );
 					} else {
 						updateConsentState( 'rejected', 'plugin-cookiebot', 'Cookiebot: No required consent category is true.' );
 					}
@@ -406,11 +404,10 @@ window.AdPresso = window.AdPresso || {};
 				}
 
 				let hasMarketingConsent = false;
-				let hasStatisticsConsent = false;
 
 				try {
-					hasMarketingConsent = window.consentApi.consentSync( 'marketing' );
-					hasStatisticsConsent = window.consentApi.consentSync( 'statistics' );
+					const marketingResult = window.consentApi.consentSync( 'marketing' );
+					hasMarketingConsent = !!( marketingResult && marketingResult.consentGiven );
 				} catch ( e ) {
 					if ( IS_DEBUG_MODE ) {
 						console.warn( 'AdPresso Privacy (RCB): Error checking consentSync', e );
@@ -419,8 +416,6 @@ window.AdPresso = window.AdPresso || {};
 
 				if ( hasMarketingConsent ) {
 					updateConsentState( 'accepted', 'plugin-rcb', 'Real Cookie Banner: "marketing" consent given.' );
-				} else if ( privacyConfig.allow_npa_fallback && hasStatisticsConsent ) {
-					updateConsentState( 'partial', 'plugin-rcb', 'Real Cookie Banner: "statistics" consent given (NPA).', null, true );
 				} else {
 					updateConsentState( 'rejected', 'plugin-rcb', 'Real Cookie Banner: No required consent given.' );
 				}
@@ -494,10 +489,12 @@ window.AdPresso = window.AdPresso || {};
 			checkPluginConsent();
 		} );
 
-		// Real Cookie Banner
-		document.addEventListener( 'rcb_consent_updated', () => {
-			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: RCB event "rcb_consent_updated" detected.' );
-			checkPluginConsent();
+		// Real Cookie Banner (actual events it dispatches - not "rcb_consent_updated", which doesn't exist)
+		[ 'RCB/OptIn', 'RCB/OptIn/All', 'RCB/OptOut', 'RCB/Apply/Interactive' ].forEach( ( eventName ) => {
+			document.addEventListener( eventName, () => {
+				if ( IS_DEBUG_MODE ) console.log( `AdPresso Privacy: RCB event "${eventName}" detected.` );
+				checkPluginConsent();
+			} );
 		} );
 
 		// Polling as fallback
@@ -565,8 +562,9 @@ window.AdPresso = window.AdPresso || {};
 				AdPresso.events.dispatch( 'adpresso:privacyStateChange', {...currentConsentDetails} );
 
 				const isDefinitivePositiveState = currentConsentDetails.status === 'accepted' || currentConsentDetails.status === 'partial' || currentConsentDetails.status === 'not_needed';
-				const isExplicitUserRejection = currentConsentDetails.status === 'rejected' && (currentConsentDetails.source === 'tcf' || currentConsentDetails.source === 'cookie' || currentConsentDetails.source === 'plugin');
-				const canEarlyExit = (isDefinitivePositiveState || isExplicitUserRejection) && privacyConfig.consent_method !== 'tcf' && privacyConfig.consent_method !== 'auto';
+				const isExplicitUserRejection = currentConsentDetails.status === 'rejected' && (currentConsentDetails.source === 'tcf' || currentConsentDetails.source === 'cookie' || currentConsentDetails.source.startsWith( 'plugin' ));
+				// 'automatic' mode can dynamically involve TCF, same reasoning as the 'tcf' exclusion.
+				const canEarlyExit = (isDefinitivePositiveState || isExplicitUserRejection) && privacyConfig.consent_method !== 'tcf' && privacyConfig.consent_method !== 'automatic';
 
 				if ( canEarlyExit ) {
 					if ( IS_DEBUG_MODE ) {

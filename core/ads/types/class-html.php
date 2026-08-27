@@ -212,14 +212,8 @@ class Html implements AdTypeInterface {
 	 * @return void
 	 */
 	public function register_fields(): void {
-		$privacy              = Settings::get_setting( 'enable_module_privacy', false );
-		$method               = Settings::get_setting( 'privacy_consent_method', '' );
-		$tcf                  = false;
-		$plugin_mode          = false;
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
+		$privacy = Settings::get_setting( 'enable_module_privacy', false );
+		$method  = Settings::get_setting( 'privacy_consent_method', '' );
 		$fields = [
 			[
 				'id'      => 'content',
@@ -229,14 +223,6 @@ class Html implements AdTypeInterface {
 			],
 		];
 		if ( $privacy ) {
-			if ( $method === 'automatic' ) {
-				$tcf         = true;
-				$plugin_mode = true;
-			} elseif ( $method === 'tcf' ) {
-				$tcf = true;
-			} elseif ( $method === 'plugin_mode' ) {
-				$plugin_mode = true;
-			}
 			$fields[] = [
 				'id'            => 'show_privacy_options',
 				'label'         => __( 'Show privacy options', 'adpresso' ),
@@ -258,11 +244,12 @@ class Html implements AdTypeInterface {
 				'id'               => 'privacy_tcf_vendor',
 				'type'             => 'token_select',
 				'label'            => __( 'TCF Vendor', 'adpresso' ),
-				'description'      => __( 'Select the IAB Vendor required for this ad to run.', 'adpresso' ),
+				'description'      => __( 'Select the IAB Vendor required for this ad to run. Selecting "Google Advertising Products" also enables the Non-Personalized Ads (NPA) Fallback setting for this ad, if active.', 'adpresso' ),
 				'options_callback' => [ PrivacyService::class, 'get_tcf_vendor_list_options' ],
 				'default'          => '0',
 				'isSingle'         => true,
-				'disabled'         => $show_premium_upsells || ! $tcf,
+				'disabled'         => true,
+				'premium'          => true,
 				'depends_on'       => [
 					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
 				],
@@ -276,25 +263,12 @@ class Html implements AdTypeInterface {
 				'description' => __( 'Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run.', 'adpresso' ),
 				'section'     => 'content',
 				'default'     => '',
-				'disabled'    => $show_premium_upsells || ! $plugin_mode,
+				'disabled'    => true,
+				'premium'     => true,
 				'depends_on'  => [
 					[ 'field_id' => 'show_privacy_options', 'operator' => 'is', 'value' => '1' ],
 				],
 			];
-
-			// Only show if the TCF Vendor select is actually usable.
-			if ( $tcf && ! $show_premium_upsells ) {
-				foreach ( $fields as &$field ) {
-					if ( ( $field['id'] ?? '' ) === 'content' ) {
-						$field['vendor_detection'] = [
-							'target_field' => 'privacy_tcf_vendor',
-							'patterns'     => PrivacyService::get_vendor_detection_patterns(),
-						];
-						break;
-					}
-				}
-				unset( $field );
-			}
 		}
 
 		AdFieldRegistry::get()->register_type_fields( $this->get_id(), $fields );

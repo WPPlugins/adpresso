@@ -12,8 +12,15 @@ defined( 'ABSPATH' ) || exit;
  *    but the connected Freemius account already has a valid, unused Premium license.
  * 3. should_notify_license_not_activated(): The Pro plugin itself is already running here,
  *    but no seat from the account's license is activated for this site yet.
+ *
+ * Re-evaluated on every admin_init, so whichever of the three stops applying (e.g. the
+ * license just got activated) is resolved for every user, not left stuck until dismissed.
  */
 class Premium_Availability_Debug {
+
+	private const SLUG_FILES_MISSING         = 'adpresso-premium-files-missing';
+	private const SLUG_LICENSE_AVAILABLE     = 'adpresso-premium-license-available';
+	private const SLUG_LICENSE_NOT_ACTIVATED = 'adpresso-premium-license-not-activated';
 
 	/**
 	 * @return void
@@ -23,15 +30,19 @@ class Premium_Availability_Debug {
 	}
 
 	/**
-	 * Registers whichever of the two admin notices applies (at most one at a
-	 * time - they're mutually exclusive by definition).
+	 * Registers whichever of the three admin notices applies.
 	 *
 	 * @return void
 	 */
 	public function maybe_register_notice(): void {
+		$all_slugs = [ self::SLUG_FILES_MISSING, self::SLUG_LICENSE_AVAILABLE, self::SLUG_LICENSE_NOT_ACTIVATED ];
+
+		$applicable_slug = null;
+
 		if ( $this->should_notify_files_missing() ) {
+			$applicable_slug = self::SLUG_FILES_MISSING;
 			NotificationManager::get()->register(
-				'adpresso-premium-files-missing',
+				self::SLUG_FILES_MISSING,
 				__( 'Your AdPresso license is Premium, but the Premium plugin files are not installed on this site. Ad features may not work correctly until this is resolved - please download the AdPresso Pro plugin from your account, install it, and deactivate this Free version (Pro is a separate plugin that replaces Free, not an in-place update to it).', 'adpresso' ),
 				[
 					'type'        => 'error',
@@ -41,12 +52,10 @@ class Premium_Availability_Debug {
 					'link'        => adpresso_fs()->get_account_url(),
 				]
 			);
-			return;
-		}
-
-		if ( $this->should_notify_license_available() ) {
+		} elseif ( $this->should_notify_license_available() ) {
+			$applicable_slug = self::SLUG_LICENSE_AVAILABLE;
 			NotificationManager::get()->register(
-				'adpresso-premium-license-available',
+				self::SLUG_LICENSE_AVAILABLE,
 				__( 'You have an active AdPresso Pro license that is not being used on this site yet. Since WordPress.org does not allow plugins to install additional code automatically, please download the AdPresso Pro plugin from your account, install and activate it, then deactivate this Free version - AdPresso Pro replaces it, it does not run next to it.', 'adpresso' ),
 				[
 					'type'        => 'warning',
@@ -56,12 +65,10 @@ class Premium_Availability_Debug {
 					'link'        => adpresso_fs()->get_account_url(),
 				]
 			);
-			return;
-		}
-
-		if ( $this->should_notify_license_not_activated() ) {
+		} elseif ( $this->should_notify_license_not_activated() ) {
+			$applicable_slug = self::SLUG_LICENSE_NOT_ACTIVATED;
 			NotificationManager::get()->register(
-				'adpresso-premium-license-not-activated',
+				self::SLUG_LICENSE_NOT_ACTIVATED,
 				__( 'AdPresso Pro is installed, but no license is activated for this site yet - Pro features stay locked until you do. Go to your account and activate your license to unlock them.', 'adpresso' ),
 				[
 					'type'        => 'warning',
@@ -71,6 +78,12 @@ class Premium_Availability_Debug {
 					'link'        => adpresso_fs()->get_account_url(),
 				]
 			);
+		}
+
+		foreach ( $all_slugs as $slug ) {
+			if ( $slug !== $applicable_slug ) {
+				Notification_Center::get()->resolve( $slug );
+			}
 		}
 	}
 

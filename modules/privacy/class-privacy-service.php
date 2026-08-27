@@ -156,6 +156,13 @@ class PrivacyService {
 				RuntimeDebugger::add_server_error_log_entry( "Privacy: Ad #{$item->get_id()} has 'ignore_privacy_settings' enabled. Allowing SSR." );
 				return false;
 			}
+
+			// A type-based exemption (Image/Dummy) only covers that type's own first-party output. custom_ad_code can carry arbitrary third-party markup on any ad type
+			if ( (string) $item->get_meta( 'custom_ad_code', '' ) !== '' ) {
+				RuntimeDebugger::add_server_error_log_entry( "Privacy: Ad #{$item->get_id()} (type '{$item_type}') has custom ad code, forcing JS despite otherwise-exempt type." );
+				RuntimeDebugger::note_js_forcing_reason( 'privacy', __( 'Privacy module active (forces JS for consent check because custom ad code is present, even on an otherwise exempt ad type)', 'adpresso' ) );
+				return true;
+			}
 		} elseif ( $item instanceof Group ) {
 			$all_ads_are_safe = true;
 			if ( method_exists( $item, 'get_valid_ads' ) ) {
@@ -166,9 +173,10 @@ class PrivacyService {
 
 				foreach ( $valid_ads as $ad_in_group ) {
 					if ( $ad_in_group instanceof Ad ) {
-						$ad_type_slug = $ad_in_group->get_type();
+						$ad_type_slug   = $ad_in_group->get_type();
 						$ignore_privacy = (bool) $ad_in_group->get_meta( 'ignore_privacy_settings', 0 );
-						if ( ! $ignore_privacy && ! in_array( $ad_type_slug, $allowed_privacy_types, true ) ) {
+						$has_custom_code = (string) $ad_in_group->get_meta( 'custom_ad_code', '' ) !== '';
+						if ( ! $ignore_privacy && ( ! in_array( $ad_type_slug, $allowed_privacy_types, true ) || $has_custom_code ) ) {
 							$all_ads_are_safe = false;
 							break;
 						}
@@ -217,12 +225,12 @@ class PrivacyService {
 
 		// Prepare the JavaScript configuration for the Privacy module.
 		$js_config = [
-			'consent_method'            => Settings::get_setting( 'privacy_consent_method', 'auto' ),
+			'consent_method'            => Settings::get_setting( 'privacy_consent_method', 'automatic' ),
 			'tcf_purposes_personalized' => apply_filters( 'adpresso_privacy_tcf_purposes_personalized', [ 1, 3, 4 ] ),
 			'tcf_purposes_npa'          => apply_filters( 'adpresso_privacy_tcf_purposes_npa', [ 1 ] ),
 			'allow_npa_fallback'        => (bool) Settings::get_setting( 'tcf_personalized_purpose', 1 ),
 			'cookie_name'               => sanitize_text_field( Settings::get_setting( 'cookie_name', 'cookie_consent' ) ),
-			'cookie_value_accepted'     => sanitize_text_field( Settings::get_setting( 'cookie_value_accepted', 'accepted' ) ),
+			'cookie_value_accepted'     => sanitize_text_field( Settings::get_setting( 'cookie_value', 'accepted' ) ),
 			'cookie_value_partial'      => sanitize_text_field( Settings::get_setting( 'cookie_value_partial', 'partial' ) ),
 			'allowed_privacy_types'     => apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] ),
 		];
@@ -241,7 +249,8 @@ class PrivacyService {
 		return apply_filters( 'adpresso_tcf_vendor_list_options', [
 			[ 'value' => '0', 'label' => __( 'None / No TCF Vendor', 'adpresso' ) ],
 			[ 'value' => '755', 'label' => 'Google Advertising Products' ],
-			[ 'value' => '102', 'label' => 'Taboola' ],
+			[ 'value' => '102', 'label' => 'Magnite' ],
+			[ 'value' => '42', 'label' => 'Taboola' ],
 			[ 'value' => '10', 'label' => 'Index Exchange' ],
 			[ 'value' => '793', 'label' => 'Amazon Advertising' ],
 		] );

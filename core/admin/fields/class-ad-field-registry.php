@@ -68,11 +68,6 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 			'capability' => 'edit_posts',
 			'fields'     => [ 'ID', 'display_name', 'user_login' ],
 		] );
-		$show_premium_upsells = true;
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			$show_premium_upsells = false;
-		}
-
 		$author_options = [];
 		foreach ( $users as $user ) {
 			$author_options[] = [
@@ -106,7 +101,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'type'          => 'toggle',
 				'label'         => __( 'Link Masking', 'adpresso' ),
 				'description'   => __( 'Whether to cloak the ad link using a custom URL.', 'adpresso' ),
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 				'sanitize_type' => 'uint',
 				'default'       => false,
 				'box'           => Ad_URL_Box::class,
@@ -119,7 +114,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'depends_on'    => [
 					[ 'field_id' => 'link_masking', 'operator' => 'is', 'value' => '1' ],
 				],
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 			],
 			[
 				'id'            => 'linkbase_override',
@@ -131,7 +126,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'depends_on'    => [
 					[ 'field_id' => 'link_masking', 'operator' => 'is', 'value' => '1' ],
 				],
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 				'placeholder' => Settings::get_setting( 'linkbase', Constants::LINK_MASKING_LINKBASE ),
 			],
 			[
@@ -187,7 +182,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'label'         => __( 'Single Appearance', 'adpresso' ),
 				'description'   => __( 'Ensures this ad is delivered only once per page.', 'adpresso' ),
 				'box'           => Scheduling_Frequency_Box::class,
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 			],
 			[
 				'id'                  => 'max_impressions_shortcut',
@@ -202,7 +197,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				// an empty string. 'array:key' keeps the generic pass a harmless no-op re-write.
 				'sanitize_type'       => 'array:key',
 				'box'                 => Scheduling_Frequency_Box::class,
-				'premium'             => $show_premium_upsells,
+				'premium'             => true,
 			],
 			[
 				'id'            => 'margin',
@@ -261,7 +256,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'label'         => __( 'Custom Code', 'adpresso' ),
 				'placeholder'   => __( 'Optional field for custom scripts or code snippets to be injected immediately after the ad unit.', 'adpresso' ),
 				'box'           => Layout_Box::class,
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 				'scan_for_script_lifecycle' => true,
 			],
 			[
@@ -329,7 +324,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				],
 				'default'       => [ 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun' ],
 				'box'           => Scheduling_Frequency_Box::class,
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 				'depends_on'    => [
 					[ 'field_id' => 'scheduling_enabled', 'operator' => 'is', 'value' => '1' ],
 				],
@@ -340,7 +335,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'sanitize_type' => 'none',
 				'label'         => __( 'Schedule for specific hours of the day', 'adpresso' ),
 				'box'           => Scheduling_Frequency_Box::class,
-				'premium'       => $show_premium_upsells,
+				'premium'       => true,
 				'depends_on'    => [
 					[ 'field_id' => 'scheduling_enabled', 'operator' => 'is', 'value' => '1' ],
 				],

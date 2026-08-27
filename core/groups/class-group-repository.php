@@ -248,7 +248,8 @@ class GroupRepository {
 			return false;
 		}
 
-		$result = wp_delete_post( $post_id, $force );
+		// wp_delete_post() only auto-routes to wp_trash_post() for the core 'post'/'page' types.
+		$result = $force ? wp_delete_post( $post_id, true ) : wp_trash_post( $post_id );
 
 		if ( $result !== false && $result !== null ) {
 			$this->clear_request_cache_for( $post_id );
