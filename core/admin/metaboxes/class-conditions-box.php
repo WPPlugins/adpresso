@@ -80,7 +80,7 @@ class Conditions_Box extends AbstractMetaboxHandler {
 					continue;
 				}
 
-				$sanitized_group = $this->sanitize_group( $group_node );
+				$sanitized_group = $this->sanitize_group( $group_node, $sanitized_tree['outer_connector'] );
 
 				// Only add the group if it contains valid conditions after sanitization
 				if ( ! empty( $sanitized_group['conditions'] ) ) {
@@ -95,13 +95,17 @@ class Conditions_Box extends AbstractMetaboxHandler {
 	/**
 	 * Helper function to sanitize a single group node.
 	 *
-	 * @param array $group The group array.
+	 * @param array  $group           The group array.
+	 * @param string $outer_connector The sanitized outer connector ('AND' or 'OR').
 	 *
 	 * @return array The sanitized group.
 	 */
-	private function sanitize_group( array $group ): array {
-		$sanitized_group                    = [];
-		$sanitized_group['inner_connector'] = ( ( $group['inner_connector'] ?? 'AND' ) === 'OR' ) ? 'OR' : 'AND';
+	private function sanitize_group( array $group, string $outer_connector ): array {
+		$sanitized_group = [];
+		// The inner connector is always the opposite of the outer one - the UI
+		// only exposes the outer toggle. Stored verbatim so external readers
+		// (REST summary etc.) see a consistent tree.
+		$sanitized_group['inner_connector'] = 'OR' === $outer_connector ? 'AND' : 'OR';
 		$sanitized_group['conditions']      = [];
 
 		if ( isset( $group['conditions'] ) && is_array( $group['conditions'] ) ) {

@@ -57,6 +57,18 @@ class Runtime {
 	}
 
 	/**
+	 * Resets every piece of per-request pipeline state.
+	 *
+	 * @return void
+	 */
+	public static function reset_request_state(): void {
+		self::$processed_data     = null;
+		self::$processor_executed = false;
+		self::$has_js_placements  = false;
+		self::$label_css_added    = false;
+	}
+
+	/**
 	 * Global settings check for disabling ads.
 	 *
 	 *
@@ -263,8 +275,6 @@ class Runtime {
 			foreach ( self::$processed_data ?? [] as $data ) {
 				if ( isset( $data['output_mode'] ) && $data['output_mode'] === 'js' ) {
 					self::$has_js_placements = true;
-					$frontend_prefix         = Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX );
-					wp_add_inline_style( 'wp-admin', sprintf( '.%s-placeholder {min-width: 1px;min-height: 1px;display: block;}', $frontend_prefix ) );
 					break;
 				}
 			}

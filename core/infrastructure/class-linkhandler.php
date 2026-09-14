@@ -25,13 +25,6 @@ class LinkHandler {
 			return '';
 		}
 
-		// A license check alone (can_use_premium_code()) isn't enough: Freemius can
-		// report a site as licensed for Premium even when the /pro/ file bundle was
-		// never actually delivered (see Util::pro_class_available()'s docblock).
-		// Without this, a desynced site would cloak the link into a masked URL that
-		// nothing redirects - pro/core/infrastructure/class-link-redirect.php's
-		// LinkRedirector (the only thing that resolves a masked link back to its
-		// target) wouldn't be loaded, turning every masked ad link into a dead link.
 		if ( Util::pro_class_available( LinkRedirector::class ) ) {
 			$is_cloaked = (bool) Util::get_effective_setting( $ad, 'link_masking' );
 
@@ -99,6 +92,24 @@ class LinkHandler {
 	}
 
 	/**
+	 * Whether this ad's click should be counted at the redirect itself rather than by the frontend's click listener.
+	 *
+	 * @param Ad     $ad
+	 * @param string $final_url The already-resolved return value of get_final_url().
+	 *
+	 * @return bool
+	 */
+	public static function is_redirect_tracked( Ad $ad, string $final_url ): bool {
+		if ( ! (bool) $ad->get_meta( 'redirect_click_tracking', false ) ) {
+			return false;
+		}
+
+		$raw_link = trim( (string) $ad->get_meta( 'target_url', '' ) );
+
+		return $final_url !== '' && $final_url !== $raw_link;
+	}
+
+	/**
 	 * The magic wrapper. Takes the content and wraps it based on the settings.
 	 *
 	 * @param Ad     $ad              The ad entity.
@@ -126,12 +137,21 @@ class LinkHandler {
 			return sprintf( '<%1$s %2$s>%3$s</%1$s>', $tag, $item_attributes, $inner_content );
 		}
 
+		// %link%-placeholder content (handled above) can't get this attribute - the
+		// anchor tag around it is author-written HTML, not something we build here.
+		$click_src_attr = '';
+		if ( self::is_redirect_tracked( $ad, $url ) ) {
+			$prefix         = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
+			$click_src_attr = sprintf( ' data-%s-click-src="redirect"', $prefix );
+		}
+
 		return sprintf(
-			'<a href="%s" %s %s%s>%s</a>',
+			'<a href="%s" %s %s%s%s>%s</a>',
 			esc_url( $url ),
 			self::get_link_attributes( $ad ),
 			$item_attributes,
 			$is_inline ? '' : ' style="display:block;"',
+			$click_src_attr,
 			$inner_content
 		);
 	}

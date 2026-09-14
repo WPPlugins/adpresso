@@ -45,6 +45,7 @@ require $adpresso_wp_load;
 require_once ABSPATH . WPINC . '/kses.php';
 require __DIR__ . '/modules/tracking/class-tracking-storage.php';
 
+// Note: TrackingStorage's crawler check (Jaybizzle\CrawlerDetect\CrawlerDetect) silently no-ops here
 use AdPresso\Modules\Tracking\TrackingStorage;
 
 unset( $adpresso_wp_load, $adpresso_dir, $adpresso_i, $adpresso_candidate, $adpresso_parent );

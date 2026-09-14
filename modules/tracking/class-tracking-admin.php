@@ -4,9 +4,13 @@ namespace AdPresso\Modules\Tracking;
 
 use AdPresso\Constants;
 use AdPresso\Core\Assets;
+use AdPresso\Core\FrontendAssetOptimizer;
+use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
+use AdPresso\Pro\Plugin as ProPlugin;
+use AdPresso\Runtime;
 use WP_Screen;
 
 defined( 'ABSPATH' ) || exit;
@@ -58,7 +62,9 @@ class TrackingAdmin {
 		$controller = new TrackingController();
 		$controller->hooks();
 
-		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_frontend_scripts' ] );
+		add_action( 'wp_enqueue_scripts', [ $this, 'register_frontend_scripts' ] );
+		// wp_footer:5 - after the_content (shortcode/block ads have rendered) and before Runtime::localize_frontend_data() at wp_footer:18.
+		add_action( 'wp_footer', [ $this, 'enqueue_frontend_scripts' ], 5 );
 		add_filter( 'adpresso_script_dependencies', [ $this, 'add_tracking_dependency' ], 10, 2 );
 		add_action( 'admin_menu', [ $this, 'register_menu_page' ], PHP_INT_MAX - 1 );
 		add_action( 'adpresso_load_rest_controllers', [ $this, 'register_rest_controllers' ] );
@@ -104,6 +110,7 @@ class TrackingAdmin {
             target_url TEXT,
             referrer_url TEXT,
             is_fraudulent TINYINT(1) NOT NULL DEFAULT 0,
+            source VARCHAR(20) NOT NULL DEFAULT 'js',
             PRIMARY KEY  (log_id),
             INDEX idx_ad_id (ad_id),
             INDEX idx_timestamp (timestamp_utc)
@@ -176,40 +183,63 @@ class TrackingAdmin {
 	}
 
 	/**
-	 * Enqueue frontend scripts for tracking.
+	 * Registers the tracking scripts. Enqueue is deferred and conditional.
+	 *
+	 * @return void
+	 */
+	public function register_frontend_scripts(): void {
+		wp_register_script(
+			'adpresso-tracking',
+			FrontendAssetOptimizer::url( 'modules/tracking/assets/js/tracking.js' ),
+			[ 'adpresso-core-events', 'adpresso-core-utils' ],
+			ADPRESSO_VERSION,
+			true
+		);
+
+		wp_register_script(
+			'adpresso-tracking-impressions',
+			FrontendAssetOptimizer::url( 'modules/tracking/assets/js/impression-tracker.js' ),
+			[ 'adpresso-tracking', 'adpresso-core-events' ],
+			ADPRESSO_VERSION,
+			true
+		);
+	}
+
+	/**
+	 * Whether an AdPresso ad is on the current page (published SSR/JS, or a block/shortcode virtual one). Tracking has nothing to do otherwise.
+	 */
+	private function page_has_an_ad(): bool {
+		return ! empty( Runtime::get_processed_data() )
+			|| FrontendHooks::has_rendered_output()
+			|| wp_script_is( 'adpresso-placement-controller', 'enqueued' );
+	}
+
+	/**
+	 * Enqueue frontend scripts for tracking - only on pages that show an AdPresso ad.
 	 *
 	 * @return void
 	 */
 	public function enqueue_frontend_scripts(): void {
 
-		wp_enqueue_script(
-			'adpresso-tracking',
-			plugin_dir_url( __FILE__ ) . 'assets/js/tracking.js',
-			[ 'adpresso-core-events', 'adpresso-core-utils', 'adpresso-condition-evaluator', 'adpresso-placement-controller' ],
-			ADPRESSO_VERSION,
-			true
-		);
+		if ( ! $this->page_has_an_ad() ) {
+			return;
+		}
 
-		wp_enqueue_script(
-			'adpresso-tracking-impressions',
-			plugin_dir_url( __FILE__ ) . 'assets/js/impression-tracker.js',
-			[ 'adpresso-tracking', 'adpresso-core-events' ],
-			ADPRESSO_VERSION,
-			true
-		);
+		wp_enqueue_script( 'adpresso-tracking' );
+		wp_enqueue_script( 'adpresso-tracking-impressions' );
 
-		$is_premium               = adpresso_fs()->can_use_premium_code();
+		$is_premium               = Util::pro_class_available( ProPlugin::class );
 		$active_view              = false;
 		$external_tracking_config = [];
 
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		if ( $is_premium ) {
 			$active_view       = (bool) Settings::get_setting( 'activate_active_view', true );
 			$external_settings = Settings::get_setting( 'activate_external', [] );
 
 			if ( $active_view ) {
 				wp_enqueue_script(
 					'adpresso-tracking-pro',
-					ADPRESSO_BASE_URL . 'pro/core/tracking/assets/js/impression-tracker-pro.js',
+					FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/impression-tracker-pro.js' ),
 					[ 'adpresso-tracking' ],
 					ADPRESSO_VERSION,
 					true
@@ -253,7 +283,7 @@ class TrackingAdmin {
 			if ( ! empty( $external_tracking_config ) ) {
 				wp_enqueue_script(
 					'adpresso-tracking-external',
-					ADPRESSO_BASE_URL . 'pro/core/tracking/assets/js/external-tracking.js',
+					FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/external-tracking.js' ),
 					[ 'adpresso-tracking' ],
 					ADPRESSO_VERSION,
 					true
@@ -332,7 +362,7 @@ class TrackingAdmin {
 			'logoUrl'     => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
 			'dateFormat'  => get_option( 'date_format' ),
 			'timeFormat'  => get_option( 'time_format' ),
-			'isPro'       => adpresso_fs()->can_use_premium_code(),
+			'isPro'       => Util::pro_class_available( ProPlugin::class ),
 			'pricingUrl'  => adpresso_fs()->get_upgrade_url(),
 			'upgradeUrl'  => admin_url( 'admin.php?page=adpresso-pricing' ),
 		];

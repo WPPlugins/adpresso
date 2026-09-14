@@ -10,12 +10,19 @@
  * @var string $desc
  * @var int    $min
  * @var int    $max
+ * @var string $step
  * @var string $suffix
+ * @var bool   $disabled
+ * @var bool   $premium
+ * @var bool   $section_premium
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 ?>
 <label for="<?php echo esc_attr($id); ?>"><?php echo esc_html($label); ?></label>
-<input type="number" min="<?php echo esc_attr($min); ?>" max="<?php echo esc_attr($max); ?>" id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr( $value ) ?>" placeholder="<?php echo esc_attr($placeholder); ?>" class="adpresso-input regular-text"><?php echo esc_html($suffix); ?>
+<?php if ( $premium && ! $section_premium ): ?>
+	<?php require __DIR__ . '/../premium_label.php'; ?>
+<?php endif; ?>
+<input type="number" min="<?php echo esc_attr($min); ?>" max="<?php echo esc_attr($max); ?>" <?php echo $step !== '' ? 'step="' . esc_attr( $step ) . '"' : ''; ?> id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" value="<?php echo esc_attr( $value ) ?>" placeholder="<?php echo esc_attr($placeholder); ?>" class="adpresso-input regular-text" <?php echo $disabled ? 'disabled' : ''; ?>><?php echo esc_html($suffix); ?>
 <?php if ( $desc ) : ?>
 	<p class="description"><?php echo esc_html($desc); ?></p>
 <?php endif; ?>

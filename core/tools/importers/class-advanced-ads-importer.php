@@ -668,14 +668,20 @@ class AdvancedAdsImporter extends AbstractImporter {
 			return null;
 		}
 
+		// Advanced Ads ANDs all its display conditions together. AdPresso's tree
+		// only ANDs across groups (the inner connector is always the opposite of
+		// the outer one), so emit one single-condition group per condition.
 		$conditions_array = [
 			'outer_connector' => 'AND',
-			'groups'          => [
-				[
-					'inner_connector' => 'AND',
-					'conditions'      => array_values( $ap_conditions ),
-				],
-			],
+			'groups'          => array_map(
+				static function ( $condition ) {
+					return [
+						'inner_connector' => 'OR',
+						'conditions'      => [ $condition ],
+					];
+				},
+				array_values( $ap_conditions )
+			),
 		];
 
 		return wp_json_encode( $conditions_array );

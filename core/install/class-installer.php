@@ -2,9 +2,11 @@
 
 namespace AdPresso\Install;
 
+use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\AdblockerAssetMasking\AssetMaskingAdmin;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Modules\Tracking\TrackingAdmin;
+use AdPresso\Pro\Modules\TrafficGuard\TrafficGuardService;
 
 /**
  * Installer class.
@@ -25,18 +27,33 @@ class Installer {
 	public function install(): void {
 		$this->create_notification_table();
 		$this->create_import_log_table();
-		$this->create_traffic_guard_log_table();
-		$this->create_traffic_guard_ban_table();
-		$this->create_traffic_guard_click_table();
-		$this->create_traffic_guard_impression_table();
+
+		// Traffic Guard is Pro-only; don't create its tables on Free-only installs.
+		if ( Util::pro_class_available( TrafficGuardService::class ) ) {
+			$this->create_traffic_guard_tables();
+		}
+
 		TrackingAdmin::activate();
 
 		update_option( 'adpresso_db_version', ADPRESSO_VERSION );
 	}
 
 	/**
-	 * Prüft, ob die Version in den Dateien neuer ist als die in der Datenbank.
-	 * Falls ja: Update-Routine (install) starten.
+	 * Creates all Traffic Guard tables. Called from install() when Pro is already active, and from the after_license_activation hook
+	 *
+	 * @return void
+	 */
+	public function create_traffic_guard_tables(): void {
+		$this->create_traffic_guard_log_table();
+		$this->create_traffic_guard_ban_table();
+		$this->create_traffic_guard_click_table();
+		$this->create_traffic_guard_impression_table();
+		$this->create_traffic_guard_daily_table();
+	}
+
+	/**
+	 * Checks if the version in the files is newer than the one in the database.
+	 * Starts the update routine, if necessary.
 	 */
 	public function check_for_updates(): void {
 		$installed_version = get_option( 'adpresso_db_version', '0.0.0' );
@@ -175,6 +192,31 @@ class Installer {
 
 				PRIMARY KEY (impression_id),
 				KEY expires_at (expires_at)
+			) $charset_collate;
+		" );
+	}
+
+	/**
+	 * Creates the renderer-agnostic daily volume table (VolumeRecorder) - the verified-impression / verified-click denominator for the dashboard.
+	 *
+	 * @return void
+	 */
+	public function create_traffic_guard_daily_table(): void {
+		global $wpdb;
+
+		$table_name      = $wpdb->prefix . 'adpresso_traffic_guard_daily';
+		$charset_collate = $wpdb->get_charset_collate();
+
+		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+
+		dbDelta( "
+			CREATE TABLE $table_name (
+				stat_date DATE NOT NULL,
+				source VARCHAR(32) NOT NULL DEFAULT 'unknown',
+				verified_impressions BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+				verified_clicks BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
+
+				PRIMARY KEY (stat_date, source)
 			) $charset_collate;
 		" );
 	}

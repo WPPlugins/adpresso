@@ -15,6 +15,7 @@ const ButtonGroupField = ( {field, value, onChange} ) => {
 	}, [isValueEmpty, field.default, field.id, onChange] );
 
 	const currentValue = isValueEmpty ? field.default : value;
+	const disabled = (field.premium || field.disabled) ?? false;
 
 	return (
 		<FieldControl
@@ -28,6 +29,7 @@ const ButtonGroupField = ( {field, value, onChange} ) => {
 				options={field.options || []}
 				value={currentValue}
 				onChange={( newValue ) => onChange( field.id, newValue )}
+				disabled={disabled}
 			/>
 		</FieldControl>
 	);

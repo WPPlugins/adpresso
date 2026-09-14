@@ -82,6 +82,28 @@ const HtmlEditorField = ( {field, value, onChange, allMetaData, fields} ) => {
 		&& detectedVendor
 		&& String( currentVendorValue ) !== String( detectedVendor.value );
 
+	// Redirect-based click tracking (LinkRedirector) counts a click at the redirect itself; the frontend's own click listener must skip the same link instead.
+	const frontendPrefix = window?.adpressoAdminData?.frontendPrefix || 'wpap';
+	const clickSrcAttr = `data-${frontendPrefix}-click-src`;
+	const content = typeof value === 'string' ? value : '';
+	const isRedirectTracked = Boolean( Number( allMetaData?.redirect_click_tracking ) );
+	const hasLinkPlaceholder = content.includes( '%link%' );
+	const alreadyHasClickSrcAttr = content.includes( clickSrcAttr );
+	const showRedirectTrackingNotice = hasLinkPlaceholder && isRedirectTracked && !alreadyHasClickSrcAttr;
+
+	const handleInsertClickSrcAttribute = () => {
+		const template = document.createElement( 'template' );
+		template.innerHTML = content;
+		const anchors = template.content.querySelectorAll( 'a[href="%link%"]' );
+
+		if ( anchors.length === 0 ) {
+			return;
+		}
+
+		anchors.forEach( ( anchor ) => anchor.setAttribute( clickSrcAttr, 'redirect' ) );
+		onChange( field.id, template.innerHTML );
+	};
+
 	return (
 		<div className="adpresso-html-editor-field">
 			<ButtonGroup
@@ -110,6 +132,22 @@ const HtmlEditorField = ( {field, value, onChange, allMetaData, fields} ) => {
 								__( 'Select %s', 'adpresso' ),
 								detectedVendor.label
 							)}
+						</Button>
+					</div>
+				</div>
+			)}
+			{showRedirectTrackingNotice && (
+				<div className="adpresso-notification-box adpresso-warning">
+					<div>
+						<strong>{__( 'Redirect click tracking', 'adpresso' )}:</strong>{' '}
+						{__( 'Your code contains a %link% placeholder, and this ad has "Track Clicks via Redirect" enabled. Since you wrote this link\'s HTML tag yourself, we can\'t mark it automatically - without the marker, this click would be counted twice.', 'adpresso' )}
+						{' '}
+						<Button
+							variant="primary"
+							onClick={handleInsertClickSrcAttribute}
+							className="adpresso-btn adpresso-btn-action"
+						>
+							{__( 'Insert tracking attribute now', 'adpresso' )}
 						</Button>
 					</div>
 				</div>

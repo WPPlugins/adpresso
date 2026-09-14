@@ -296,8 +296,17 @@ class SettingsPage extends Screen {
 		$tab_id         = $args['tab_id'];
 		$option_config  = $args['option_config'];
 		$option_name    = Constants::META_PREFIX . 'settings_' . $tab_id;
-		$value          = $option_config['value'] ?? Settings::get_setting( $key, $option_config['default'] ?? null );
 		$section_config = [];
+
+		// Some modules (e.g. TrafficGuardAdmin, HeadlessDeliveryAdmin) register their fields under a self-qualified "real_option[sub_key]" key instead of a plain one.
+		if ( preg_match( '/^([^\[]+)\[([^\]]+)\]$/', $key, $m ) ) {
+			[ , $real_option, $sub_key ] = $m;
+			$value = $option_config['value'] ?? ( get_option( $real_option, [] )[ $sub_key ] ?? ( $option_config['default'] ?? null ) );
+			$name  = $key;
+		} else {
+			$value = $option_config['value'] ?? Settings::get_setting( $key, $option_config['default'] ?? null );
+			$name  = $option_name . '[' . $key . ']';
+		}
 
 		// check if enabled/disabled
 		if ( ! empty( $option_config['section'] ) ) {
@@ -305,7 +314,7 @@ class SettingsPage extends Screen {
 		}
 
 		$render_args                   = $option_config;
-		$render_args['name']           = $option_name . '[' . $key . ']';
+		$render_args['name']           = $name;
 		$render_args['id']             = $key;
 		$render_args['value']          = $value;
 		$render_args['section_config'] = $section_config;

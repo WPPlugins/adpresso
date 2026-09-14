@@ -2,6 +2,7 @@
 
 namespace AdPresso\Frontend;
 
+use AdPresso\Core\Assets;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
@@ -25,6 +26,18 @@ class FrontendHooks {
 	 * @var array
 	 */
 	private static array $virtual_js_configs = [];
+
+	/**
+	 * True once a shortcode/block placement has produced non-empty output on this request
+	 */
+	private static bool $has_rendered_output = false;
+
+	/**
+	 * Whether any shortcode/block placement rendered output this request.
+	 */
+	public static function has_rendered_output(): bool {
+		return self::$has_rendered_output;
+	}
 
 	/**
 	 * Registers the shortcodes in WordPress.
@@ -132,19 +145,31 @@ class FrontendHooks {
 		// RENDERING LOGIK
 		if ( ! $placement_data ) {
 			// Fallback-Loading for physical manual placements that haven't been processed yet.
-			$item                    = $placement->get_item();
-			$requires_frontend_logic = apply_filters( 'adpresso_requires_frontend_logic', $placement->requires_frontend_logic || ( $item && $item->requires_frontend_logic ), $placement, $item );
+			// This is also the routine path for a manual placement whose item is invalid with
+			// no fallback configured, since _prepare_placement_output() returns null for that
+			// case - so $item being a non-null object here does NOT mean it's displayable.
+			$item          = $placement->get_item();
+			$is_item_valid = ( $item instanceof Ad || $item instanceof Group ) && $item->can_be_displayed();
+
+			$requires_frontend_logic = apply_filters( 'adpresso_requires_frontend_logic', $placement->requires_frontend_logic || ( $is_item_valid && $item->requires_frontend_logic ), $placement, $item );
 
 			if ( $requires_frontend_logic ) {
 				$output                               = $placement->get_placeholder_html();
 				$snapshot['execution']['output_mode'] = 'js';
+				self::ensure_render_engine_loaded();
 
 				// We need to make sure, that virtual config is available here.
-				$uid                                       = $placement->get_uid();
+				// get_uid() returns the literal string '0' for every physical (post-backed) placement
+				$uid                                       = $placement->get_id() ?: $placement->get_uid();
 				$config                                    = $placement->frontend_config_data;
 				$config['uid']                             = $uid;
-				$config['item']                            = $item ? $item->frontend_config_data : null;
+				$config['item']                            = $is_item_valid ? $item->frontend_config_data : null;
 				FrontendHooks::$virtual_js_configs[ $uid ] = $config;
+
+				// A valid item shipped here still needs to tell Ad_Rendered_Tracker it was rendered
+				if ( $is_item_valid ) {
+					$item->mark_as_rendered();
+				}
 			} else {
 				$renderer                             = PlacementRenderer::get_instance();
 				$output                               = $renderer->render( $placement, '' );
@@ -165,10 +190,16 @@ class FrontendHooks {
 				'js' => $placement->get_placeholder_html(),
 				default => '',
 			};
+
+			if ( ( $placement_data['output_mode'] ?? '' ) === 'js' ) {
+				self::ensure_render_engine_loaded();
+			}
 		}
 
 		RuntimeDebugger::add_log_entry( $placement_id, $snapshot );
 		RuntimeDebugger::mark_output_triggered( $placement_id );
+
+		self::$has_rendered_output = self::$has_rendered_output || $output !== '';
 
 		return $output;
 	}
@@ -211,6 +242,7 @@ class FrontendHooks {
 
 			if ( $requires_frontend_logic ) {
 				$output = $placement->get_placeholder_html();
+				self::ensure_render_engine_loaded();
 				// We need to make sure that virtual config is available here.
 				FrontendHooks::$virtual_js_configs[ $uid ] = $placement->frontend_config_data;
 				$entity->mark_as_rendered();
@@ -241,6 +273,8 @@ class FrontendHooks {
 
 		RuntimeDebugger::add_log_entry( $uid, $snapshot );
 		RuntimeDebugger::mark_output_triggered( $uid );
+
+		self::$has_rendered_output = self::$has_rendered_output || $output !== '';
 
 		return $output;
 	}
@@ -275,7 +309,16 @@ class FrontendHooks {
 	}
 
 	/**
-	 * Wendet Shortcode-Attribute (Margin, Alignment, Inline) zur Laufzeit auf das Placement an.
+	 * Ensures the frontend rendering engine is enqueued for a block- or shortcode-inserted placement that renders in JS mode.
+	 *
+	 */
+	private static function ensure_render_engine_loaded(): void {
+		Assets::enqueue_render_chain();
+		Assets::enqueue_pro_render_extras();
+	}
+
+	/**
+	 * Applies shortcode attributes (margin, alignment, inline) to the placement at runtime.
 	 */
 	public static function apply_shortcode_overrides( Placement $placement, array $atts ): void {
 		if ( empty( $atts ) ) {

@@ -84,6 +84,9 @@ class PlacementRepository {
 			return $posts;
 		}
 
+		// Bulk-load the post + meta rows for every placement in two IN() queries instead.
+		_prime_post_caches( $posts, false, true );
+
 		$placements = [];
 		foreach ( $posts as $post_id ) {
 			$placements[] = $this->get( $post_id, $process_data );

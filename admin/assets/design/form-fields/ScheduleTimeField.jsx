@@ -39,6 +39,7 @@ const formatIsoToTime = ( isoString ) => {
 };
 
 const ScheduleTimeField = ( {field, allMetaData, onDataChange} ) => {
+	const disabled = (field.premium || field.disabled) ?? false;
 	const mode = allMetaData['schedule_time_mode'] || 'all_day';
 	const startMeta = allMetaData['schedule_time_start'];
 	const endMeta = allMetaData['schedule_time_end'];
@@ -68,15 +69,20 @@ const ScheduleTimeField = ( {field, allMetaData, onDataChange} ) => {
 					{key: 'scheduled', label: __( 'Scheduled', 'adpresso' )}
 				]}
 				onChange={( val ) => onDataChange( 'schedule_time_mode', val )}
+				disabled={disabled}
 			/>
 
 			{mode === 'scheduled' && (
-				<div className="adpresso-time-inputs">
+				// @wordpress/components' TimePicker has no disabled prop of its own
+				<div className={`adpresso-time-inputs ${disabled ? 'is-disabled' : ''}`} style={disabled ? {pointerEvents: 'none', opacity: 0.5} : undefined}>
 					<div className="time-input-group adpresso-timepicker-timeonly">
 						<label>{__( 'Start', 'adpresso' )}</label>
 						<TimePicker
 							currentTime={startDate}
 							onChange={( newIsoString ) => {
+								if ( disabled ) {
+									return;
+								}
 								// newIsoString is here e.g. "2023-10-25T14:00:00"
 								const timeString = formatIsoToTime( newIsoString );
 								onDataChange( 'schedule_time_start', timeString );
@@ -92,6 +98,9 @@ const ScheduleTimeField = ( {field, allMetaData, onDataChange} ) => {
 						<TimePicker
 							currentTime={endDate}
 							onChange={( newIsoString ) => {
+								if ( disabled ) {
+									return;
+								}
 								const timeString = formatIsoToTime( newIsoString );
 								onDataChange( 'schedule_time_end', timeString );
 							}}

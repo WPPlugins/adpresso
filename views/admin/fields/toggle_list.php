@@ -40,7 +40,7 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 			$item_label       = $item['label'];
 			$has_children     = ! empty( $item['children'] );
 			$item_is_premium  = $premium || ! empty( $item['premium'] );
-			$item_is_disabled = $disabled || ! empty( $item['disabled'] ); // || ( ! empty( $item['premium'] ) && ! adpresso_fs()->is_premium() );
+			$item_is_disabled = $disabled || ! empty( $item['disabled'] );
 
 			// Detect the value. default is 1/true, when not set.
 			$is_checked = isset( $current_values[ $key ] ) ? (bool) $current_values[ $key ] : ( $item['default'] ?? true );

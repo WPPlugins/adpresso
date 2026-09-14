@@ -11,6 +11,7 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Interfaces\AdTypeInterface;
 use AdPresso\Pro\Pipeline\Ad_Rendered_Tracker;
+use AdPresso\Pro\Plugin as ProPlugin;
 
 /**
  * Ad entity class.
@@ -139,7 +140,7 @@ class Ad extends Entity {
 		if ( $has_schedule_restriction ) {
 			$this->frontend_config_data['schedule'] = ScheduleValidator::get()->get_frontend_schedule_data( $this );
 		}
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		if ( Util::pro_class_available( ProPlugin::class ) ) {
 			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
 			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
 			$this->frontend_config_data['privacy_custom_service_id'] = $this->get_meta( 'privacy_custom_service_id', '' );
@@ -159,11 +160,7 @@ class Ad extends Entity {
 	}
 
 	/**
-	 * Backfills 'scheduling_enabled' for the admin modal when it was never
-	 * explicitly saved but the ad already has legacy schedule data - keeps the
-	 * "Show Scheduling Options" toggle showing "on" (with the existing values)
-	 * for ads terminated before that toggle existed, instead of appearing off
-	 * while the schedule is still silently enforced (see ScheduleValidator).
+	 * Backfills 'scheduling_enabled' for the admin modal when it was never explicitly saved.
 	 *
 	 * @return array
 	 */

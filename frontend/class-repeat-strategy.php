@@ -66,15 +66,12 @@ class RepeatStrategy {
 			$target_html = $targets[ $index ];
 			$this->item_count_since_last++;
 
-			/*[adpresso_fs()->can_use_premium_code()]*/
 			if ( ! empty( $config['min_words'] ) ) {
 				$this->count_words( $target_html );
 			}
-			/*[adpresso_fs()->can_use_premium_code()]*/
 
 			$ready_by_count = ( $this->item_count_since_last >= $every );
 			$ready_by_words = true;
-			/*[adpresso_fs()->can_use_premium_code()]*/
 			if ( ! empty( $config['min_words'] ) && $this->word_count_since_last < $config['min_words'] ) {
 				$ready_by_words = false;
 			}
@@ -131,7 +128,6 @@ class RepeatStrategy {
 	 * @return int
 	 */
 	private function get_every_value( int $total_items, $config ): int {
-		/*[adpresso_fs()->can_use_premium_code()]*/
 		if ( $config['repeat_mode'] === 'auto' ) {
 			switch ( $config['density'] ?? 'mid' ) {
 				case 'high':
@@ -142,7 +138,6 @@ class RepeatStrategy {
 					return max( 1, (int) floor( $total_items / 4 ) );
 			}
 		}
-		/*[/adpresso_fs()->can_use_premium_code()]*/
 
 		return max( 1, (int) $config['every'] );
 	}

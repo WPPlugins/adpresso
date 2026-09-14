@@ -157,7 +157,7 @@ class Group extends Entity {
 		// Assemble the final frontend_config_data for this group
 		$this->frontend_config_data['type']        = 'group';
 		$this->frontend_config_data['visible_ads'] = (int) $this->get_meta( 'visible_ads', 1 );
-		$this->frontend_config_data['order']       = $this->get_meta( 'order_type', 'random' );
+		$this->frontend_config_data['order'] = $this->get_meta( 'random', 1 ) ? 'random' : 'priority';
 		$this->frontend_config_data['ads']         = $child_ad_configs;
 		$this->frontend_config_data['weights']     = $this->get_raw_ad_data();
 

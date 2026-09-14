@@ -11,7 +11,7 @@
  * @wordpress-plugin
  * Plugin Name:       AdPresso
  * Description:       Manage and optimize your ads in WordPress
- * Version:           1.3.1
+ * Version:           1.4.0
  * Plugin URI:        https://wpadpresso.com
  * Author:            AdPresso
  * Text Domain:       adpresso
@@ -22,10 +22,12 @@
  * Requires PHP:      8.0
  */
 use AdPresso\Autoloader;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Install\Installer;
 use AdPresso\Installation\Uninstall;
 use AdPresso\Plugin;
 use AdPresso\Pro\Installation\CapabilityManager;
+use AdPresso\Pro\Modules\TrafficGuard\TrafficGuardService;
 if ( !defined( 'ABSPATH' ) ) {
     exit;
 }
@@ -33,7 +35,7 @@ if ( defined( 'ADPRESSO_FILE' ) ) {
     return;
 }
 const ADPRESSO_FILE = __FILE__;
-const ADPRESSO_VERSION = '1.3.1';
+const ADPRESSO_VERSION = '1.4.0';
 define( 'ADPRESSO_ABSPATH', dirname( ADPRESSO_FILE ) . '/' );
 define( 'ADPRESSO_PLUGIN_BASENAME', plugin_basename( ADPRESSO_FILE ) );
 define( 'ADPRESSO_BASE_URL', plugin_dir_url( ADPRESSO_FILE ) );

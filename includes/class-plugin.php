@@ -36,6 +36,7 @@ use AdPresso\Conditions\ParentPageCondition;
 use AdPresso\Conditions\Post_Condition;
 use AdPresso\Conditions\Post_Type_Condition;
 use AdPresso\Core\Assets;
+use AdPresso\Core\PerformanceOptimizer;
 use AdPresso\Core\Blocks\AdInserterBlock;
 use AdPresso\Core\Rest\AdController;
 use AdPresso\Core\Rest\AssignmentController;
@@ -73,8 +74,6 @@ use AdPresso\Placements\Types\Content;
 use AdPresso\Placements\Types\Footer;
 use AdPresso\Placements\Types\Header;
 use AdPresso\Placements\Types\Manual;
-use ReflectionClass;
-use ReflectionException;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -189,6 +188,7 @@ class Plugin {
 	 */
 	protected function load_frontend_integrations(): void {
 		$this->hook( Runtime::class );
+		$this->hook( PerformanceOptimizer::class );
 		$this->hook( Adminbar_Handler::class );
 		$this->hook( Conditionals_Debug::class );
 		$this->hook( Environments_Debug::class );
@@ -294,17 +294,22 @@ class Plugin {
 	 */
 	public function load_rest_controllers(): void {
 
-		$this->hook( PlacementController::class );
-		$this->hook( AdController::class );
-		$this->hook( GroupController::class );
-		$this->hook( AssignmentController::class );
-		$this->hook( FilterOptionsController::class );
-		$this->hook( BulkActionsController::class );
-		$this->hook( GeneralController::class );
-		$this->hook( GlobalSearchHandler::class );
+		// wp_ajax_* handler - registers on admin-ajax, so it can't wait for rest_api_init.
 		$this->hook( DebugTokenAjaxHandler::class );
-		$this->hook( Html5ExtractController::class );
-		do_action( 'adpresso_load_rest_controllers' );
+
+		// The rest only need to exist on a REST request. Priority 5 so each controller's own register_routes (added at the default priority 10 from its hooks()/constructor) still runs in the same rest_api_init pass.
+		add_action( 'rest_api_init', function () {
+			$this->hook( PlacementController::class );
+			$this->hook( AdController::class );
+			$this->hook( GroupController::class );
+			$this->hook( AssignmentController::class );
+			$this->hook( FilterOptionsController::class );
+			$this->hook( BulkActionsController::class );
+			$this->hook( GeneralController::class );
+			$this->hook( GlobalSearchHandler::class );
+			$this->hook( Html5ExtractController::class );
+			do_action( 'adpresso_load_rest_controllers' );
+		}, 5 );
 	}
 
 	/**
@@ -318,18 +323,18 @@ class Plugin {
 			return;
 		}
 		try {
-			$container = new ReflectionClass( $class_name );
-			$instance  = $container->newInstanceArgs();
+			$instance = new $class_name();
+		} catch ( \Throwable ) {
+			// A class that can't be instantiated is skipped silently. Errors from hooks() below are deliberately left to surface.
+			return;
+		}
 
-			if ( method_exists( $instance, 'hooks' ) ) {
-				$instance->hooks();
-			}
+		if ( method_exists( $instance, 'hooks' ) ) {
+			$instance->hooks();
+		}
 
-			if ( $persistent ) {
-				$this->globals[ $class_name ] = $instance;
-			}
-		} catch ( ReflectionException ) {
-
+		if ( $persistent ) {
+			$this->globals[ $class_name ] = $instance;
 		}
 	}
 

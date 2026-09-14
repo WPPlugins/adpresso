@@ -1,0 +1,22 @@
+{
+	"bundles": {
+		"core": {
+			"deps": [ "adpresso-main-frontend" ],
+			"members": {
+				"core-events": "core-events.js",
+				"core-utils": "utils.js"
+			}
+		},
+		"renderer": {
+			"deps": [ "adpresso-core" ],
+			"members": {
+				"condition-evaluator": "condition-evaluator.js",
+				"global-gates": "global-gates.js",
+				"scheduling-check": "scheduling-check.js",
+				"impression-capping": "impression-capping.js",
+				"placement-controller": "placement-controller.js",
+				"rendering-pipeline": "rendering-pipeline.js"
+			}
+		}
+	}
+}

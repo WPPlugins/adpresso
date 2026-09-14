@@ -192,18 +192,22 @@ p.description {
 		visibility: hidden;
 		opacity: 0;
 		width: max-content;
+		max-width: 18em;
 		background-color: $color-primary;
 		color: $color-white;
 		text-align: left;
+		text-transform: none;
 		border-radius: 0.4em;
 		padding: calc(0.5em / 1.2) calc(1em / 1.2);
 		position: absolute;
-		z-index: 1;
+		// Above WP's own admin-menu/admin-bar chrome (z-index ~9990/99999) - without
+		// this a tooltip near the page edge renders visible but behind the menu.
+		z-index: 99999;
 		top: 120%;
 		left: 50%;
 		transform: translateX(-50%);
 		transition: opacity 0.3s ease;
-		white-space: nowrap;
+		white-space: normal;
 		font-size: 12px;
 	}
 

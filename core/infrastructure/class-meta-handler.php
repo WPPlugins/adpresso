@@ -36,7 +36,7 @@ class MetaHandler {
 	}
 
 	/**
-	 * Set post meta field.
+	 * Set post meta field. Key is prefixed with Constants::META_PREFIX to match get().
 	 *
 	 * @param string $key
 	 * @param        $value
@@ -44,17 +44,17 @@ class MetaHandler {
 	 * @return void
 	 */
 	public function set( string $key, $value ): void {
-		update_post_meta( $this->post_id, $key, $value );
+		update_post_meta( $this->post_id, Constants::META_PREFIX . $key, $value );
 	}
 
 	/**
-	 * Delete post meta field by key.
+	 * Delete post meta field by key. Key is prefixed with Constants::META_PREFIX to match get().
 	 *
 	 * @param string $key Meta key.
 	 *
 	 * @return void
 	 */
 	public function delete( string $key ): void {
-		delete_post_meta( $this->post_id, $key );
+		delete_post_meta( $this->post_id, Constants::META_PREFIX . $key );
 	}
 }

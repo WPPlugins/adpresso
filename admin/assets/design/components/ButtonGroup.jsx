@@ -5,10 +5,10 @@ import CheckIcon from '../icons/CheckIcon';
  * Creates a group of connected (radio) buttons
  * @param {object} props - Props: options, value, onChange
  */
-const ButtonGroup = ({ options, value, onChange, className = '' }) => {
+const ButtonGroup = ({ options, value, onChange, className = '', disabled = false }) => {
 
 	return (
-		<div className="adpresso-button-group" role="group">
+		<div className={`adpresso-button-group ${disabled ? 'is-disabled' : ''}`} role="group">
 			{options.map((option) => {
 				const isActive = value === option.key;
 				const classNames = [
@@ -23,8 +23,9 @@ const ButtonGroup = ({ options, value, onChange, className = '' }) => {
 						key={option.key}
 						type="button"
 						className={classNames}
-						onClick={() => onChange(option.key)}
+						onClick={() => !disabled && onChange(option.key)}
 						aria-pressed={isActive}
+						disabled={disabled}
 					>
 						<CheckIcon width="13" height="13" />
 						{option.label}

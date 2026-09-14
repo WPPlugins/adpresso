@@ -3,6 +3,7 @@
 namespace AdPresso\Frontend;
 
 use AdPresso\Constants;
+use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
@@ -120,6 +121,16 @@ class FrontendAttributes {
 			"data-{$prefix}-item" => $item_id,
 			"data-{$prefix}-type" => $item_type,
 		];
+
+		// Reserve space so the ad doesn't push content down when JS inserts it (CLS).
+		// Only when the resolved item has known dimensions - same source the SSR <img> uses.
+		if ( $item instanceof Ad ) {
+			$width  = (int) ( $placement->frontend_config_data['item']['width'] ?? 0 );
+			$height = (int) ( $placement->frontend_config_data['item']['height'] ?? 0 );
+			if ( $width > 0 && $height > 0 ) {
+				$attrs['style'] = sprintf( 'display:block;width:100%%;max-width:%dpx;aspect-ratio:%d / %d;', $width, $width, $height );
+			}
+		}
 
 		// Add In-Content injection rules
 		if ( $placement->get_type() === 'content' ) {

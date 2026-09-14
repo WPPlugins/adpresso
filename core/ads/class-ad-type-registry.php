@@ -107,7 +107,7 @@ class AdTypeRegistry {
 					'label'            => $type->get_title(),
 					'image'            => SvgLoader::get( ADPRESSO_ABSPATH . $type->get_image(), [ 'class' => 'adpresso-icon-unselected' ] ),
 					'description'      => $type->get_description(),
-					'dependent_fields' => $field_registry->get_fields_for_type( $type_id ),
+					'dependent_fields' => $field_registry->get_fields_for_type_filtered( $type_id ),
 				];
 
 				return $carry;

@@ -20,15 +20,12 @@ class AdInserterBlock {
 
 	private ?PlacementRepository $placement_repo = null;
 
-	private static array $virtual_js_configs = [];
-
 	/**
 	 * Registers WordPress hooks.
 	 */
 	public function hooks(): void {
 		$this->register_block();
 		add_action( 'enqueue_block_editor_assets', [ $this, 'enqueue_editor_assets' ] );
-		add_filter( 'adpresso_data_for_js', [ $this, 'add_frontend_config' ], 20 );
 	}
 
 	/**
@@ -109,25 +106,6 @@ class AdInserterBlock {
 		];
 
 		wp_localize_script( 'adpresso-ad-inserter-block-editor', 'adpressoBlockAdInserterData', $data_for_js );
-	}
-
-	/**
-	 * Add frontend configuration for virtual placements to the global adpressoData.
-	 *
-	 * @param array $data
-	 *
-	 * @return array
-	 */
-	public function add_frontend_config( array $data ): array {
-		if ( ! empty( self::$virtual_js_configs ) ) {
-			if ( ! isset( $data['placementConfig'] ) ) {
-				$data['placementConfig'] = [];
-			}
-			// Add the gathered virtual placement configurations to the global data.
-			$data['placementConfig']  = array_replace( $data['placementConfig'], self::$virtual_js_configs );
-			self::$virtual_js_configs = [];
-		}
-		return $data;
 	}
 
 	/**

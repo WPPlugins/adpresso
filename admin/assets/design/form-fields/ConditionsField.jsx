@@ -7,7 +7,7 @@ const ConditionsField = ( {field, value, onChange, availableConditions} ) => {
 	// We define a default structure if the value is empty or invalid.
 	const initialTreeRef = useRef( {
 		outer_connector: 'AND',
-		groups:          [{id: `item_${Math.random().toString( 36 ).slice( 2, 9 )}`, conditions: []}]
+		groups:          [{id: `item_${Math.random().toString( 36 ).slice( 2, 9 )}`, inner_connector: 'OR', conditions: []}]
 	} );
 	const parsedValue = useMemo( () => {
 		try {

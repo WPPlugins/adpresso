@@ -5,6 +5,7 @@ namespace AdPresso\Ads\Types;
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
+use AdPresso\Entities\Placement;
 use AdPresso\Frontend\FrontendAttributes;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
@@ -90,6 +91,8 @@ class Dummy implements AdTypeInterface {
 			'type'      => $this->get_id(),
 			'adId'      => $ad->get_id(),
 			'imageUrl'  => $this->get_frontend_image_url(),
+			'width'     => 300,
+			'height'    => 250,
 			'targetUrl' => $ad->get_meta( 'target_url', '' ),
 			'altText'   => 'Dummy Ad',
 		];
@@ -108,10 +111,14 @@ class Dummy implements AdTypeInterface {
 		$is_raw_output   = ! empty( $context['is_raw_output'] );
 		$frontend_prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
 
+		$placement_ctx = ( isset( $context['placement'] ) && $context['placement'] instanceof Placement ) ? $context['placement'] : null;
+		$is_atf        = (bool) apply_filters( 'adpresso_placement_prioritise_lcp', false, $placement_ctx, $ad );
+
 		$img_html = sprintf(
-			'<img src="%s" alt="%s" />',
+			'<img src="%s" alt="%s" width="300" height="250" %s/>',
 			esc_url( $this->get_frontend_image_url() ),
-			esc_attr__( 'Dummy Ad', 'adpresso' )
+			esc_attr__( 'Dummy Ad', 'adpresso' ),
+			$is_atf ? 'fetchpriority="high" ' : 'loading="lazy" '
 		);
 
 		if ( $is_raw_output ) {

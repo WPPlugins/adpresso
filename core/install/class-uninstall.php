@@ -178,6 +178,7 @@ class Uninstall {
 			'adpresso_traffic_guard_clicks',
 			'adpresso_traffic_guard_impressions',
 			'adpresso_traffic_guard_logs',
+			'adpresso_traffic_guard_daily',
 			'adpresso_import_log',
 			'adpresso_clicks_log',
 			'adpresso_stats',
@@ -189,6 +190,7 @@ class Uninstall {
 		}
 
 		wp_clear_scheduled_hook( 'adpresso_traffic_guard_cleanup' );
+		wp_clear_scheduled_hook( 'adpresso_traffic_guard_daily' );
 	}
 
 	/**

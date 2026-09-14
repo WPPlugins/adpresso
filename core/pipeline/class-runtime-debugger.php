@@ -15,10 +15,14 @@ defined( 'ABSPATH' ) || exit;
  */
 class RuntimeDebugger {
 
+	/** Sentinel for "$level not yet resolved" - distinct from a genuine level 0. */
+	private const LEVEL_UNRESOLVED = -1;
+
 	/**
-	 * @var int The active debug level (0-3).
+	 * @var int The active debug level (0-3), or LEVEL_UNRESOLVED before the first
+	 *          is_active() call / after reset_request_state().
 	 */
-	private static int $level = 0;
+	private static int $level = self::LEVEL_UNRESOLVED;
 
 	/** @var array Log for debug information [placement_id => debug_array] */
 	private static array $debug_log = [];
@@ -89,11 +93,6 @@ class RuntimeDebugger {
 	 * @return int
 	 */
 	private static function determine_debug_level(): int {
-		static $cached_level = null;
-		if ( $cached_level !== null ) {
-			return $cached_level;
-		}
-
 		$level = (int) Settings::get_setting( 'debug_mode', 1 );
 
 		// L3: Highest priority
@@ -101,29 +100,25 @@ class RuntimeDebugger {
 		if ( $level >= 3 && $token !== '' ) {
 			if ( DebugTokenManager::validate_token( $token ) ) {
 				self::$token_active = true;
-				$cached_level       = 3;
-				return $cached_level;
+				return 3;
 			}
 		}
 
 		// L2
 		if ( $level >= 2 || ( defined( 'WP_DEBUG' ) && WP_DEBUG === true ) ) {
 			if ( current_user_can( 'manage_options' ) ) {
-				$cached_level = 2;
-				return $cached_level;
+				return 2;
 			}
 		}
 
 		// L1
 		if ( $level >= 1 ) {
 			if ( current_user_can( 'manage_options' ) ) {
-				$cached_level = 1;
-				return $cached_level;
+				return 1;
 			}
 		}
 
-		$cached_level = 0;
-		return $cached_level;
+		return 0;
 	}
 
 	/**
@@ -138,6 +133,17 @@ class RuntimeDebugger {
 	}
 
 	/**
+	 * Resets every piece of per-request state, including the resolved debug level.
+	 *
+	 * @return void
+	 */
+	public static function reset_request_state(): void {
+		self::$level        = self::LEVEL_UNRESOLVED;
+		self::$token_active = false;
+		self::reset_logs();
+	}
+
+	/**
 	 * Returns whether the debugger is active for the current request.
 	 *
 	 * @param int $required_level The minimum required debug level.
@@ -145,7 +151,7 @@ class RuntimeDebugger {
 	 * @return bool
 	 */
 	public static function is_active( int $required_level = 1 ): bool {
-		if ( self::$level === 0 && ! did_action( 'wp' ) ) {
+		if ( self::$level === self::LEVEL_UNRESOLVED ) {
 			self::$level = self::determine_debug_level();
 		}
 		return self::$level >= $required_level;

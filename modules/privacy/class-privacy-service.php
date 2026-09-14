@@ -7,8 +7,11 @@ use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Notifications\NotificationManager;
+use AdPresso\Pro\Plugin as ProPlugin;
+use AdPresso\Runtime;
 use AdPresso\RuntimeDebugger;
 
 defined( 'ABSPATH' ) || exit;
@@ -63,7 +66,8 @@ class PrivacyService {
 			);
 		} );
 
-		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_frontend_assets' ] );
+		// wp_footer:5 - after the_content (so block/shortcode-forced JS placements count) and before Runtime::localize_frontend_data() at wp_footer:18.
+		add_action( 'wp_footer', [ $this, 'enqueue_frontend_assets' ], 5 );
 		add_filter( 'adpresso_data_for_js', [ $this, 'add_config_to_localized_data' ] );
 		add_filter( 'adpresso_requires_frontend_logic', [ $this, 'force_js_rendering_if_active' ], 10, 3 );
 	}
@@ -82,8 +86,14 @@ class PrivacyService {
 			return;
 		}
 
+		// privacy-manager.js only does anything when a JS-rendered ad is waiting on consent.
+		if ( ! Runtime::has_js_placements() && ! wp_script_is( 'adpresso-placement-controller', 'enqueued' ) ) {
+			return;
+		}
+
 		wp_enqueue_script( 'adpresso-privacy' );
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		// Guard on the Pro files actually being present.
+		if ( Util::pro_class_available( ProPlugin::class ) ) {
 			wp_enqueue_script( 'adpresso-privacy-pro' );
 		}
 	}
@@ -109,7 +119,7 @@ class PrivacyService {
 			true
 		);
 
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		if ( Util::pro_class_available( ProPlugin::class ) ) {
 			$assets->register_script(
 				'privacy-pro',
 				'pro/core/privacy/assets/js/privacy-pro.js',

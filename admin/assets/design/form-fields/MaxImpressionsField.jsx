@@ -12,6 +12,7 @@ const PERIOD_UNIT_OPTIONS = [
 
 const MaxImpressionsField = ( {field, value, onChange, showEnabledToggle = false} ) => {
 	const current = value || {};
+	const disabled      = (field.premium || field.disabled) ?? false;
 	const enabled       = showEnabledToggle ? Boolean( Number( current.enabled ) || current.enabled === true ) : true;
 	const count            = current.count ?? 3;
 	const periodAmount     = current.period_amount ?? 1;
@@ -27,6 +28,7 @@ const MaxImpressionsField = ( {field, value, onChange, showEnabledToggle = false
 					label={field.label}
 					enabled={enabled}
 					setEnabled={( newEnabled ) => onChange( 'enabled', newEnabled )}
+					disabled={disabled}
 				/>
 			)}
 			{( !showEnabledToggle || enabled ) && (
@@ -37,6 +39,7 @@ const MaxImpressionsField = ( {field, value, onChange, showEnabledToggle = false
 						className="adpresso-input adpresso-max-impressions-count"
 						value={count}
 						onChange={( e ) => onChange( 'count', Math.max( 1, Number( e.target.value ) || 1 ) )}
+						disabled={disabled}
 					/>
 					<span className="adpresso-max-impressions-label">{__( 'times per', 'adpresso' )}</span>
 					<Input
@@ -45,12 +48,14 @@ const MaxImpressionsField = ( {field, value, onChange, showEnabledToggle = false
 						className="adpresso-input adpresso-max-impressions-period-amount"
 						value={periodAmount}
 						onChange={( e ) => onChange( 'period_amount', Math.max( 1, Number( e.target.value ) || 1 ) )}
+						disabled={disabled}
 					/>
 					<Select
 						options={PERIOD_UNIT_OPTIONS}
 						selected={selectedUnit}
 						setSelected={( opt ) => onChange( 'period_unit', opt.value )}
 						className="adpresso-max-impressions-period-unit"
+						disabled={disabled}
 					/>
 				</div>
 			)}
@@ -63,6 +68,7 @@ const MaxImpressionsField = ( {field, value, onChange, showEnabledToggle = false
 						className="adpresso-input adpresso-max-impressions-cooldown-minutes"
 						value={cooldownMinutes}
 						onChange={( e ) => onChange( 'cooldown_minutes', Math.max( 0, Number( e.target.value ) || 0 ) )}
+						disabled={disabled}
 					/>
 					<span className="adpresso-max-impressions-label">{__( 'minute(s) between two impressions', 'adpresso' )}</span>
 				</div>

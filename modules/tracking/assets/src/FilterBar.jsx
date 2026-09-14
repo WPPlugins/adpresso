@@ -4,14 +4,10 @@ import TokenSelectField from '../../../../admin/assets/design/form-fields/TokenS
 import ButtonGroup from '../../../../admin/assets/design/components/ButtonGroup';
 import MetricToggles from './MetricToggles';
 import Button from '../../../../admin/assets/design/components/Button';
-
-
-/*[adpresso_fs()->can_use_premium_code()]*/
-import ProCompareUI from '../../../../pro/admin/assets/tracking/src/ProCompareUI';
 import DatePresetPicker from './DatePresetPicker';
 import Select from '../../../../admin/assets/design/components/Select';
 import StarIcon from '../../../../admin/assets/design/icons/StarIcon';
-/*[/adpresso_fs()->can_use_premium_code()]*/
+
 const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeChange, filterOptions, currentFilters, onFiltersChange, currentGrouping, onGroupingChange, visibleMetrics, onMetricsChange, proComponents, onSaveView, isDefaultView} ) => {
 
 	const groupingOptions = [
@@ -38,9 +34,6 @@ const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeCha
 				value={currentRange}
 				onChange={onRangeChange}
 			/>
-			{/*[adpresso_fs()->can_use_premium_code()]*/}
-			{/*<ProCompareUI />*/}
-			{/*[/adpresso_fs()->can_use_premium_code()]*/}
 			<Select
 				options={groupingOptions}
 				selected={selectedGroupingOption}

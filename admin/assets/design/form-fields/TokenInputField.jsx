@@ -2,7 +2,8 @@ import FieldControl from '../components/FieldControl';
 import TokenInput from '../components/TokenInput';
 
 const TokenInputField = ( {field, value, onChange} ) => {
-	const tokens = value || [];
+	// A saved value can be a non-array (e.g. a plain string).
+	const tokens = Array.isArray( value ) ? value : [];
 
 	const handleTagsChange = ( newTags ) => {
 		onChange( field.id, newTags );

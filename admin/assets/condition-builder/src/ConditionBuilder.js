@@ -16,6 +16,10 @@ import ManualLink from '../../design/partials/ManualLink';
 
 const generateUniqueId = () => `item_${Math.random().toString( 36 ).substring( 2, 9 )}`;
 
+// The inner connector (between conditions in a group) is always the opposite of
+// the outer one (between groups) - the UI only exposes the outer toggle.
+const innerFor = ( outerConnector ) => ( outerConnector === 'AND' ? 'OR' : 'AND' );
+
 // Condition types that are exclusively managed elsewhere
 const READ_ONLY_CONDITION_TYPES = [ 'max_impressions' ];
 
@@ -208,13 +212,21 @@ const ConditionGroup = ( {groupIndex, group, availableConditions, onUpdateGroup,
 };
 
 const ConditionBuilder = ( {value, onChange, availableConditions} ) => {
-	const conditionTree = value || {outer_connector: 'AND', groups: [{id: generateUniqueId(), conditions: []}]};
+	const conditionTree = value || {outer_connector: 'AND', groups: [{id: generateUniqueId(), inner_connector: 'OR', conditions: []}]};
 
 	const handleAddGroup = () => {
-		const newGroup = {id: generateUniqueId(), conditions: []};
+		const newGroup = {id: generateUniqueId(), inner_connector: innerFor( conditionTree.outer_connector ), conditions: []};
 		onChange( {
 			...conditionTree,
 			groups: [...conditionTree.groups, newGroup]
+		} );
+	};
+
+	const handleOuterConnectorChange = ( newConnectorKey ) => {
+		onChange( {
+			...conditionTree,
+			outer_connector: newConnectorKey,
+			groups:          conditionTree.groups.map( ( group ) => ({...group, inner_connector: innerFor( newConnectorKey )}) )
 		} );
 	};
 
@@ -234,7 +246,7 @@ const ConditionBuilder = ( {value, onChange, availableConditions} ) => {
 				<ButtonGroup
 					options={connectorOptions}
 					value={outerConnector} // Gib direkt den String 'AND' oder 'OR' weiter
-					onChange={( newConnectorKey ) => onChange( {...conditionTree, outer_connector: newConnectorKey} )}
+					onChange={handleOuterConnectorChange}
 				/>
 				<span>{__( 'of these groups must be true:', 'adpresso' )}</span>
 				<ManualLink url="https://wpadpresso.com/docs/conditions/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=conditions&utm_content=modal" />
@@ -250,7 +262,7 @@ const ConditionBuilder = ( {value, onChange, availableConditions} ) => {
 						innerConnector={innerConnector}
 						onUpdateGroup={( updatedGroup ) => {
 							const newGroups = [...conditionTree.groups];
-							newGroups[groupIndex] = updatedGroup;
+							newGroups[groupIndex] = {...updatedGroup, inner_connector: innerFor( outerConnector )};
 							onChange( {...conditionTree, groups: newGroups} );
 						}}
 						onRemoveGroup={() => {

@@ -96,11 +96,10 @@ class Image implements AdTypeInterface {
 	 * @return array
 	 */
 	public function get_frontend_config( Ad $ad ): array {
-		$image_id   = $ad->get_meta( 'image_id', null );
-		$target_url = LinkHandler::get_final_url( $ad );
-		if ( $target_url === '' ) {
-			$target_url = '#';
-		}
+		$image_id        = $ad->get_meta( 'image_id', null );
+		$resolved_url    = LinkHandler::get_final_url( $ad );
+		$redirect_tracked = LinkHandler::is_redirect_tracked( $ad, $resolved_url );
+		$target_url      = $resolved_url === '' ? '#' : $resolved_url;
 
 		if ( ! $image_id || ! wp_attachment_is_image( $image_id ) ) {
 			return [];
@@ -135,6 +134,7 @@ class Image implements AdTypeInterface {
 			'trackingUrl'  => $click_tracking_url,
 			'srcset'       => wp_get_attachment_image_srcset( $image_id, $size ) ?: null,
 			'sizes'        => wp_get_attachment_image_sizes( $image_id, $size ) ?: null,
+			'redirectTracked' => $redirect_tracked,
 		];
 
 		/**
@@ -166,17 +166,23 @@ class Image implements AdTypeInterface {
 			return '';
 		}
 
-		$is_atf = false;
-		if ( adpresso_fs()->can_use_premium_code() && isset( $context['placement'] ) && $context['placement'] instanceof Placement ) {
-			$is_atf = (bool) $context['placement']->get_meta( 'optimize_for_lcp', false );
-		}
+		$placement_ctx = ( isset( $context['placement'] ) && $context['placement'] instanceof Placement ) ? $context['placement'] : null;
+
+		/**
+		 * Whether this placement's image is an above-the-fold LCP candidate and should be prioritised.
+		 *
+		 * @param bool           $prioritise Default false.
+		 * @param Placement|null  $placement  The placement in context.
+		 * @param Ad              $ad         The ad being rendered.
+		 */
+		$is_atf = (bool) apply_filters( 'adpresso_placement_prioritise_lcp', false, $placement_ctx, $ad );
 
 		$src    = esc_url( $image_data[0] );
 		$alt    = esc_attr( get_post_meta( $image_id, '_wp_attachment_image_alt', true ) );
 		$width  = (int) $image_data[1];
 		$height = (int) $image_data[2];
 
-		if ( adpresso_fs()->can_use_premium_code() && $is_atf ) {
+		if ( $is_atf ) {
 			PerformanceOptimizer::add_preload_url( $src );
 		}
 
@@ -197,10 +203,7 @@ class Image implements AdTypeInterface {
 			esc_attr( $sizes )
 		);
 
-		$loading_attributes = 'loading="lazy"';
-		if ( adpresso_fs()->can_use_premium_code() && $is_atf ) {
-			$loading_attributes = 'fetchpriority="high"';
-		}
+		$loading_attributes = $is_atf ? 'fetchpriority="high"' : 'loading="lazy"';
 
 		$link = trim( $ad->get_meta( 'target_url', '' ) );
 		// If there is no link, put the tracking attributes to the <img tag.

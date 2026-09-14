@@ -127,7 +127,7 @@
 			}
 
 			controller.status = 'rendering';
-			
+
 			const adLabelEnabled = !!config.ad_label_enabled;
 			const globalLabelText = ( adLabelEnabled && config.ad_label_text ) || '';
 			const allowHtml = config.ad_label_allow_html || false;
@@ -160,14 +160,14 @@
 
 			let mainPlacementWrapper = null;
 
-			// WENN REFRESH: Bestehenden Wrapper suchen und leeren
-			if ( isRefresh ) {
+			if ( isRefresh && !isPopup ) {
 				mainPlacementWrapper = document.querySelector( `[data-${prefix}-wrap="${config.public_id}"]` );
 				if ( mainPlacementWrapper ) {
-					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-grid, .${prefix}-mixed-label-wrap` );
+					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-grid, .${prefix}-mixed-label-wrap, .${prefix}-custom-code` );
 					oldContent.forEach( node => node.remove() );
 				}
 			} else {
+				// A popup's own live DOM (once shown) is owned entirely by the popup JS.
 				mainPlacementWrapper = AdPresso.utils.createPlacementWrapper( config, prefix );
 			}
 
@@ -197,10 +197,8 @@
 			}
 			const fragment = document.createDocumentFragment();
 			let renderedCount = 0;
-			// For popups, "rendered into a fragment" does not mean "shown to the user" -
-			// the trigger (delay/scroll/exit-intent/frequency capping/...) can still
-			// prevent the popup from ever actually appearing. Defer the impression
-			// dispatch until popup-placement.js confirms the popup was actually shown.
+			// For popups, "rendered into a fragment" does not mean "shown to the user" - the trigger can still prevent the popup from ever actually appearing.
+			// Defer the impression dispatch until popup-placement.js confirms the popup was actually shown.
 			const pendingAdRenderedEvents = [];
 
 			adsToRenderConfigs.forEach( adConfig => {
@@ -246,10 +244,15 @@
 						}
 					}
 
-					// Custom Ad Code: appended as an extra sibling after the ad's own content
+					// Custom Ad Code: appended as an extra sibling after the ad's own content.
 					const customAdCodeNodes = adConfig.custom_ad_code
 						? AdPresso.utils.parseHtmlToNodes( adConfig.custom_ad_code )
 						: [];
+					customAdCodeNodes.forEach( node => {
+						if ( node.nodeType === 1 ) {
+							node.classList.add( `${prefix}-custom-code` );
+						}
+					} );
 
 					const appendTarget = ( isRefresh && mainPlacementWrapper )
 						? (gridContainer || mainPlacementWrapper)
@@ -258,8 +261,9 @@
 					appendTarget.appendChild( finalNodeToAppend );
 					customAdCodeNodes.forEach( node => appendTarget.appendChild( node ) );
 
-					if ( isRefresh && mainPlacementWrapper ) {
-						// appendTarget is already live (mainPlacementWrapper was found), so scripts can run right away.
+					if ( isRefresh && !isPopup && mainPlacementWrapper ) {
+						// appendTarget is already live (mainPlacementWrapper was found via querySelector, not freshly created), so scripts can run right away.
+						// Excludes isPopup: its mainPlacementWrapper is always freshly built and detached here (see above), even on refresh - never live yet.
 						AdPresso.utils.executeInlineScripts( finalNodeToAppend );
 						customAdCodeNodes.forEach( node => {
 							if ( node.nodeType === 1 ) {
@@ -286,11 +290,22 @@
 				}
 			} );
 
-			if ( renderedCount > 0 && !isRefresh ) {
+			// Popups never have a live-DOM wrapper to patch in place (their content
+			// sits detached in PopupPlacement.renderedFragment - or inside the
+			// popup's own DOM once shown - never at the original placeholder
+			// position), so "refresh" for them can only mean "hand off a fresh
+			// fragment", never the patch-the-live-wrapper path should_wrap:true/
+			// false placements use. Gating this whole block on !isRefresh used to
+			// mean a popup blocked by rejected consent, then granted later (isRefresh:
+			// true, same as Group refresh), silently never got its popupFragmentReady
+			// dispatch at all - built, then discarded, no error. popup-placement.js's
+			// own instance-reuse logic (see its handleRefresh()) decides whether an
+			// already-shown popup actually uses a refreshed fragment.
+			if ( renderedCount > 0 && ( isPopup || !isRefresh ) ) {
 				if ( mainPlacementWrapper ) {
 					fragment.appendChild( mainPlacementWrapper );
 				}
-				if ( config.custom_placement_code ) {
+				if ( config.custom_placement_code && !isRefresh ) {
 					AdPresso.utils.parseHtmlToNodes( config.custom_placement_code )
 						.forEach( node => fragment.appendChild( node ) );
 				}
@@ -302,6 +317,7 @@
 						placementId: placementId,
 						controller:  controller,
 						fragment:    fragment,
+						isRefresh:   isRefresh,
 						pendingAdRenderedEvents: pendingAdRenderedEvents
 					} );
 				} else if ( placeholderElement && placeholderElement.parentNode ) {

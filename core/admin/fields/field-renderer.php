@@ -62,6 +62,7 @@ class FieldRenderer {
 		$html_class      = $field['html_class'] ?? '';
 		$label           = $field['label'] ?? '';
 		$desc            = $field['description'] ?? '';
+		$notice          = $field['notice'] ?? '';
 		$link            = $field['link'] ?? '';
 		$text            = $field['text'] ?? '';
 		$placeholder     = $field['placeholder'] ?? '';
@@ -70,6 +71,7 @@ class FieldRenderer {
 		$name            .= $multiple ? '[]' : '';
 		$min             = absint( $field['min'] ?? 0 );
 		$max             = absint( $field['max'] ?? 0 );
+		$step            = $field['step'] ?? '';
 		$suffix          = $field['suffix'] ?? '';
 		$highlighted     = $field['highlighted'] ?? false;
 		$premium         = $field['premium'] ?? false;

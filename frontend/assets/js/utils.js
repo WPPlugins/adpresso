@@ -24,6 +24,19 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	/**
+	 * Loading-priority attributes for an ad image. Above-the-fold placements marked "prioritise" (Pro Lazy Loading) load eager with high fetch priority.
+	 * Everything else keeps native lazy loading.
+	 *
+	 * @param {object} config - The ad config.
+	 * @returns {object}
+	 */
+	function priorityImgAttrs( config ) {
+		return config && config.prioritise
+			? { fetchpriority: 'high' }
+			: { loading: 'lazy' };
+	}
+
+	/**
 	 * Creates an HTML element with attributes and content.
 	 *
 	 * @param {string} tag - HTML Tag Name
@@ -119,9 +132,15 @@ window.AdPresso = window.AdPresso || {};
 		const imgAttrs = {
 			src:      config.imageUrl,
 			alt:      config.altText || 'Dummy Ad',
-			loading:  'lazy',
-			decoding: 'async'
+			decoding: 'async',
+			...priorityImgAttrs( config )
 		};
+		if ( config.width ) {
+			imgAttrs.width = config.width;
+		}
+		if ( config.height ) {
+			imgAttrs.height = config.height;
+		}
 		const img = createElement( 'img', imgAttrs );
 
 		if ( context.isRawOutput ) {
@@ -155,8 +174,8 @@ window.AdPresso = window.AdPresso || {};
 		const imgAttrs = {
 			src:      config.imageUrl,
 			alt:      config.altText || '',
-			loading:  'lazy',
-			decoding: 'async'
+			decoding: 'async',
+			...priorityImgAttrs( config )
 		};
 		if ( config.width ) {
 			imgAttrs.width = config.width;
@@ -184,6 +203,11 @@ window.AdPresso = window.AdPresso || {};
 				linkAttributes.rel = 'noopener noreferrer sponsored';
 			} else {
 				linkAttributes.rel = 'sponsored';
+			}
+
+			// Counted at the redirect itself instead (LinkRedirector)
+			if ( config.redirectTracked ) {
+				linkAttributes[ `data-${prefix}-click-src` ] = 'redirect';
 			}
 
 			const link = createElement( 'a', linkAttributes );
@@ -232,8 +256,12 @@ window.AdPresso = window.AdPresso || {};
 		const resolvedContent = resolveLinkPlaceholders( config );
 
 		if ( context.isRawOutput ) {
+			const rawLinkAttrs = { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer' };
+			if ( config.redirectTracked ) {
+				rawLinkAttrs[ `data-${prefix}-click-src` ] = 'redirect';
+			}
 			const container = config.wrapLinkUrl
-				? createElement( 'a', { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer' } )
+				? createElement( 'a', rawLinkAttrs )
 				: document.createDocumentFragment();
 			const tempDiv = document.createElement( 'div' );
 
@@ -258,6 +286,10 @@ window.AdPresso = window.AdPresso || {};
 		const wrapperAttrs = config.wrapLinkUrl
 			? { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer', ...itemAttrs }
 			: itemAttrs;
+		// Counted at the redirect itself instead (LinkRedirector)
+		if ( config.wrapLinkUrl && config.redirectTracked ) {
+			wrapperAttrs[ `data-${prefix}-click-src` ] = 'redirect';
+		}
 
 		if ( config.wrapLinkUrl && !context.isInline ) {
 			wrapperAttrs.style = `${wrapperAttrs.style || ''} display:block;`.trim();
@@ -357,14 +389,18 @@ window.AdPresso = window.AdPresso || {};
 	 *
 	 * @param {object} config - The controller.config (frontend_config_data)
 	 * @param {string} prefix - The globale Frontend-Prefix
-	 * @returns {HTMLElement|null} The outer Wrapper-Div.
+	 * @returns {HTMLElement} The outer wrapper, or (should_wrap:false) an
+	 *   invisible display:contents anchor - never null, see below.
 	 */
 	function createPlacementWrapper( config, prefix ) {
-		if ( !config.should_wrap ) {
-			return null;
-		}
-
 		const wrapperTag = config.is_inline_override ? 'span' : 'div';
+
+		if ( !config.should_wrap ) {
+			return AdPresso.utils.createElement( wrapperTag, {
+				style:                   'display:contents;',
+				[`data-${prefix}-wrap`]: config.public_id
+			} );
+		}
 		const typeClass = `${prefix}-type-${config.placement_type || 'unknown'}`;
 		const placementId = config.id;
 

@@ -13,16 +13,20 @@ defined( 'ABSPATH' ) || exit;
 class TrackingStorage {
 
 	/**
-	 * Hard cap on events accepted per batch. A real page can plausibly generate a few dozen (many placements x impression + impression_av),
-	 * but this endpoint is publicly reachable.
+	 * Hard cap on events accepted per batch. Plausibly generate a few dozen (many placements x impression + impression_av).
 	 */
-	public const MAX_EVENTS_PER_BATCH = 200;
+	public const MAX_EVENTS_PER_BATCH = 300;
 
 	/**
 	 * Length caps for the clicks-log table's user_agent/target_url/referrer_url columns
 	 */
 	private const USER_AGENT_MAX_LENGTH = 500;
 	private const URL_MAX_LENGTH        = 2048;
+
+	/**
+	 * Allowed values for the clicks-log table's `source` column.
+	 */
+	private const CLICK_SOURCES = [ 'js', 'redirect', 'headless' ];
 
 	/**
 	 * Groups a batch of impression/click events and writes them with a single multi-row upsert
@@ -43,8 +47,10 @@ class TrackingStorage {
 		$stats_table      = $wpdb->prefix . 'adpresso_stats';
 		$clicks_log_table = $wpdb->prefix . 'adpresso_clicks_log';
 
-		$grouped_stats    = [];
-		$clicks_to_log    = [];
+		$grouped_stats = [];
+		$clicks_to_log = [];
+		// One request = one User-Agent, checked once for the whole batch rather than per event.
+		$is_crawler_ua = self::is_crawler_request();
 
 		foreach ( $events as $event ) {
 			if ( ! is_array( $event ) ) {
@@ -58,6 +64,12 @@ class TrackingStorage {
 				continue;
 			}
 			if ( 'impression_av' === $event_type && ! $is_premium ) {
+				continue;
+			}
+			// The CrawlerDetect UA check above covers tracking.js/Headless clicks.
+			// A redirect click (LinkRedirector) can additionally carry its own verdict in 'fraud_hint' (e.g. Traffic Guard's IP/rate checks, when active).
+			$is_fraudulent_click = $is_crawler_ua || ! empty( $event['fraud_hint'] );
+			if ( 'click' === $event_type && $is_fraudulent_click && ! $is_premium ) {
 				continue;
 			}
 
@@ -90,9 +102,10 @@ class TrackingStorage {
 					$grouped_stats[ $key ]['impressions_av'] ++;
 					break;
 				case 'click':
+					// Pro counts + logs a fraud-flagged click anyway.
 					$grouped_stats[ $key ]['clicks'] ++;
 					if ( $is_premium ) {
-						$clicks_to_log[] = $event;
+						$clicks_to_log[] = [ 'event' => $event, 'is_fraudulent' => $is_fraudulent_click ];
 					}
 					break;
 			}
@@ -119,7 +132,6 @@ class TrackingStorage {
 			);
 		}
 
-		// %i alone (rather than wrapping the whole query) keeps the already individually-prepared values from being run through prepare() a second time.
 		$quoted_stats_table = $wpdb->prepare( '%i', $stats_table );
 
 		$query = "INSERT INTO {$quoted_stats_table} (stat_date, placement_id, group_id, ad_id, impressions, clicks, impressions_av)
@@ -136,8 +148,8 @@ class TrackingStorage {
 			return false;
 		}
 
-		foreach ( $clicks_to_log as $event ) {
-			self::log_click_details( $event, $clicks_log_table, $ip_hash_salt, $date_utc );
+		foreach ( $clicks_to_log as $click_to_log ) {
+			self::log_click_details( $click_to_log['event'], $clicks_log_table, $ip_hash_salt, $date_utc, $click_to_log['is_fraudulent'] );
 		}
 
 		return true;
@@ -148,10 +160,11 @@ class TrackingStorage {
 	 * @param string $table_name
 	 * @param string $ip_hash_salt
 	 * @param string $timestamp_utc
+	 * @param bool   $is_fraudulent
 	 *
 	 * @return void
 	 */
-	private static function log_click_details( array $event, string $table_name, string $ip_hash_salt, string $timestamp_utc ): void {
+	private static function log_click_details( array $event, string $table_name, string $ip_hash_salt, string $timestamp_utc, bool $is_fraudulent ): void {
 		global $wpdb;
 
 		$ip = wp_privacy_anonymize_ip( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
@@ -159,6 +172,10 @@ class TrackingStorage {
 		$user_agent   = substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) ), 0, self::USER_AGENT_MAX_LENGTH );
 		$target_url   = substr( esc_url_raw( $event['targetUrl'] ?? '' ), 0, self::URL_MAX_LENGTH );
 		$referrer_url = substr( esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ?? '' ) ), 0, self::URL_MAX_LENGTH );
+		$source       = sanitize_key( $event['source'] ?? 'js' );
+		if ( ! in_array( $source, self::CLICK_SOURCES, true ) ) {
+			$source = 'js';
+		}
 
 		$wpdb->insert(
 			$table_name,
@@ -171,7 +188,25 @@ class TrackingStorage {
 				'user_agent'    => $user_agent,
 				'target_url'    => $target_url,
 				'referrer_url'  => $referrer_url,
+				'is_fraudulent' => $is_fraudulent ? 1 : 0,
+				'source'        => $source,
 			]
 		);
+	}
+
+	/**
+	 * Whether the current request's User-Agent matches a known crawler/bot signature.
+	 *
+	 * @return bool
+	 */
+	private static function is_crawler_request(): bool {
+		// Can be loaded by the fast-track.php file. Prevent errors.
+		if ( ! class_exists( 'Jaybizzle\CrawlerDetect\CrawlerDetect' ) ) {
+			return false;
+		}
+
+		$user_agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
+
+		return ( new \Jaybizzle\CrawlerDetect\CrawlerDetect() )->isCrawler( $user_agent );
 	}
 }

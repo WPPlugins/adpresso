@@ -85,7 +85,7 @@ class Html5 implements AdTypeInterface {
 			'type'      => $this->get_id(),
 			'title'     => $ad->get_title(),
 			'directory' => $ad->get_meta( 'html5_directory' ),
-			'url'       => $ad->get_meta( 'html5_url' ),
+			'url'       => $this->resolve_index_url( $ad ),
 			'width'     => $ad->get_meta( 'html5_width' ),
 			'height'    => $ad->get_meta( 'html5_height' ),
 			'id'        => $ad->get_id(),
@@ -104,6 +104,36 @@ class Html5 implements AdTypeInterface {
 			return '';
 		}
 
+		$index_url = $this->resolve_index_url( $ad );
+		if ( '' === $index_url ) {
+			return '<!-- No HTML5 ad directory found -->';
+		}
+
+		$is_raw_output   = ! empty( $context['is_raw_output'] );
+		$item_attributes = $is_raw_output ? '' : FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+		$custom_ad_code  = (string) $ad->get_meta( 'custom_ad_code', '' );
+		if ( ! Util::can_author_unfiltered_html( $ad->get_post() ) ) {
+			$custom_ad_code = wp_kses_post( $custom_ad_code );
+		}
+
+		$content = sprintf(
+			'<iframe src="%s" %s style="border:0;" width="100%%" height="300" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>%s',
+			esc_url( $index_url ),
+			$item_attributes,
+			$custom_ad_code
+		);
+
+		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
+	}
+
+	/**
+	 * Resolves the index.html URL inside the ad's extracted ZIP directory.
+	 *
+	 * @param Ad $ad
+	 *
+	 * @return string Empty string if the directory or index file can't be resolved/verified.
+	 */
+	private function resolve_index_url( Ad $ad ): string {
 		$dir_url       = $ad->get_meta( 'html5_directory' );
 		$path          = wp_parse_url( $dir_url, PHP_URL_PATH );
 		$lastDirectory = basename( $path );
@@ -121,7 +151,7 @@ class Html5 implements AdTypeInterface {
 				'context'  => 'adpresso-notifications',
 			] );
 			RuntimeDebugger::add_server_error_log_entry( 'HTML5 ad directory for ad ' . $ad->get_id() . ' not found: ' . $ad_folder );
-			return '<!-- No HTML5 ad directory found -->';
+			return '';
 		}
 
 		$iterator = new RecursiveIteratorIterator(
@@ -150,31 +180,16 @@ class Html5 implements AdTypeInterface {
 		];
 		$response = wp_remote_head( $index_url, $args );
 		if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
-
 			Notification_Center::get()->register( [
 				'slug'     => 'adpresso-html5-file-error',
 				'message'  => 'Couldn`t find HTML5 index html file',
 				'location' => 'admin_bar',
 				'context'  => 'adpresso-notifications',
 			] );
-			return '<!-- HTML5 ad index.html not found -->';
+			return '';
 		}
 
-		$is_raw_output   = ! empty( $context['is_raw_output'] );
-		$item_attributes = $is_raw_output ? '' : FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
-		$custom_ad_code  = (string) $ad->get_meta( 'custom_ad_code', '' );
-		if ( ! Util::can_author_unfiltered_html( $ad->get_post() ) ) {
-			$custom_ad_code = wp_kses_post( $custom_ad_code );
-		}
-
-		$content = sprintf(
-			'<iframe src="%s" %s style="border:0;" width="100%%" height="300" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>%s',
-			esc_url( $index_url ),
-			$item_attributes,
-			$custom_ad_code
-		);
-
-		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
+		return $index_url;
 	}
 
 	/**

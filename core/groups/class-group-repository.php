@@ -74,6 +74,9 @@ class GroupRepository {
 			return $posts;
 		}
 
+		// Two IN() queries for all post + meta rows.
+		_prime_post_caches( $posts, false, true );
+
 		$groups = [];
 		foreach ( $posts as $post_id ) {
 			$groups[] = $this->get( $post_id, $process_data );

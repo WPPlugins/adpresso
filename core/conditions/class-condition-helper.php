@@ -22,13 +22,23 @@ class ConditionHelper {
 			return false;
 		}
 
-		$tree = json_decode( $json_tree, true );
-		if ( json_last_error() !== JSON_ERROR_NONE || ! is_array( $tree ) ) {
-			return false;
+		// Memoise per request: the tree is immutable and condition contexts don't change mid-request.
+		// This is called 4-6x per placement/item during a single pipeline pass.
+		static $memo = [];
+		$cache_key = md5( $json_tree );
+		if ( array_key_exists( $cache_key, $memo ) ) {
+			return $memo[ $cache_key ];
 		}
 
-		// Start the recursive check
-		return self::check_node_for_frontend_conditions( $tree );
+		$tree   = json_decode( $json_tree, true );
+		$result = false;
+		if ( json_last_error() === JSON_ERROR_NONE && is_array( $tree ) ) {
+			$result = self::check_node_for_frontend_conditions( $tree );
+		}
+
+		$memo[ $cache_key ] = $result;
+
+		return $result;
 	}
 
 	/**

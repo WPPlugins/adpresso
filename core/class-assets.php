@@ -5,6 +5,7 @@ namespace AdPresso\Core;
 use AdPresso\Admin\Admin_Menu;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
+use AdPresso\Pro\Plugin as ProPlugin;
 use AdPresso\Runtime;
 
 defined( 'ABSPATH' ) || exit;
@@ -74,32 +75,22 @@ final class Assets {
 		// Ensure the pipeline has run to determine if JS placements are needed.
 		Runtime::maybe_execute_processor();
 
-		// Enqueue the main frontend style.
+		// main-frontend (src-less: the window.adpressoData localize anchor + inline-style carrier) is always enqueued and costs no request.
 		$this->enqueue_script( 'main-frontend' );
 		$this->enqueue_style( 'main-frontend' );
-		$this->enqueue_script( 'core-events' );
-		$this->enqueue_script( 'core-utils' );
 
-		// Conditionally enqueue the main JS application if needed.
+		// Conditionally enqueue the client rendering engine.
 		if ( Runtime::has_js_placements() ) {
-			$this->enqueue_script( 'rendering-pipeline' );
-			$this->enqueue_script( 'condition-evaluator' );
-			$this->enqueue_script( 'scheduling-check' );
-			$this->enqueue_script( 'placement-controller' );
-			$this->enqueue_script( 'impression-capping' );
+			self::enqueue_render_chain();
 		}
 
 		if ( current_user_can( adpresso_get_capability() ) ) {
 			$this->enqueue_script( 'adminbar' );
 		}
-		$this->enqueue_script( 'notifications' );
 
-		if ( adpresso_fs()->can_use_premium_code() ) {
-			// TODO: Move to group entity class and only enqueue when refresh is enabled.
-			$this->enqueue_script( 'group-refresh' );
-			$this->enqueue_script( 'display-once' );
-			$this->enqueue_script( 'custom-position' );
-			$this->enqueue_script( 'max-impressions-condition' );
+		if ( Util::pro_class_available( ProPlugin::class ) ) {
+			// Per-feature helpers: enqueue each only for a page whose resolved placements actually use it.
+			$this->enqueue_pro_frontend_extras();
 
 			// Only load popup script, when there are popup placements.
 			if ( $this->has_popup_placement() ) {
@@ -114,9 +105,110 @@ final class Assets {
 	}
 
 	/**
-	 * Whether the pipeline resolved at least one Popup-type placement for the
-	 * current page - used to gate the Popup script/style so they're never sent
-	 * to a page (or a Free-tier site) that has no use for them.
+	 * Enqueues the four Pro per-feature front-end helpers.
+	 * Group refresh, display-once, the custom-position engine, the max-impressions condition checker
+	 * Only for pages whose resolved pipeline output actually needs them.
+	 */
+	private function enqueue_pro_frontend_extras(): void {
+		$needs_refresh       = false;
+		$needs_display_once  = false;
+		$needs_custom_engine = false;
+		$needs_max_impr      = false;
+
+		foreach ( Runtime::get_processed_data() as $data ) {
+			if ( ( $data['output_mode'] ?? '' ) !== 'js' ) {
+				continue;
+			}
+			$config = $data['config'] ?? [];
+			$item   = $config['item'] ?? [];
+
+			if ( ! empty( $item['refresh_config']['enabled'] ) ) {
+				$needs_refresh = true;
+			}
+
+			if ( ! empty( $item['display_only_once'] ) ) {
+				$needs_display_once = true;
+			} else {
+				foreach ( $item['ads'] ?? [] as $child ) {
+					if ( ! empty( $child['display_only_once'] ) ) {
+						$needs_display_once = true;
+						break;
+					}
+				}
+			}
+
+			$type = $config['placement_type'] ?? '';
+			if ( 'post_lists' === $type || 'custom_position' === $type || ! empty( $config['injection_rules']['is_custom_position'] ) ) {
+				$needs_custom_engine = true;
+			}
+
+			if ( $this->config_uses_max_impressions( $config ) ) {
+				$needs_max_impr = true;
+			}
+		}
+
+		if ( $needs_refresh ) {
+			$this->enqueue_script( 'group-refresh' );
+		}
+		if ( $needs_display_once ) {
+			$this->enqueue_script( 'display-once' );
+		}
+		if ( $needs_custom_engine ) {
+			$this->enqueue_script( 'custom-position' );
+		}
+		if ( $needs_max_impr ) {
+			$this->enqueue_script( 'max-impressions-condition' );
+		}
+	}
+
+	/**
+	 * Whether any condition tree reachable from a JS placement's config (placement,
+	 * item, or group child) carries a max_impressions condition.
+	 */
+	private function config_uses_max_impressions( array $config ): bool {
+		$trees = [
+			$config['placement_conditions_json'] ?? '',
+			$config['item_conditions_json'] ?? '',
+			$config['item']['conditions_json'] ?? '',
+		];
+		foreach ( $config['item']['ads'] ?? [] as $child ) {
+			$trees[] = $child['conditions_json'] ?? '';
+		}
+		foreach ( $trees as $tree ) {
+			if ( is_string( $tree ) && str_contains( $tree, 'max_impressions' ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Enqueues every Pro front-end helper a JS-rendered placement can need.
+	 */
+	public static function enqueue_pro_render_extras(): void {
+		if ( ! Util::pro_class_available( ProPlugin::class ) ) {
+			return;
+		}
+		$handles = [ 'group-refresh', 'display-once', 'custom-position', 'max-impressions-condition', 'popup-placement', 'background-placement' ];
+		foreach ( $handles as $handle ) {
+			wp_enqueue_script( 'adpresso-' . $handle );
+		}
+	}
+
+	/**
+	 * Enqueues the frontend rendering engine (condition evaluator, scheduling
+	 * check, placement controller, rendering pipeline, impression capping).
+	 *
+	 */
+	public static function enqueue_render_chain(): void {
+		foreach ( [ 'rendering-pipeline', 'condition-evaluator', 'scheduling-check', 'placement-controller', 'impression-capping' ] as $handle ) {
+			wp_enqueue_script( 'adpresso-' . $handle );
+		}
+	}
+
+	/**
+	 * Whether the pipeline resolved at least one Popup-type placement for the current page.
 	 *
 	 * @return bool
 	 */
@@ -131,9 +223,7 @@ final class Assets {
 	}
 
 	/**
-	 * Whether the pipeline resolved at least one JS-mode Background placement -
-	 * SSR-mode ones never need background-placement.js, they're fully handled
-	 * by Background::inject_background_styles() alone.
+	 * Whether the pipeline resolved at least one JS-mode Background placement.
 	 *
 	 * @return bool
 	 */
@@ -207,22 +297,34 @@ final class Assets {
 	 */
 	private function register_core_assets(): void {
 		// --- Frontend Scripts ---
-		$this->register_script( 'rendering-pipeline', 'frontend/assets/js/rendering-pipeline.js', [ 'adpresso-core-events', 'adpresso-core-utils', 'adpresso-condition-evaluator', 'adpresso-placement-controller' ], true );
-		$this->register_script( 'main-frontend', 'frontend/assets/js/frontend.js', [], true );
-		$this->register_script( 'core-events', 'frontend/assets/js/core-events.js', [ 'adpresso-main-frontend' ], true );
-		$this->register_script( 'core-utils', 'frontend/assets/js/utils.js', [ 'adpresso-core-events' ], true );
-		$this->register_script( 'condition-evaluator', 'frontend/assets/js/condition-evaluator.js', [ 'adpresso-main-frontend', 'adpresso-core-events' ], true );
-		$this->register_script( 'global-gates', 'frontend/assets/js/global-gates.js', [ 'adpresso-core-events' ], true );
-		$this->register_script( 'placement-controller', 'frontend/assets/js/placement-controller.js', [ 'adpresso-core-events', 'adpresso-condition-evaluator', 'adpresso-global-gates', 'adpresso-scheduling-check' ], true );
-		$this->register_script( 'impression-capping', 'frontend/assets/js/impression-capping.js', [ 'adpresso-core-events' ], true );
-		$this->register_script( 'scheduling-check', 'frontend/assets/js/scheduling-check.js', [ 'adpresso-core-events' ], true );
+		// main-frontend is the wp_localize_script anchor for window.adpressoData
+		wp_register_script( 'adpresso-main-frontend', false, [], ADPRESSO_VERSION, true );
+
+		if ( FrontendAssetBundles::is_active() ) {
+			// core + renderer bundles, with the individual handles kept as src=false aliases.
+			FrontendAssetBundles::register( $this );
+		} else {
+			$this->register_script( 'core-events', 'frontend/assets/js/core-events.js', [ 'adpresso-main-frontend' ], true );
+			$this->register_script( 'core-utils', 'frontend/assets/js/utils.js', [ 'adpresso-core-events' ], true );
+			$this->register_script( 'condition-evaluator', 'frontend/assets/js/condition-evaluator.js', [ 'adpresso-main-frontend', 'adpresso-core-events' ], true );
+			$this->register_script( 'global-gates', 'frontend/assets/js/global-gates.js', [ 'adpresso-core-events' ], true );
+			$this->register_script( 'scheduling-check', 'frontend/assets/js/scheduling-check.js', [ 'adpresso-core-events' ], true );
+			$this->register_script( 'placement-controller', 'frontend/assets/js/placement-controller.js', [ 'adpresso-core-events', 'adpresso-condition-evaluator', 'adpresso-global-gates', 'adpresso-scheduling-check' ], true );
+			$this->register_script( 'impression-capping', 'frontend/assets/js/impression-capping.js', [ 'adpresso-core-events' ], true );
+			$this->register_script( 'rendering-pipeline', 'frontend/assets/js/rendering-pipeline.js', [ 'adpresso-core-events', 'adpresso-core-utils', 'adpresso-condition-evaluator', 'adpresso-placement-controller' ], true );
+		}
+
 		$this->register_script( 'adminbar', 'frontend/assets/js/adminbar.js', [ 'adpresso-core-events' ], true );
+		// Debug-only style: the admin-bar debug panel + placement-highlight CSS. Enqueued
+		// solely by RuntimeDebugger::enqueue_assets() when the debugger is active - never on
+		// the anonymous front-end critical path. Not masked (debug UI for admins only).
+		wp_register_style( 'adpresso-adminbar', plugin_dir_url( ADPRESSO_FILE ) . 'frontend/assets/css/build/adminbar-debug.css', [], ADPRESSO_VERSION );
 		$this->register_script( 'advertisement', 'frontend/assets/js/advertisement.js', [], true, [ 'in_footer' => false ] );
 		$this->register_script( 'adblocker-check', 'frontend/assets/js/adblocker-check.js', [], true, [ 'in_footer' => false ] );
 
 		// --- Frontend Styles ---
-		$this->register_style( 'main-frontend', 'frontend/assets/css/build/frontend-styles.css', [], true );
-		// Popup styles are injected inline to support custom prefixes.
+		// Src-less carrier handle: emits no <link> and no HTTP request. It exists only so wp_add_inline_style( 'adpresso-main-frontend', ... ) has an enqueued target for the per-placement-type CSS.
+		wp_register_style( 'adpresso-main-frontend', false, [], ADPRESSO_VERSION );
 
 		// --- Admin Scripts (React Apps & others) ---
 		$this->register_asset_from_manifest( 'admin/assets/app/build/' );
@@ -235,7 +337,7 @@ final class Assets {
 		// --- Admin Styles ---
 		$this->register_style( 'backend', 'admin/assets/styles/build/admin-styles.css' );
 
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		if ( Util::pro_class_available( ProPlugin::class ) ) {
 			$this->register_script(
 				'group-refresh',
 				'pro/core/groups/assets/js/group-refresh.js',
@@ -299,7 +401,7 @@ final class Assets {
 			'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
 			'dateFormat' => get_option( 'date_format' ),
 			'timeFormat' => get_option( 'time_format' ),
-			'isPro'      => adpresso_fs()->can_use_premium_code(),
+			'isPro'      => Util::pro_class_available( ProPlugin::class ),
 			'pricingUrl' => adpresso_fs()->get_upgrade_url(),
 		];
 
@@ -330,6 +432,12 @@ final class Assets {
 		 * @param string $handle The not-already prefixed handle of the script, e.g. 'main-frontend'.
 		 */
 		$filtered_deps = apply_filters( 'adpresso_script_dependencies', $deps, $handle );
+
+		// Serve the minified build when there is one. Resolved before both the registered
+		// URL and the disguise path so the Asset Masking module masks the same file.
+		if ( $is_frontend ) {
+			$relative_path = FrontendAssetOptimizer::resolve( $relative_path );
+		}
 
 		wp_register_script(
 			$prefixed_handle,

@@ -80,6 +80,9 @@ class AdRepository {
 			return $posts;
 		}
 
+		// Two IN() queries for all post + meta rows.
+		_prime_post_caches( $posts, false, true );
+
 		$ads = [];
 		foreach ( $posts as $post_id ) {
 			$ads[] = $this->get( $post_id, $process_data );

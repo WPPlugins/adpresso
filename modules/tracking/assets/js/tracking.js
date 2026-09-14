@@ -159,7 +159,12 @@ window.AdPresso = window.AdPresso || {};
 				}
 
 				const targetUrl = clickableTarget?.href || '';
-				processAdClick( adWrapper, targetUrl );
+
+				// This link is counted at the redirect itself.
+				const isRedirectTracked = clickableTarget?.hasAttribute( `data-${prefix}-click-src` );
+				if ( !isRedirectTracked ) {
+					processAdClick( adWrapper, targetUrl );
+				}
 
 				// Send batch when leaving site.
 				if ( clickableTarget?.target !== '_blank' ) {

@@ -12,6 +12,7 @@
  * @var bool            $disabled
  * @var bool            $premium
  * @var bool            $section_premium
+ * @var string          $notice
  */
 
 use AdPresso\Infrastructure\Util;
@@ -52,6 +53,12 @@ $is_checked = (bool) $value;
 			<?php if ( $link ): ?>
 				<?php echo Util::create_manual_link( $link ); ?>
 			<?php endif; ?>
+		</p>
+	<?php endif; ?>
+
+	<?php if ( ! empty( $notice ) ) : ?>
+		<p class="adpresso-field-notice">
+			<?php echo esc_html( $notice ); ?>
 		</p>
 	<?php endif; ?>
 </div>

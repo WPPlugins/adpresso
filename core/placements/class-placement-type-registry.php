@@ -144,7 +144,7 @@ class PlacementTypeRegistry {
 					// (via the normal box-filtered get_fields()); don't also inject them here,
 					// or they'd render twice.
 					'dependent_fields' => array_values( array_filter(
-						$field_registry->get_fields_for_type( $type_id ),
+						$field_registry->get_fields_for_type_filtered( $type_id ),
 						static fn( array $field ): bool => ! isset( $field['box'] )
 					) ),
 					// null = no restriction

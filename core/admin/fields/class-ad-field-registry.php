@@ -76,6 +76,13 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 			];
 		}
 
+		// UI notice: only catches __return_true/__return_false
+		$link_masking_forced_notice = null;
+		if ( has_filter( 'adpresso_ad_link_masking_enabled', '__return_true' ) || has_filter( 'adpresso_ad_link_masking_enabled', '__return_false' ) ) {
+			/* translators: %s is the filter name. */
+			$link_masking_forced_notice = sprintf( __( 'This value is forced for all ads by the "%s" filter.', 'adpresso' ), 'adpresso_ad_link_masking_enabled' );
+		}
+
 		$this->base_fields = apply_filters( 'adpresso/ads/fields/base', [
 			[
 				'id'                    => 'ad_type',
@@ -105,6 +112,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'sanitize_type' => 'uint',
 				'default'       => false,
 				'box'           => Ad_URL_Box::class,
+				'notice'        => $link_masking_forced_notice,
 			],
 			[
 				'id'            => 'target_url_preview',
@@ -128,6 +136,19 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				],
 				'premium'       => true,
 				'placeholder' => Settings::get_setting( 'linkbase', Constants::LINK_MASKING_LINKBASE ),
+			],
+			[
+				'id'            => 'redirect_click_tracking',
+				'type'          => 'toggle',
+				'label'         => __( 'Track Clicks via Redirect', 'adpresso' ),
+				'description'   => __( 'Counts a click at the redirect itself instead of in the browser - needed for links used outside your site (e.g. newsletters), where no script runs before the click. Switching this changes how clicks for this ad are counted; numbers from before and after the switch aren\'t directly comparable.', 'adpresso' ),
+				'box'           => Ad_URL_Box::class,
+				'depends_on'    => [
+					[ 'field_id' => 'link_masking', 'operator' => 'is', 'value' => '1' ],
+				],
+				'premium'       => true,
+				'sanitize_type' => 'uint',
+				'default'       => false,
 			],
 			[
 				'id'            => 'target_blank',

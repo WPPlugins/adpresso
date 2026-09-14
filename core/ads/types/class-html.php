@@ -194,6 +194,7 @@ class Html implements AdTypeInterface {
 				$config['wrapLinkUrl']    = esc_url( $url );
 				$config['wrapLinkTarget'] = LinkHandler::get_target( $ad );
 				$config['wrapLinkRel']    = LinkHandler::get_rel( $ad );
+				$config['redirectTracked'] = LinkHandler::is_redirect_tracked( $ad, $url );
 			}
 		}
 

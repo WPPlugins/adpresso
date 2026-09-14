@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon, click fraud protection, lazy loading, tracking, ad manager, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.3.1
+Stable tag: 1.4.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -133,6 +133,15 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.4.0 =
+- Feature: add redirect-based newsletter click tracking (Pro)
+- Improvement: filter bots from link tracking
+- Improvement: enhance overall performance
+- Improvement: reduce frontend JavaScript size
+- Fix: handle linked conditions correctly
+- Fix: add missing placeholder dimensions to prevent CLS
+- Fix: resolve issues with disabled setting fields
 
 = 1.3.1 =
 - Improvement: handle automatic refresh on privacy consent changes

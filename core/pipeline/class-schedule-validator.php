@@ -3,6 +3,8 @@
 namespace AdPresso\Core\Scheduling;
 
 use AdPresso\Entities\Ad;
+use AdPresso\Infrastructure\Util;
+use AdPresso\Pro\Plugin as ProPlugin;
 use DateTime;
 use DateTimeZone;
 use Exception;
@@ -39,7 +41,7 @@ class ScheduleValidator {
 		$tz         = wp_timezone();
 		// Weekday/hour-of-day scheduling is Pro-only
 		// A Free install must never enforce this, even if the meta still holds values from a lapsed Pro period.
-		$is_premium = adpresso_fs()->can_use_premium_code();
+		$is_premium = Util::pro_class_available( ProPlugin::class );
 
 		return [
 			'start_ts'   => $this->parse_schedule_timestamp( $ad->get_meta( 'start_date' ), $tz ),
@@ -112,7 +114,7 @@ class ScheduleValidator {
 		}
 
 		// 2. + 3. Weekday and hour-of-day checks are Pro-only
-		if ( ! adpresso_fs()->can_use_premium_code() ) {
+		if ( ! Util::pro_class_available( ProPlugin::class ) ) {
 			return true;
 		}
 
@@ -165,8 +167,8 @@ class ScheduleValidator {
 			return true;
 		}
 
-		// Weekday/hour-of-day restrictions are Pro-only.
-		if ( ! adpresso_fs()->can_use_premium_code() ) {
+		// Weekday/hour-of-day restrictions are Pro-only
+		if ( ! Util::pro_class_available( ProPlugin::class ) ) {
 			return false;
 		}
 

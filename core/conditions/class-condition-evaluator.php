@@ -64,9 +64,16 @@ class ConditionEvaluator {
 			return true; // No groups of conditions means the check passes.
 		}
 
+		// The inner connector is always the opposite of the outer one - the
+		// condition builder only ever exposes the outer toggle and derives the
+		// inner one for display. Any per-group 'inner_connector' in stored data
+		// is ignored so older trees (where it was hard-defaulted to 'AND') and
+		// the current UI agree.
+		$inner_connector = 'OR' === $outer_connector ? 'AND' : 'OR';
+
 		// --- Outer Loop: Evaluate each group and connect their results ---
 		foreach ( $groups as $group_node ) {
-			$group_result = $this->evaluate_group( $group_node );
+			$group_result = $this->evaluate_group( $group_node, $inner_connector );
 
 			if ( $outer_connector === 'AND' && ! $group_result ) {
 				return false; // For AND, the first failed group is enough to fail all.
@@ -85,17 +92,17 @@ class ConditionEvaluator {
 	/**
 	 * Evaluates a single group of conditions.
 	 *
-	 * @param array $group_node A single group object from the "groups" array.
+	 * @param array  $group_node      A single group object from the "groups" array.
+	 * @param string $inner_connector 'AND' or 'OR', derived from the outer connector.
 	 *
 	 * @return bool The result for this specific group.
 	 */
-	private function evaluate_group( array $group_node ): bool {
-		if ( ! isset( $group_node['inner_connector'] ) || ! isset( $group_node['conditions'] ) || ! is_array( $group_node['conditions'] ) ) {
+	private function evaluate_group( array $group_node, string $inner_connector ): bool {
+		if ( ! isset( $group_node['conditions'] ) || ! is_array( $group_node['conditions'] ) ) {
 			return true; // Invalid group structure, failsafe.
 		}
 
-		$inner_connector = strtoupper( $group_node['inner_connector'] );
-		$conditions      = $group_node['conditions'];
+		$conditions = $group_node['conditions'];
 
 		if ( empty( $conditions ) ) {
 			return true; // Empty group is considered true.

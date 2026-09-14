@@ -61,7 +61,6 @@ abstract class Entity {
 		} else {
 			$this->uid = uniqid();
 		}
-		$this->public_id = Util::create_random_id( 24 );
 	}
 
 	/**
@@ -89,6 +88,10 @@ abstract class Entity {
 	 * @return string
 	 */
 	public function get_public_id(): string {
+		// Generated lazily: most entities scanned during repository get_all() never render and never need it.
+		if ( ! isset( $this->public_id ) ) {
+			$this->public_id = Util::create_random_id( 24 );
+		}
 		return $this->public_id;
 	}
 

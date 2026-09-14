@@ -11,6 +11,8 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Conditions\ConditionHelper;
+use AdPresso\Constants;
+use AdPresso\Core\PerformanceOptimizer;
 use AdPresso\Core\Scheduling\ScheduleValidator;
 use AdPresso\Plugin;
 use AdPresso\RuntimeDebugger;
@@ -40,22 +42,29 @@ class AdPipelineProcessor {
 		$output     = [];
 		$placements = $this->placement_repo->get_all( [ 'publish' ] );
 
+		// The repository already bulk-primed the placement rows.
+		// Do the same for the posts the loop is about to resolve on its own: assigned Ads/Groups, group child ads, and the image attachments behind image ads.
+		$this->warm_assigned_item_caches( $placements );
+
 		foreach ( $placements as $placement ) {
 			/** @var Placement $placement */
 			$placement_id = $placement->get_id();
-			RuntimeDebugger::add_log_entry( $placement_id, [
-				'id'             => $placement_id,
-				'data'           => $placement,
-				'edit_url'       => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=placements&action=edit&entity_type=placements&entity_id=%s', $placement_id ) ),
-				'name'           => $placement->get_title(),
-				'type'           => $placement->get_type() ?? 'unknown',
-				'hook_fired'     => false,
-				'backend_checks' => [],
-				'output_mode'    => 'not_processed',
-				'item'           => null,
-				'skip_reason'    => null,
-				'public_id'      => $placement->get_public_id(),
-			] );
+			// Only build the initial log payload when debugging is on.
+			if ( RuntimeDebugger::is_active( 1 ) ) {
+				RuntimeDebugger::add_log_entry( $placement_id, [
+					'id'             => $placement_id,
+					'data'           => $placement,
+					'edit_url'       => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=placements&action=edit&entity_type=placements&entity_id=%s', $placement_id ) ),
+					'name'           => $placement->get_title(),
+					'type'           => $placement->get_type() ?? 'unknown',
+					'hook_fired'     => false,
+					'backend_checks' => [],
+					'output_mode'    => 'not_processed',
+					'item'           => null,
+					'skip_reason'    => null,
+					'public_id'      => $placement->get_public_id(),
+				] );
+			}
 			if ( $placement->get_type() === 'post_lists' ) {
 				$context = Plugin::get()->context;
 				// Post-list placements only runs on archive/search/home pages.
@@ -88,6 +97,67 @@ class AdPipelineProcessor {
 	}
 
 	/**
+	 * Bulk-primes the post + meta caches for everything the render loop resolves per placement.
+	 * The assigned Ad/Group, a Group's child ads, and image-ad attachments.
+	 *
+	 * @param Placement[] $placements
+	 */
+	private function warm_assigned_item_caches( array $placements ): void {
+		$item_ids = [];
+		foreach ( $placements as $placement ) {
+			// A placement that already failed backend validation never resolves its item.
+			if ( ! $placement->is_backend_valid ) {
+				continue;
+			}
+			$item_id = (int) $placement->get_meta( 'placement_item_id', 0 );
+			if ( $item_id > 0 ) {
+				$item_ids[] = $item_id;
+			}
+		}
+		$item_ids = array_values( array_unique( $item_ids ) );
+		if ( empty( $item_ids ) ) {
+			return;
+		}
+		_prime_post_caches( $item_ids, false, true );
+
+		// Group children - ads_with_weights is warm now for any group in $item_ids.
+		$child_ids = [];
+		foreach ( $item_ids as $item_id ) {
+			if ( get_post_type( $item_id ) !== Constants::POST_TYPE_GROUP ) {
+				continue;
+			}
+			$weights = get_post_meta( $item_id, Constants::META_PREFIX . 'ads_with_weights', true );
+			if ( is_array( $weights ) ) {
+				foreach ( array_keys( $weights ) as $child_id ) {
+					if ( (int) $child_id > 0 ) {
+						$child_ids[] = (int) $child_id;
+					}
+				}
+			}
+		}
+		$child_ids = array_values( array_unique( $child_ids ) );
+		if ( ! empty( $child_ids ) ) {
+			_prime_post_caches( $child_ids, false, true );
+		}
+
+		// Image attachments referenced by any ad we're about to render.
+		$attachment_ids = [];
+		foreach ( array_merge( $item_ids, $child_ids ) as $ad_id ) {
+			if ( get_post_type( $ad_id ) !== Constants::POST_TYPE_AD ) {
+				continue;
+			}
+			$image_id = (int) get_post_meta( $ad_id, Constants::META_PREFIX . 'image_id', true );
+			if ( $image_id > 0 ) {
+				$attachment_ids[] = $image_id;
+			}
+		}
+		$attachment_ids = array_values( array_unique( $attachment_ids ) );
+		if ( ! empty( $attachment_ids ) ) {
+			_prime_post_caches( $attachment_ids, false, true );
+		}
+	}
+
+	/**
 	 * Prepares the final output structure for a SINGLE processed placement.
 	 * Checks validity from placement & item and decides about the output path SSR/JS.
 	 *
@@ -101,9 +171,9 @@ class AdPipelineProcessor {
 
 		// Check, if the placement passed the backend checks.
 		if ( ! $placement->is_backend_valid ) {
-			$snapshot                            = RuntimeDebugger::build_snapshot( $placement );
-			$snapshot['execution']['status']     = 'skipped';
-			$snapshot['execution']['hook_fired'] = false;
+			$snapshot                             = RuntimeDebugger::build_snapshot( $placement );
+			$snapshot['execution']['status']      = 'skipped';
+			$snapshot['execution']['hook_fired']  = false;
 			$snapshot['execution']['skip_reason'] = $placement->skip_reason;
 			if ( $snapshot['payload'] ) {
 				$snapshot['payload']['skip_reason'] = $placement->skip_reason;
@@ -135,8 +205,8 @@ class AdPipelineProcessor {
 		$needs_js_before_filter = $needs_js;
 
 		// Gather reasons, why an item is forced into the JS rendering path.
-		$js_reasons             = [];
-		$reasons_before_filter  = [];
+		$js_reasons            = [];
+		$reasons_before_filter = [];
 		if ( RuntimeDebugger::is_active( 1 ) ) {
 			$js_reasons            = $this->_collect_js_reasons( $placement, $item, $is_item_valid );
 			$reasons_before_filter = array_keys( RuntimeDebugger::get_js_forcing_reasons() );
@@ -173,17 +243,33 @@ class AdPipelineProcessor {
 		if ( $needs_js ) {
 			$output_data['output_mode'] = 'js';
 			$config                     = $placement->frontend_config_data;
-			$config['item']             = $is_item_valid ? $item->frontend_config_data : null;
+			$config['item']             = $is_item_valid
+				? array_merge( $item->frontend_config_data, $placement->frontend_config_data['item'] ?? [] )
+				: null;
 
 			if ( $output_data['injection_rules'] !== null ) {
 				$config['injection_rules'] = $output_data['injection_rules'];
 			}
 
-			/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
-			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
+			// Guard at the call site so print_r() only runs when verbose debugging is active.
+			if ( RuntimeDebugger::is_active( 2 ) ) {
+				/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
+				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
+			}
 
-			// Privacy fallback (if the Privacy module is active) takes precedence over
-			// the general fallback - see Util::resolve_placement_fallback_entity().
+			// Above-the-fold LCP image: preload from <head> so the browser starts the download before the JS chain runs.
+			if (
+				$is_item_valid
+				&& $item instanceof Ad
+				&& ! empty( $config['item']['imageUrl'] )
+				&& ! ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json )
+				&& ! ConditionHelper::tree_contains_frontend_conditions( $item->conditions_json )
+				&& apply_filters( 'adpresso_placement_prioritise_lcp', false, $placement, $item )
+			) {
+				PerformanceOptimizer::add_preload_url( $config['item']['imageUrl'] );
+			}
+
+			// Privacy fallback (if the Privacy module is active) takes precedence over the general fallback.
 			$fallback_entity = Util::resolve_placement_fallback_entity( $placement );
 
 			if ( $fallback_entity ) {
@@ -194,11 +280,11 @@ class AdPipelineProcessor {
 			}
 
 			if ( ! $is_item_valid && empty( $config['fallback_item'] ) ) {
-				$reason                              = $item->skip_reason ?: 'Item invalid and no fallback.';
-				$placement->skip_reason              = $reason;
-				$snapshot                            = RuntimeDebugger::build_snapshot( $placement, $item );
-				$snapshot['execution']['status']     = 'skipped';
-				$snapshot['execution']['hook_fired'] = false;
+				$reason                               = $item->skip_reason ?: 'Item invalid and no fallback.';
+				$placement->skip_reason               = $reason;
+				$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
+				$snapshot['execution']['status']      = 'skipped';
+				$snapshot['execution']['hook_fired']  = false;
 				$snapshot['execution']['skip_reason'] = $reason;
 				if ( $snapshot['payload'] ) {
 					$snapshot['payload']['skip_reason'] = $reason;
@@ -239,9 +325,9 @@ class AdPipelineProcessor {
 			// SSR path
 			$inner_ssr_content = '';
 			$render_context    = [
-				'placement_id'  => $placement_id,
-				'placement'     => $placement,
-				'is_raw_output' => ! $placement->should_wrap(),
+				'placement_id'     => $placement_id,
+				'placement'        => $placement,
+				'is_raw_output'    => ! $placement->should_wrap(),
 				'is_inline_output' => $placement->is_inline_override,
 			];
 			if ( $is_item_valid ) {

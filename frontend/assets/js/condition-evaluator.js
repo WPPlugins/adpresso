@@ -312,18 +312,17 @@ window.AdPresso = window.AdPresso || {};
 	};
 
 	/**
-	 * Evaluates all conditions within a single group based on its inner_connector.
-	 * @param {object} groupNode - The group object {inner_connector, conditions}.
+	 * Evaluates all conditions within a single group.
+	 * @param {object} groupNode - The group object {conditions}.
+	 * @param {string} connector - 'AND' or 'OR', derived from the outer connector.
 	 * @param placementId
 	 * @param itemId
 	 * @returns {Promise<boolean>}
 	 */
-	const evaluateGroup = async ( groupNode, placementId, itemId ) => {
+	const evaluateGroup = async ( groupNode, connector, placementId, itemId ) => {
 		if ( !groupNode || !Array.isArray( groupNode.conditions ) || groupNode.conditions.length === 0 ) {
 			return true; // An empty group is considered true.
 		}
-
-		const connector = groupNode.inner_connector?.toUpperCase() || 'AND';
 
 		for ( const conditionNode of groupNode.conditions ) {
 			const result = await evaluateSingleCondition( conditionNode, placementId, itemId );
@@ -376,9 +375,12 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		const outerConnector = tree.outer_connector.toUpperCase();
+		// Inner connector is always the opposite of the outer one (see PHP
+		// ConditionEvaluator) - any stored per-group value is ignored.
+		const innerConnector = outerConnector === 'OR' ? 'AND' : 'OR';
 
 		for ( const groupNode of tree.groups ) {
-			const groupResult = await evaluateGroup( groupNode, placementId, itemId );
+			const groupResult = await evaluateGroup( groupNode, innerConnector, placementId, itemId );
 
 			if ( outerConnector === 'AND' && !groupResult ) {
 				return false; // For AND, the first failed group fails everything.
