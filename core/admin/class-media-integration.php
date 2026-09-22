@@ -30,7 +30,7 @@ class MediaIntegration {
 		add_filter( 'attachment_fields_to_edit', [ $this, 'add_used_in_ads_field' ], 10, 2 );
 		add_action( 'restrict_manage_posts', [ $this, 'add_media_library_filter_dropdown' ] );
 		add_filter( 'pre_get_posts', [ $this, 'filter_media_library_query' ] );
-		add_action( 'save_post', [ $this, 'mark_media_as_used' ], 10, 2 );
+		add_action( 'adpresso_ad_saved', [ $this, 'mark_media_as_used' ], 10, 2 );
 		add_filter( 'manage_upload_columns', [ $this, 'add_adpresso_usage_column_header' ] );
 		add_action( 'manage_media_custom_column', [ $this, 'render_adpresso_usage_column' ], 10, 2 );
 	}
@@ -69,22 +69,56 @@ class MediaIntegration {
 	}
 
 	/**
-	 * Marks an attachment as used by AdPresso.
+	 * Marks an ad's currently selected image as used by AdPresso, and un-marks
+	 * its previous image if the ad switched to a different one (and no other
+	 * ad still references the old one).
 	 *
-	 * @param int     $post_id The ID of the post being saved.
-	 * @param WP_Post $post    The post object.
+	 * Hooked to 'adpresso_ad_saved' (fired by AdRepository::save() after this
+	 * save's meta_data is fully persisted) rather than 'save_post' - see hooks().
+	 *
+	 * @param int $post_id           The ad's post ID.
+	 * @param int $previous_image_id The ad's image_id meta value before this save (0 if none/new ad).
 	 */
-	public function mark_media_as_used( int $post_id, WP_Post $post ): void {
-		if ( $post->post_type !== Constants::POST_TYPE_AD || get_post_meta( $post_id, Constants::META_PREFIX . 'ad_type', true ) !== 'image' ) {
-			return;
+	public function mark_media_as_used( int $post_id, int $previous_image_id = 0 ): void {
+		$is_image_ad = get_post_meta( $post_id, Constants::META_PREFIX . 'ad_type', true ) === 'image';
+		$image_id    = $is_image_ad ? (int) get_post_meta( $post_id, Constants::META_PREFIX . 'image_id', true ) : 0;
+
+		if ( $previous_image_id && $previous_image_id !== $image_id && ! $this->is_image_used_by_another_ad( $previous_image_id, $post_id ) ) {
+			delete_post_meta( $previous_image_id, self::META_KEY );
 		}
 
-		// Hole die ID des verknüpften Bildes
-		$image_id = get_post_meta( $post_id, Constants::META_PREFIX . 'image_id', true );
 		if ( $image_id ) {
-			// Setze das Flag in der Datenbank
 			update_post_meta( $image_id, self::META_KEY, 1 );
 		}
+	}
+
+	/**
+	 * Whether an attachment is still referenced as the image of some OTHER
+	 * image-type ad - used before un-marking an ad's previous image, so a
+	 * shared image doesn't get incorrectly un-flagged while still in use
+	 * elsewhere.
+	 *
+	 * @param int $image_id       The attachment ID to check.
+	 * @param int $excluding_ad_id The ad ID to exclude from the check (the one currently being saved).
+	 *
+	 * @return bool
+	 */
+	private function is_image_used_by_another_ad( int $image_id, int $excluding_ad_id ): bool {
+		$others = get_posts( [
+			'post_type'      => Constants::POST_TYPE_AD,
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'post__not_in'   => [ $excluding_ad_id ],
+			'meta_query'     => [
+				'relation' => 'AND',
+				[ 'key' => Constants::META_PREFIX . 'ad_type', 'value' => 'image' ],
+				[ 'key' => Constants::META_PREFIX . 'image_id', 'value' => $image_id ],
+			],
+		] );
+
+		return ! empty( $others );
 	}
 
 	/**
@@ -131,7 +165,7 @@ class MediaIntegration {
 	 * @param WP_Query $query The WP_Query instance (passed by reference).
 	 */
 	public function filter_media_library_query( WP_Query $query ): void {
-		if ( ! $query->is_admin || ! $query->is_main_query() || $query->get( 'post_type' ) !== 'attachment' ) {
+		if ( ! is_admin() || ! $query->is_main_query() || $query->get( 'post_type' ) !== 'attachment' ) {
 			return;
 		}
 		$filter_value = Params::get()->getString( 'adpresso_filter', '' );

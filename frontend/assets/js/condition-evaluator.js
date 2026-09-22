@@ -31,25 +31,31 @@ window.AdPresso = window.AdPresso || {};
 	storeInitialExternalReferrer();
 
 	/**
+	 * Derives the external referrer from document.referrer for the current page load only,
+	 * without touching storage - '' if there is no referrer or it's internal.
+	 */
+	function getLiveExternalReferrer() {
+		const referrer = document.referrer;
+		if ( !referrer ) {
+			return '';
+		}
+		try {
+			const referrerHostname = new URL( referrer ).hostname;
+			if ( referrerHostname !== window.location.hostname ) {
+				return referrer;
+			}
+		} catch ( e ) {
+
+		}
+		return '';
+	}
+
+	/**
 	 * Save the initial external referrer in sessionStorage. Gate on privacy consent.
 	 */
 	function storeInitialExternalReferrer() {
 		if ( sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY ) === null ) {
-			const referrer = document.referrer;
-			let externalReferrer = '';
-
-			if ( referrer ) {
-				try {
-					const referrerHostname = new URL( referrer ).hostname;
-					if ( referrerHostname !== window.location.hostname ) {
-						externalReferrer = referrer;
-					}
-				} catch ( e ) {
-
-				}
-			}
-
-			writeReferrerWhenConsentAllows( externalReferrer );
+			writeReferrerWhenConsentAllows( getLiveExternalReferrer() );
 		}
 	}
 
@@ -239,7 +245,10 @@ window.AdPresso = window.AdPresso || {};
 	};
 
 	AdPresso.jsConditionCheckers.referrer_url = function ( operator, valueToMatch, cache, placementId, itemId ) {
-		const storedReferrer = sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY );
+		// sessionStorage only gets written once consent allows it (see storeInitialExternalReferrer).
+		// Without a stored value (no consent yet, or declined), fall back to a live, unstored check so the condition still works on the current page load
+		const persisted     = sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY );
+		const storedReferrer = persisted !== null ? persisted : getLiveExternalReferrer();
 		if ( IS_DEBUG_MODE ) {
 			console.log( 'AdPresso referrer URL check. Stored Referrer: ' + storedReferrer );
 		}

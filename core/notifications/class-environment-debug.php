@@ -74,6 +74,7 @@ class Environments_Debug {
 			'COMPRESS_CSS',
 			'WP_ENVIRONMENT_TYPE',
 			'WP_DEVELOPMENT_MODE',
+			'ADPRESSO_ALLOW_PHP_EVAL',
 		];
 
 		$data = [];
@@ -99,7 +100,8 @@ class Environments_Debug {
 				( $const === 'WP_DEBUG_DISPLAY' && $value === 'true' ) ||
 				( $const === 'SCRIPT_DEBUG' && $value === 'true' ) ||
 				( $const === 'WP_ENVIRONMENT_TYPE' && $value !== 'production' ) ||
-				( $const === 'WP_CACHE' && $value === 'false' )
+				( $const === 'WP_CACHE' && $value === 'false' ) ||
+				( $const === 'ADPRESSO_ALLOW_PHP_EVAL' && $value === 'true' )
 			) {
 				$warning = true;
 			}

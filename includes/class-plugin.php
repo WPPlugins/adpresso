@@ -12,6 +12,7 @@ use AdPresso\Admin\Ajax\GlobalSearchHandler;
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
 use AdPresso\Admin\Group_Metaboxes_Orchestrator;
 use AdPresso\Admin\MediaIntegration;
+use AdPresso\Admin\PageAdSettings;
 use AdPresso\Admin\Placement_Metaboxes_Orchestrator;
 use AdPresso\Admin\Screens\SettingsPage;
 use AdPresso\Admin\Settings\Tabs\AdblockerTab;
@@ -35,6 +36,9 @@ use AdPresso\Conditions\PageTemplateCondition;
 use AdPresso\Conditions\ParentPageCondition;
 use AdPresso\Conditions\Post_Condition;
 use AdPresso\Conditions\Post_Type_Condition;
+use AdPresso\Conditions\Published_Date_Condition;
+use AdPresso\Conditions\Taxonomy_Condition;
+use AdPresso\Conditions\TaxonomyArchiveCondition;
 use AdPresso\Core\Assets;
 use AdPresso\Core\PerformanceOptimizer;
 use AdPresso\Core\Blocks\AdInserterBlock;
@@ -138,6 +142,8 @@ class Plugin {
 		} else {
 			$this->load_frontend_integrations();
 		}
+		// must run during REST requests too
+		$this->hook( MediaIntegration::class );
 		ModuleManager::register_all_ui();
 		$this->hook( AdInserterBlock::class );
 
@@ -155,10 +161,11 @@ class Plugin {
 
 		// Frontend rendering logic
 		$this->hook( Injector::class, true );
-		$this->hook( Assets::class, true );
 		$this->hook( A2ShortcodeTakeover::class );
 
 		do_action( 'adpresso_load_integrations' );
+
+		$this->hook( Assets::class, true );
 	}
 
 	/**
@@ -172,7 +179,7 @@ class Plugin {
 		$this->hook( Placement_Metaboxes_Orchestrator::class );
 		$this->hook( Group_Metaboxes_Orchestrator::class );
 		$this->hook( Ad_Metaboxes_Orchestrator::class );
-		$this->hook( MediaIntegration::class );
+		$this->hook( PageAdSettings::class );
 		$this->hook( ImportExportManager::class, true );
 		$this->hook( AdminNotices::class );
 		$this->hook( UninstallWarning::class );
@@ -222,14 +229,65 @@ class Plugin {
 		$registry->register_condition( new Author_Condition() );
 		$registry->register_condition( new BrowserLanguageCondition() );
 		$registry->register_condition( new Content_Age_Condition() );
+		$registry->register_condition( new Published_Date_Condition() );
 		$registry->register_condition( new Post_Condition() );
 		$registry->register_condition( new GeneralPageTypeCondition() );
+		$registry->register_condition( new TaxonomyArchiveCondition() );
 		$registry->register_condition( new Post_Type_Condition() );
 		$registry->register_condition( new ParentPageCondition() );
 		$registry->register_condition( new PageTemplateCondition() );
 
 		$registry->register_condition( new DeviceCondition() );
+		$registry->register_condition( new Taxonomy_Condition( 'category', 'category', __( 'Category', 'adpresso' ), __( 'Meta', 'adpresso' ) ) );
+		$registry->register_condition( new Taxonomy_Condition( 'post_tag', 'post_tag', __( 'Tag', 'adpresso' ), __( 'Meta', 'adpresso' ) ) );
 		do_action( 'adpresso_register_conditions', $registry );
+
+		// Custom taxonomies need to be registered late on `init` so third-party taxonomies registered on `init` themselves already exist.
+		if ( did_action( 'init' ) ) {
+			$this->register_custom_taxonomy_conditions( $registry );
+		} else {
+			add_action(
+				'init',
+				function () use ( $registry ) {
+					$this->register_custom_taxonomy_conditions( $registry );
+				},
+				100
+			);
+		}
+	}
+
+	/**
+	 * Registers one Taxonomy_Condition per public custom taxonomy.
+	 *
+	 * @param Condition_Registry $registry The condition registry to register into.
+	 *
+	 * @return void
+	 */
+	protected function register_custom_taxonomy_conditions( Condition_Registry $registry ): void {
+		$taxonomies = get_taxonomies(
+			[
+				'public'             => true,
+				'publicly_queryable' => true,
+			],
+			'objects'
+		);
+
+		$excluded = array_merge( [ 'category', 'post_tag' ], (array) apply_filters( 'adpresso_condition_taxonomy_excluded_taxonomies', [] ) );
+
+		foreach ( $taxonomies as $taxonomy ) {
+			if ( in_array( $taxonomy->name, $excluded, true ) ) {
+				continue;
+			}
+
+			$registry->register_condition(
+				new Taxonomy_Condition(
+					$taxonomy->name,
+					'taxonomy_' . $taxonomy->name,
+					$taxonomy->labels->name,
+					__( 'Taxonomies', 'adpresso' )
+				)
+			);
+		}
 	}
 
 	/**

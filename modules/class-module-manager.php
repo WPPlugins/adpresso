@@ -76,28 +76,49 @@ class ModuleManager {
 				$one_active = true;
 				if ( is_callable( $module['loader'] ) ) {
 					call_user_func( $module['loader'] );
-					NotificationManager::get()->register(
-						'adpresso-module-' . $id,
-						sprintf( '%s is enabled', $module['label']),
-						[
-							'location' => 'admin_bar',
-							'context'  => 'adpresso-modules-root',
-						]
-					);
+					self::notify_module_active( $id, $module );
 				}
 			}
 		}
 		if ( $one_active ) {
-			NotificationManager::get()->register(
-				'adpresso-modules-root',
-				__('Modules', 'adpresso'),
-				[
-					'location' => 'admin_bar',
-					'context'  => 'null',
-				]
-			);
+			self::notify_modules_root();
 		}
 		do_action( 'adpresso_load_active_modules' );
+	}
+
+	/**
+	 * Admin-bar notice that a given module loaded successfully.
+	 *
+	 * @param string $id
+	 * @param array  $module
+	 *
+	 * @return void
+	 */
+	private static function notify_module_active( string $id, array $module ): void {
+		NotificationManager::get()->register(
+			'adpresso-module-' . $id,
+			sprintf( '%s is enabled', $module['label'] ),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-modules-root',
+			]
+		);
+	}
+
+	/**
+	 * Admin-bar parent notice, shown once when at least one module is active.
+	 *
+	 * @return void
+	 */
+	private static function notify_modules_root(): void {
+		NotificationManager::get()->register(
+			'adpresso-modules-root',
+			__( 'Modules', 'adpresso' ),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'null',
+			]
+		);
 	}
 
 	/**

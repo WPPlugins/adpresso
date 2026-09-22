@@ -192,11 +192,12 @@ class PlacementRepository {
 	/**
 	 * Get all placements by type.
 	 *
-	 * @param string|string[] $types One or multiple placement types to filter by.
+	 * @param string|string[] $types        One or multiple placement types to filter by.
+	 * @param bool            $process_data Whether to run full backend processing (conditions, scheduling, ...) on each match.
 	 *
-	 * @return Placement[] Array of processed Placement objects that match the specified types.
+	 * @return Placement[] Array of Placement objects that match the specified types.
 	 */
-	public function get_by_type( string|array $types ): array {
+	public function get_by_type( string|array $types, bool $process_data = true ): array {
 		$query = new WP_Query( [
 			'post_type'      => Constants::POST_TYPE_PLACEMENT,
 			'post_status'    => 'publish',
@@ -217,7 +218,7 @@ class PlacementRepository {
 			return [];
 		}
 
-		$placements = array_map( [ $this, 'get' ], $query->posts );
+		$placements = array_map( fn( $id ) => $this->get( $id, $process_data ), $query->posts );
 
 		return array_filter( $placements );
 	}

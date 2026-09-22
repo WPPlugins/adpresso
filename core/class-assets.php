@@ -87,100 +87,6 @@ final class Assets {
 		if ( current_user_can( adpresso_get_capability() ) ) {
 			$this->enqueue_script( 'adminbar' );
 		}
-
-		if ( Util::pro_class_available( ProPlugin::class ) ) {
-			// Per-feature helpers: enqueue each only for a page whose resolved placements actually use it.
-			$this->enqueue_pro_frontend_extras();
-
-			// Only load popup script, when there are popup placements.
-			if ( $this->has_popup_placement() ) {
-				$this->enqueue_script( 'popup-placement' );
-			}
-
-			// Only load background script, when there are popup placements.
-			if ( $this->has_js_background_placement() ) {
-				$this->enqueue_script( 'background-placement' );
-			}
-		}
-	}
-
-	/**
-	 * Enqueues the four Pro per-feature front-end helpers.
-	 * Group refresh, display-once, the custom-position engine, the max-impressions condition checker
-	 * Only for pages whose resolved pipeline output actually needs them.
-	 */
-	private function enqueue_pro_frontend_extras(): void {
-		$needs_refresh       = false;
-		$needs_display_once  = false;
-		$needs_custom_engine = false;
-		$needs_max_impr      = false;
-
-		foreach ( Runtime::get_processed_data() as $data ) {
-			if ( ( $data['output_mode'] ?? '' ) !== 'js' ) {
-				continue;
-			}
-			$config = $data['config'] ?? [];
-			$item   = $config['item'] ?? [];
-
-			if ( ! empty( $item['refresh_config']['enabled'] ) ) {
-				$needs_refresh = true;
-			}
-
-			if ( ! empty( $item['display_only_once'] ) ) {
-				$needs_display_once = true;
-			} else {
-				foreach ( $item['ads'] ?? [] as $child ) {
-					if ( ! empty( $child['display_only_once'] ) ) {
-						$needs_display_once = true;
-						break;
-					}
-				}
-			}
-
-			$type = $config['placement_type'] ?? '';
-			if ( 'post_lists' === $type || 'custom_position' === $type || ! empty( $config['injection_rules']['is_custom_position'] ) ) {
-				$needs_custom_engine = true;
-			}
-
-			if ( $this->config_uses_max_impressions( $config ) ) {
-				$needs_max_impr = true;
-			}
-		}
-
-		if ( $needs_refresh ) {
-			$this->enqueue_script( 'group-refresh' );
-		}
-		if ( $needs_display_once ) {
-			$this->enqueue_script( 'display-once' );
-		}
-		if ( $needs_custom_engine ) {
-			$this->enqueue_script( 'custom-position' );
-		}
-		if ( $needs_max_impr ) {
-			$this->enqueue_script( 'max-impressions-condition' );
-		}
-	}
-
-	/**
-	 * Whether any condition tree reachable from a JS placement's config (placement,
-	 * item, or group child) carries a max_impressions condition.
-	 */
-	private function config_uses_max_impressions( array $config ): bool {
-		$trees = [
-			$config['placement_conditions_json'] ?? '',
-			$config['item_conditions_json'] ?? '',
-			$config['item']['conditions_json'] ?? '',
-		];
-		foreach ( $config['item']['ads'] ?? [] as $child ) {
-			$trees[] = $child['conditions_json'] ?? '';
-		}
-		foreach ( $trees as $tree ) {
-			if ( is_string( $tree ) && str_contains( $tree, 'max_impressions' ) ) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -205,36 +111,6 @@ final class Assets {
 		foreach ( [ 'rendering-pipeline', 'condition-evaluator', 'scheduling-check', 'placement-controller', 'impression-capping' ] as $handle ) {
 			wp_enqueue_script( 'adpresso-' . $handle );
 		}
-	}
-
-	/**
-	 * Whether the pipeline resolved at least one Popup-type placement for the current page.
-	 *
-	 * @return bool
-	 */
-	private function has_popup_placement(): bool {
-		foreach ( Runtime::get_processed_data() as $data ) {
-			if ( ( $data['config']['placement_type'] ?? null ) === 'popup' ) {
-				return true;
-			}
-		}
-
-		return false;
-	}
-
-	/**
-	 * Whether the pipeline resolved at least one JS-mode Background placement.
-	 *
-	 * @return bool
-	 */
-	private function has_js_background_placement(): bool {
-		foreach ( Runtime::get_processed_data() as $data ) {
-			if ( ( $data['config']['placement_type'] ?? null ) === 'background' && ( $data['output_mode'] ?? null ) === 'js' ) {
-				return true;
-			}
-		}
-
-		return false;
 	}
 
 	/**
@@ -336,51 +212,6 @@ final class Assets {
 
 		// --- Admin Styles ---
 		$this->register_style( 'backend', 'admin/assets/styles/build/admin-styles.css' );
-
-		if ( Util::pro_class_available( ProPlugin::class ) ) {
-			$this->register_script(
-				'group-refresh',
-				'pro/core/groups/assets/js/group-refresh.js',
-				[ 'adpresso-main-frontend' ],
-				ADPRESSO_VERSION,
-				true
-			);
-			$this->register_script(
-				'display-once',
-				'pro/core/ads/assets/js/display-once.js',
-				[ 'adpresso-main-frontend' ],
-				ADPRESSO_VERSION,
-				true
-			);
-			$this->register_script(
-				'custom-position',
-				'pro/core/placements/assets/js/custom-position.js',
-				[ 'adpresso-main-frontend' ],
-				ADPRESSO_VERSION,
-				true
-			);
-			$this->register_script(
-				'popup-placement',
-				'pro/core/placements/assets/js/popup-placement.js',
-				[ 'adpresso-rendering-pipeline' ],
-				ADPRESSO_VERSION,
-				true
-			);
-			$this->register_script(
-				'background-placement',
-				'pro/core/placements/assets/js/background-placement.js',
-				[ 'adpresso-rendering-pipeline' ],
-				ADPRESSO_VERSION,
-				true
-			);
-			$this->register_script(
-				'max-impressions-condition',
-				'pro/core/conditions/assets/js/max-impressions-condition.js',
-				[ 'adpresso-condition-evaluator', 'adpresso-impression-capping' ],
-				ADPRESSO_VERSION,
-				true
-			);
-		}
 	}
 
 	/**

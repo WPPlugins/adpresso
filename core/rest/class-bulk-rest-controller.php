@@ -93,16 +93,41 @@ class BulkActionsController {
 					'callback'            => [ $this, 'empty_trash' ],
 					'permission_callback' => [ $this, 'permissions_check' ],
 					'args'                => [
-						'entity_type' => [
+						'entity_type'  => [
 							'required'          => true,
 							'validate_callback' => function( $param ) use ( $post_types ) {
 								return array_key_exists( $param, $post_types );
+							},
+						],
+						'delete_media' => [
+							'type'              => 'array',
+							'items'             => [ 'type' => 'integer' ],
+							'default'           => [],
+							'sanitize_callback' => function( $param ) {
+								return array_map( 'absint', (array) $param );
 							},
 						],
 					],
 				],
 			] );
 		}
+
+		// Registered once (not per entity type, unlike the routes above)
+		register_rest_route( $this->namespace, '/(?P<entity_type>[a-z_]+)/orphaned-media', [
+			[
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'get_orphaned_media_for_trash' ],
+				'permission_callback' => [ $this, 'permissions_check' ],
+				'args'                => [
+					'entity_type' => [
+						'required'          => true,
+						'validate_callback' => function( $param ) use ( $post_types ) {
+							return array_key_exists( $param, $post_types );
+						},
+					],
+				],
+			],
+		] );
 	}
 
 	/**
@@ -247,10 +272,122 @@ class BulkActionsController {
 			}
 		}
 
+		$media_ids           = (array) $request->get_param( 'delete_media' );
+		$deleted_media_count = 0;
+		if ( $entity_type_slug === 'ads' ) {
+			foreach ( $media_ids as $media_id ) {
+				if ( $media_id && $this->attachment_is_orphaned( (int) $media_id ) ) {
+					wp_delete_attachment( (int) $media_id, true );
+					$deleted_media_count++;
+				}
+			}
+		}
+
 		return new WP_REST_Response( [
-			'success'       => true,
-			'deleted_count' => $count,
-			'message'       => sprintf( '%d items permanently deleted.', $count ),
+			'success'             => true,
+			'deleted_count'       => $count,
+			'deleted_media_count' => $deleted_media_count,
+			'message'             => sprintf( '%d items permanently deleted.', $count ),
 		], 200 );
+	}
+
+	/**
+	 * Lists image attachments that would become orphaned (used by nothing else)
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function get_orphaned_media_for_trash( WP_REST_Request $request ): WP_REST_Response {
+		if ( $request->get_param( 'entity_type' ) !== 'ads' ) {
+			return new WP_REST_Response( [], 200 );
+		}
+
+		$trashed_ad_ids = get_posts( [
+			'post_type'      => Constants::POST_TYPE_AD,
+			'post_status'    => 'trash',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+		] );
+
+		if ( empty( $trashed_ad_ids ) ) {
+			return new WP_REST_Response( [], 200 );
+		}
+
+		$candidate_image_ids = [];
+		foreach ( $trashed_ad_ids as $ad_id ) {
+			if ( get_post_meta( $ad_id, Constants::META_PREFIX . 'ad_type', true ) !== 'image' ) {
+				continue;
+			}
+			$image_id = (int) get_post_meta( $ad_id, Constants::META_PREFIX . 'image_id', true );
+			if ( $image_id ) {
+				$candidate_image_ids[ $image_id ] = true; // de-duped: multiple trashed ads can share one image
+			}
+		}
+
+		$orphaned = [];
+		foreach ( array_keys( $candidate_image_ids ) as $image_id ) {
+			$attachment = get_post( $image_id );
+			if ( ! $attachment || $attachment->post_parent ) {
+				continue; // already gone, or attached to some other post - not something we'd be orphaning
+			}
+
+			// "Still used" only counts ads OUTSIDE this trashed batch - every ad
+			// in the batch is about to disappear together regardless.
+			$still_used_elsewhere = get_posts( [
+				'post_type'      => Constants::POST_TYPE_AD,
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'post__not_in'   => $trashed_ad_ids,
+				'meta_query'     => [
+					'relation' => 'AND',
+					[ 'key' => Constants::META_PREFIX . 'ad_type', 'value' => 'image' ],
+					[ 'key' => Constants::META_PREFIX . 'image_id', 'value' => $image_id ],
+				],
+			] );
+			if ( ! empty( $still_used_elsewhere ) ) {
+				continue;
+			}
+
+			$orphaned[] = [
+				'id'    => $image_id,
+				'title' => get_the_title( $image_id ) ?: basename( (string) get_attached_file( $image_id ) ),
+			];
+		}
+
+		return new WP_REST_Response( $orphaned, 200 );
+	}
+
+	/**
+	 * Whether an attachment is a still-existing, unattached image no longer
+	 * referenced by any image-type ad - used right before actually deleting it,
+	 * to re-verify nothing changed since an earlier /orphaned-media preview.
+	 *
+	 * @param int $attachment_id
+	 *
+	 * @return bool
+	 */
+	private function attachment_is_orphaned( int $attachment_id ): bool {
+		$attachment = get_post( $attachment_id );
+		if ( ! $attachment || $attachment->post_type !== 'attachment' || $attachment->post_parent ) {
+			return false;
+		}
+
+		$still_used = get_posts( [
+			'post_type'      => Constants::POST_TYPE_AD,
+			'post_status'    => 'any',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'meta_query'     => [
+				'relation' => 'AND',
+				[ 'key' => Constants::META_PREFIX . 'ad_type', 'value' => 'image' ],
+				[ 'key' => Constants::META_PREFIX . 'image_id', 'value' => $attachment_id ],
+			],
+		] );
+
+		return empty( $still_used );
 	}
 }

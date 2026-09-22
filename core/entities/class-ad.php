@@ -209,11 +209,13 @@ class Ad extends Entity {
 	 * Prepares the entity's data for a REST API response.
 	 * Extends the base method from the Entity class to add Ad-specific data.
 	 *
+	 * @param bool $include_edit_only_data
+	 *
 	 * @return array The prepared data array for the REST response.
 	 */
-	public function prepare_for_rest_response(): array {
+	public function prepare_for_rest_response( bool $include_edit_only_data = true ): array {
 		add_filter( 'adpresso_ad_metabox_classes', [ $this, 'remove_section_from_ad_type' ] );
-		$data        = parent::prepare_for_rest_response();
+		$data        = parent::prepare_for_rest_response( $include_edit_only_data );
 		$type_object = $this->get_type_object();
 		$id          = $this->get_id();
 

@@ -280,10 +280,12 @@ class Group extends Entity {
 	 * Prepares the entity's data for a REST API response.
 	 * Extends the base method from the Entity class to add Group-specific data.
 	 *
+	 * @param bool $include_edit_only_data See Entity::prepare_for_rest_response().
+	 *
 	 * @return array The prepared data array for the REST response.
 	 */
-	public function prepare_for_rest_response(): array {
-		$data        = parent::prepare_for_rest_response();
+	public function prepare_for_rest_response( bool $include_edit_only_data = true ): array {
+		$data        = parent::prepare_for_rest_response( $include_edit_only_data );
 		$visible_ads = (int) ( $this->get_meta( 'visible_ads', 0 ) );
 		$data['type']      = match ( true ) {
 			$visible_ads === 1 => __( 'Single Ad', 'adpresso' ),

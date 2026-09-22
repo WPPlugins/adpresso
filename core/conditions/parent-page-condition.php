@@ -58,8 +58,8 @@ class ParentPageCondition extends AbstractCondition {
 	 */
 	public function get_supported_operators(): array {
 		return [
-			'is'     => __( 'is child of', 'adpresso' ),
-			'is_not' => __( 'is not child of', 'adpresso' ),
+			'is'     => __( 'is', 'adpresso' ),
+			'is_not' => __( 'is not', 'adpresso' ),
 		];
 	}
 

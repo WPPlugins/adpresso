@@ -8,6 +8,8 @@
 
 namespace AdPresso\Installation;
 
+use AdPresso\Admin\MediaIntegration;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -109,18 +111,21 @@ class Uninstall {
 	 */
 	private function uninstall(): void {
 		// Never delete data a still-active sibling AdPresso installation needs.
-		// This check applies regardless of the "keep data" toggle below.
+		// This check applies regardless of either "keep" toggle below.
 		if ( $this->sibling_plugin_is_active() ) {
 			return;
 		}
 
-		if ( self::keep_data_is_enabled() ) {
-			return;
+		// Independent toggles - a user can keep ad setup data but still want media cleaned up, or the other way round.
+		if ( ! self::keep_data_is_enabled() ) {
+			$this->delete_tables();
+			$this->delete_post_types();
+			$this->delete_options();
 		}
 
-		$this->delete_tables();
-		$this->delete_post_types();
-		$this->delete_options();
+		if ( ! self::keep_media_is_enabled() ) {
+			$this->delete_media();
+		}
 
 		wp_cache_flush();
 	}
@@ -135,6 +140,21 @@ class Uninstall {
 
 		if ( is_array( $general_settings ) && isset( $general_settings['uninstall_keep_data'] ) ) {
 			return (bool) $general_settings['uninstall_keep_data'];
+		}
+
+		return true;
+	}
+
+	/**
+	 * Reads the "Keep Assigned Media" toggle - defaults to true
+	 *
+	 * @return bool
+	 */
+	public static function keep_media_is_enabled(): bool {
+		$general_settings = get_option( 'adpresso_settings_general', false );
+
+		if ( is_array( $general_settings ) && isset( $general_settings['uninstall_keep_media'] ) ) {
+			return (bool) $general_settings['uninstall_keep_media'];
 		}
 
 		return true;
@@ -214,6 +234,26 @@ class Uninstall {
 					wp_delete_post( $post_id, true );
 				}
 			}
+		}
+	}
+
+	/**
+	 * Removes media items marked as used by AdPresso (MediaIntegration::META_KEY) that aren't attached to anything else (post_parent = 0)
+	 *
+	 * @return void
+	 */
+	private function delete_media(): void {
+		$attachment_ids = get_posts( [
+			'post_type'      => 'attachment',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'post_parent'    => 0,
+			'meta_key'       => MediaIntegration::META_KEY,
+		] );
+
+		foreach ( $attachment_ids as $attachment_id ) {
+			wp_delete_attachment( $attachment_id, true );
 		}
 	}
 

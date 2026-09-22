@@ -222,6 +222,32 @@ final class Util {
 	}
 
 	/**
+	 * Ad/Group/Placement item counts for the admin list table tabs - total excludes trash.
+	 *
+	 * @return array<string, array{total: int, trash: int}>
+	 */
+	public static function get_entity_status_counts(): array {
+		$post_types = [
+			'ads'        => Constants::POST_TYPE_AD,
+			'groups'     => Constants::POST_TYPE_GROUP,
+			'placements' => Constants::POST_TYPE_PLACEMENT,
+		];
+
+		$counts = [];
+		foreach ( $post_types as $key => $post_type ) {
+			$post_type_counts = wp_count_posts( $post_type );
+			$total            = (int) $post_type_counts->publish + (int) $post_type_counts->draft + (int) $post_type_counts->pending + (int) $post_type_counts->private + (int) $post_type_counts->future;
+
+			$counts[ $key ] = [
+				'total' => $total,
+				'trash' => (int) ( $post_type_counts->trash ?? 0 ),
+			];
+		}
+
+		return $counts;
+	}
+
+	/**
 	 * Get the modal entity URL.
 	 *
 	 * @param string $list_slug

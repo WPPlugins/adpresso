@@ -455,7 +455,7 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
  * @param {object} props - Component props.
  * @param {Array<object>} props.columns - The column configuration for visible columns.
  */
-const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, isAllSelected, handleSelectAll} ) => {
+const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, isAllSelected, isIndeterminate, isSelectingAll, handleSelectAll} ) => {
 	// State to manage which filter popover is currently open
 	const [activeFilterKey, setActiveFilterKey] = useState( null );
 	// State to store the DOM element to which the popover should be anchored
@@ -529,7 +529,11 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 		<thead>
 		<tr>
 			<th id="cb" className="manage-column column-cb check-column">
-				<Checkbox checked={isAllSelected} onChange={handleSelectAll}/>
+				{isSelectingAll ? (
+					<Spinner/>
+				) : (
+					<Checkbox checked={isAllSelected} indeterminate={isIndeterminate} onChange={handleSelectAll}/>
+				)}
 			</th>
 			{columns.map( col => {
 				const isSortable = col.sortable;
@@ -645,7 +649,7 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
  * Main DataTable Component
  * It now receives a 'columns' prop to determine which columns to render.
  */
-const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, filters, onFilterChange, loadTime, loadMoreRef, isFetchingMore, currentTab, selectedItems, setSelectedItems, onAction} ) => {
+const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, filters, onFilterChange, loadTime, loadMoreRef, isFetchingMore, currentTab, selectedItems, setSelectedItems, totalItems, isSelectingAll, onSelectAll, onAction} ) => {
 
 	if ( isLoading && items.length === 0 ) {
 		return (
@@ -661,14 +665,6 @@ const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, fi
 		.filter( c => !!filters[c.key] && (Array.isArray( filters[c.key] ) ? filters[c.key].length > 0 : String( filters[c.key] ).length > 0) )
 		.map( c => c.key );
 
-	const handleSelectAll = ( isChecked ) => {
-		if ( isChecked ) {
-			setSelectedItems( items.map( item => item.id ) );
-		} else {
-			setSelectedItems( [] );
-		}
-	};
-
 	const handleSelectRow = ( itemId, isChecked ) => {
 		setSelectedItems( prev => {
 			const newSelection = new Set( prev );
@@ -681,7 +677,14 @@ const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, fi
 		} );
 	};
 
-	const isAllSelected = items.length > 0 && selectedItems.length === items.length;
+	// Three-valued: 'none' / 'some' (indeterminate) / 'all' - based on the real
+	// total matching the current view, not just how many rows are loaded, so
+	// the header checkbox reflects a "select all matching" selection correctly
+	// even before every row has scrolled into view.
+	const selectionState = selectedItems.length === 0
+		? 'none'
+		: (totalItems > 0 && selectedItems.length >= totalItems ? 'all' : 'some');
+	const isAllSelected = selectionState === 'all';
 
 	return (
 		<>
@@ -693,7 +696,9 @@ const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, fi
 					filters={filters}
 					onFilterChange={onFilterChange}
 					isAllSelected={isAllSelected}
-					handleSelectAll={handleSelectAll}
+					isIndeterminate={selectionState === 'some'}
+					isSelectingAll={isSelectingAll}
+					handleSelectAll={onSelectAll}
 				/>
 				<tbody id="the-list">
 				{items.map( item => (

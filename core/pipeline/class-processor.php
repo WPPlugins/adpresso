@@ -373,7 +373,11 @@ class AdPipelineProcessor {
 				}
 			} else {
 				if ( RuntimeDebugger::is_active( 1 ) ) {
-					$reason                               = __( 'SSR rendering failed. Empty content.', 'adpresso' );
+					// Prefer the item's own, more specific reason over the generic message.
+					$reason = ( ! $is_item_valid && ! empty( $item->skip_reason ) )
+						? $item->skip_reason
+						: __( 'SSR rendering failed. Empty content.', 'adpresso' );
+
 					$placement->skip_reason               = $reason;
 					$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
 					$snapshot['execution']['status']      = 'skipped';

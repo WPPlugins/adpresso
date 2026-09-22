@@ -24,7 +24,8 @@ class FieldRenderer {
 		$wrapper_classes = [ 'adpresso-field-wrapper' ];
 		$dependency_json = wp_json_encode( $field['depends_on'] ?? '' );
 		if ( isset( $field['depends_on'] ) && is_array( $field['depends_on'] ) ) {
-			$wrapper_classes = array_merge( $wrapper_classes, self::check_dependency( $field ) );
+			$wrapper_classes[] = 'adpresso-field-wrapper__child';
+			$wrapper_classes   = array_merge( $wrapper_classes, self::check_dependency( $field ) );
 		}
 
 		if ( $type === 'callback' ) {

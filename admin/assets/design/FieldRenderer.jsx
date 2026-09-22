@@ -29,6 +29,7 @@ import Html5UploadField from './form-fields/Html5UploadField';
 import ColorPickerField from './form-fields/ColorPickerField';
 import LinkMaskingPreview from './components/LinkMaskingPreview';
 import SlotInfoField from './form-fields/SlotInfoField';
+import DateRangeConditionField from './form-fields/DateRangeConditionField';
 
 /**
 
@@ -167,8 +168,16 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 			return <SelectField field={field} value={value} variantClass={variantClass} onChange={handleChange}/>;
 
 		case 'checkbox': // replace checkboxes with toggles
-		case 'toggle':
-			return <ToggleField field={field} value={value} onChange={handleChange}/>;
+		case 'toggle': {
+			// A field can declare a 'warning_field' key naming a boolean the REST
+			// response computes per-instance (e.g. Group's 'refresh_policy_risk') -
+			// shown here the same way a validation error would be, reusing
+			// FieldControl's existing 'error' rendering rather than a new component.
+			const dynamicNotice = field.warning_field && entityData?.[field.warning_field]
+				? field.warning_message
+				: field.notice;
+			return <ToggleField field={{...field, notice: dynamicNotice}} value={value} onChange={handleChange}/>;
+		}
 
 		case 'textarea':
 			return <TextAreaField field={field} premium={field.premium} value={value} onChange={handleChange}/>;
@@ -284,6 +293,23 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 					value={currentValue}
 					onChange={handleMaxImpressionsChange}
 					showEnabledToggle={!!field.show_enabled_toggle}
+				/>
+			);
+		}
+
+		case 'date_range': {
+			const currentValue = value || field.default || {start: '', end: ''};
+
+			const handleDateRangeChange = ( subKey, newSubValue ) => {
+				const nextValue = {...currentValue, [subKey]: newSubValue};
+				onDataChange( field.id, nextValue, field.meta_key || null );
+			};
+
+			return renderWithWrapper(
+				<DateRangeConditionField
+					field={field}
+					value={currentValue}
+					onChange={handleDateRangeChange}
 				/>
 			);
 		}

@@ -50,7 +50,7 @@
 		border-width: 0.12em;
 	}
 
-	&[data-checked] {
+	&[data-checked], &[data-indeterminate] {
 		background-color: $color-primary;
 
 		.adpresso-checkbox-check {

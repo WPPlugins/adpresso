@@ -22,11 +22,14 @@ window.AdPresso = window.AdPresso || {};
 	const privacyConfig = {
 		consent_method:            'automatic',
 		tcf_purposes_personalized: [1, 3, 4],
-		tcf_purposes_npa:          [1],
+		tcf_purposes_npa:          [1, 2, 7, 9, 10],
+		tcf_npa_allow_legitimate_interest: false,
 		cookie_name:               'cookie_consent',
 		cookie_value_accepted:     'accepted',
 		cookie_value_partial:      'partial',
 		allow_npa_fallback:        true,
+		rcb_marketing_service_ids: [],
+		pixelmate_marketing_service_ids: [],
 		consent_timeout:           5000, // Timeout for getEffectiveConsentDetails
 		tcf_init_timeout:          3000, // shorter Timeout for the initial TCF API reply
 		...(window.adpressoData?.privacyConfig || {})
@@ -50,8 +53,7 @@ window.AdPresso = window.AdPresso || {};
 	/**
 	 * Update the internal consent state and fire an event.
 	 * Write to sessionStorage only for definitive states or 'unknown'.
-	 * A 'timeout' from getEffectiveConsentDetails should NOT overwrite sessionStorage
-	 * if a better state (e.g. from TCF or Cookie) is already present.
+	 * A 'timeout' from getEffectiveConsentDetails should NOT overwrite sessionStorage if a better state (e.g. from TCF or Cookie) is already present.
 	 */
 	function updateConsentState( newStatus, source, reason = '', tcfSpecificData = null, allowNPA = false ) {
 		const oldStatus = currentConsentDetails.status;
@@ -159,7 +161,17 @@ window.AdPresso = window.AdPresso || {};
 				const purposesNPA = privacyConfig.tcf_purposes_npa;
 
 				let hasAllPersonalizedPurposes = purposesPersonalized.every( p => tcData.purpose?.consents?.[p] === true );
-				let hasAllNPAPurposes = purposesNPA.every( p => tcData.purpose?.consents?.[p] === true );
+				// Purpose 1 (device storage) has no legitimate-interest basis under TCF and always requires actual consent.
+				// Purposes 2/7/9/10 optionally accept legitimate interest too, per tcf_npa_allow_legitimate_interest.
+				let hasAllNPAPurposes = purposesNPA.every( p => {
+					if ( tcData.purpose?.consents?.[p] === true ) {
+						return true;
+					}
+					if ( p === 1 || !privacyConfig.tcf_npa_allow_legitimate_interest ) {
+						return false;
+					}
+					return tcData.purpose?.legitimateInterests?.[p] === true;
+				} );
 
 				if ( hasAllPersonalizedPurposes ) {
 					updateConsentState( 'accepted', 'tcf', 'TCF: All required purposes consented.', tcData );
@@ -171,8 +183,6 @@ window.AdPresso = window.AdPresso || {};
 			}
 		};
 
-		// addEventListener() alone already invokes the callback once immediately with the
-		// current status - a separate getTCData() call (deprecated since TCF v2.2) is redundant.
 		window.__tcfapi( 'addEventListener', 2, tcfApiListenerCallback );
 
 		// Timeout for the TCF API to ensure we don't wait indefinitely.
@@ -245,8 +255,7 @@ window.AdPresso = window.AdPresso || {};
 
 	/**
 	 * A registry of checker functions for different plugins.
-	 * Each checker should return true if it found its plugin and set a state,
-	 * and false otherwise.
+	 * Each checker should return true if it found its plugin and set a state, and false otherwise.
 	 *
 	 * @returns {boolean}
 	 */
@@ -403,21 +412,74 @@ window.AdPresso = window.AdPresso || {};
 					console.log( 'AdPresso Privacy (Plugin): Real Cookie Banner detected.' );
 				}
 
-				let hasMarketingConsent = false;
-
-				try {
-					const marketingResult = window.consentApi.consentSync( 'marketing' );
-					hasMarketingConsent = !!( marketingResult && marketingResult.consentGiven );
-				} catch ( e ) {
+				// RCB tracks consent per individual service, not per category.
+				// A visitor can accept some "marketing" services and reject others.
+				const serviceIds = privacyConfig.rcb_marketing_service_ids;
+				if ( !Array.isArray( serviceIds ) || serviceIds.length === 0 ) {
 					if ( IS_DEBUG_MODE ) {
-						console.warn( 'AdPresso Privacy (RCB): Error checking consentSync', e );
+						console.warn( 'AdPresso Privacy (RCB): No Service ID configured - cannot reliably determine ad consent. Configure it under Privacy settings.' );
+					}
+					return false;
+				}
+
+				let hasConsent = false;
+
+				for ( const serviceId of serviceIds ) {
+					try {
+						const result = window.consentApi.consentSync( serviceId );
+						// `cookie` is only populated when a matching service was actually found -
+						// consentGiven alone can reportedly be true even without a match.
+						if ( result && result.cookie && result.consentGiven ) {
+							hasConsent = true;
+							break;
+						}
+					} catch ( e ) {
+						if ( IS_DEBUG_MODE ) {
+							console.warn( `AdPresso Privacy (RCB): Error checking consentSync for service "${serviceId}"`, e );
+						}
 					}
 				}
 
-				if ( hasMarketingConsent ) {
-					updateConsentState( 'accepted', 'plugin-rcb', 'Real Cookie Banner: "marketing" consent given.' );
+				if ( hasConsent ) {
+					updateConsentState( 'accepted', 'plugin-rcb', 'Real Cookie Banner: consent given for a configured service.' );
 				} else {
-					updateConsentState( 'rejected', 'plugin-rcb', 'Real Cookie Banner: No required consent given.' );
+					updateConsentState( 'rejected', 'plugin-rcb', 'Real Cookie Banner: No consent given for any configured service.' );
+				}
+
+				return true;
+			},
+			pixelmate:            () => {
+				if ( typeof window.pixelmateConsent === 'undefined' || typeof window.pixelmateConsent.services === 'undefined' ) {
+					return false;
+				}
+
+				if ( IS_DEBUG_MODE ) {
+					console.log( 'AdPresso Privacy (Plugin): DSGVO Pixelmate detected.' );
+				}
+
+				// Pixelmate tracks consent per individual service, not per category.
+				const serviceIds = privacyConfig.pixelmate_marketing_service_ids;
+				if ( !Array.isArray( serviceIds ) || serviceIds.length === 0 ) {
+					if ( IS_DEBUG_MODE ) {
+						console.warn( 'AdPresso Privacy (Pixelmate): No Service ID configured - cannot reliably determine ad consent. Configure it under Privacy settings.' );
+					}
+					return false;
+				}
+
+				const knownServices = window.pixelmateConfig?.activeServices || {};
+				let hasConsent = false;
+
+				for ( const serviceId of serviceIds ) {
+					if ( knownServices[serviceId] && window.pixelmateConsent.services[serviceId] ) {
+						hasConsent = true;
+						break;
+					}
+				}
+
+				if ( hasConsent ) {
+					updateConsentState( 'accepted', 'plugin-pixelmate', 'DSGVO Pixelmate: consent given for a configured service.' );
+				} else {
+					updateConsentState( 'rejected', 'plugin-pixelmate', 'DSGVO Pixelmate: No consent given for any configured service.' );
 				}
 
 				return true;
@@ -495,6 +557,12 @@ window.AdPresso = window.AdPresso || {};
 				if ( IS_DEBUG_MODE ) console.log( `AdPresso Privacy: RCB event "${eventName}" detected.` );
 				checkPluginConsent();
 			} );
+		} );
+
+		// DSGVO Pixelmate
+		document.addEventListener( 'pixelmate:consent', () => {
+			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Pixelmate event "pixelmate:consent" detected.' );
+			checkPluginConsent();
 		} );
 
 		// Polling as fallback

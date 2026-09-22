@@ -19,6 +19,9 @@ class Runtime {
 	/** @var array|null Result of the Pipeline [placement_id => data] */
 	private static ?array $processed_data = null;
 
+	/** @var array|null Cached result of check_global_settings(), set once per request. */
+	private static ?array $global_checks = null;
+
 	/** @var bool True if the processor has already been executed. */
 	public static bool $processor_executed = false;
 
@@ -66,6 +69,7 @@ class Runtime {
 		self::$processor_executed = false;
 		self::$has_js_placements  = false;
 		self::$label_css_added    = false;
+		self::$global_checks      = null;
 	}
 
 	/**
@@ -117,6 +121,12 @@ class Runtime {
 ////			$disabled  = true;
 ////			$disable_reason = __( 'Ads disabled for the current IP address via settings.', 'adpresso' );
 			}
+		}
+
+		// Independent of the "Activate Ads" settings group above
+		if ( ! $disabled && ( Plugin::get()->context['is_singular'] ?? false ) && self::is_current_post_ads_disabled() ) {
+			$disabled       = true;
+			$disable_reason = __( 'Ads disabled on this specific page/post.', 'adpresso' );
 		}
 
 		/**
@@ -241,6 +251,21 @@ class Runtime {
 	}
 
 	/**
+	 * Whether ads have been disabled for the current singular post/page via its own "Disable ads on this page" checkbox.
+	 *
+	 * @return bool
+	 */
+	private static function is_current_post_ads_disabled(): bool {
+		$post_id = Plugin::get()->context['queried_object_id'] ?? 0;
+
+		if ( empty( $post_id ) ) {
+			return false;
+		}
+
+		return get_post_meta( $post_id, Constants::META_PREFIX . 'disable_ads', true ) === '1';
+	}
+
+	/**
 	 * Executes the AdPipelineProcessor, if not already done.
 	 *
 	 * Is triggered by the “wp” hook.
@@ -253,6 +278,7 @@ class Runtime {
 		self::$processed_data    = [];
 		self::$has_js_placements = false;
 		$global_checks           = self::check_global_settings();
+		self::$global_checks     = $global_checks;
 
 		if ( $global_checks['is_globally_disabled'] ) {
 			if ( RuntimeDebugger::is_active( 1 ) ) {
@@ -294,10 +320,39 @@ class Runtime {
 	 */
 	public static function get_processed_data(): array {
 		if ( ! self::$processor_executed ) {
+			// Refuse to run (and don't mark as done) before the 'wp' hook has fired.
+			if ( ! did_action( 'wp' ) ) {
+				return self::$processed_data ?? [];
+			}
 			self::maybe_execute_processor(); // Emergency-Call
 		}
 
 		return self::$processed_data ?? [];
+	}
+
+	/**
+	 * Whether ads are globally disabled for the current request (settings-group
+	 * checks in check_global_settings(), including the per-page/post toggle).
+	 * Shortcode/block/manual-placement rendering doesn't go through
+	 * AdPipelineProcessor, so it must consult this explicitly instead of relying
+	 * on an empty get_processed_data() the way placement-type rendering does.
+	 */
+	public static function is_globally_disabled(): bool {
+		if ( ! self::$processor_executed ) {
+			if ( ! did_action( 'wp' ) ) {
+				return false;
+			}
+			self::maybe_execute_processor(); // Emergency-Call
+		}
+
+		return self::$global_checks['is_globally_disabled'] ?? false;
+	}
+
+	/**
+	 * The human-readable reason behind is_globally_disabled(), for debug logging.
+	 */
+	public static function get_global_disable_reason(): string {
+		return self::$global_checks['global_disable_reason'] ?? '';
 	}
 
 	/**

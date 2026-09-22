@@ -72,13 +72,16 @@ final class GroupController extends AbstractEntityController {
 			] );
 		}
 
+		_prime_post_caches( wp_list_pluck( $query->posts, 'ID' ), false, true );
+
 		$group_repository = adpresso_get_group_repository();
 		$items            = [];
 		foreach ( $query->posts as $post ) {
 			// TODO: if we set process_data flag to false, conditions won't be summarized.
 			$group = $group_repository->get( $post->ID, true );
 			if ( $group ) {
-				$items[] = $group->prepare_for_rest_response();
+				// condition_builder_data/edit_ui_sections are only needed by the edit modal (get_item()), not the list.
+				$items[] = $group->prepare_for_rest_response( false );
 			}
 		}
 

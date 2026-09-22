@@ -200,6 +200,11 @@ class AdRepository {
 		$params = new ParamsHandler( $data );
 		$ad_id  = $ad->get_id();
 
+		// Detect a change und unmark it.
+		$previous_image_id = ( is_int( $ad_id ) && $ad_id > 0 )
+			? (int) get_post_meta( $ad_id, Constants::META_PREFIX . 'image_id', true )
+			: 0;
+
 		$post_args = [
 			'post_type'   => Constants::POST_TYPE_AD,
 			'post_status' => $params->getKey( 'status', 'draft' ),
@@ -234,6 +239,14 @@ class AdRepository {
 			$metabox_orchestrator = new Ad_Metaboxes_Orchestrator();
 			$metabox_orchestrator->process_save( $post_id, $meta_data );
 		}
+
+		/**
+		 * Fires once an ad's post AND its meta_data are both fully persisted for this save
+		 *
+		 * @param int $post_id           The ad's post ID.
+		 * @param int $previous_image_id The ad's image_id meta value before this save (0 if none/new ad).
+		 */
+		do_action( 'adpresso_ad_saved', $post_id, $previous_image_id );
 
 		$this->clear_request_cache_for( $post_id );
 		adpresso_get_placement_repository()->clear_request_cache();

@@ -235,19 +235,41 @@ class PrivacyService {
 
 		// Prepare the JavaScript configuration for the Privacy module.
 		$js_config = [
-			'consent_method'            => Settings::get_setting( 'privacy_consent_method', 'automatic' ),
-			'tcf_purposes_personalized' => apply_filters( 'adpresso_privacy_tcf_purposes_personalized', [ 1, 3, 4 ] ),
-			'tcf_purposes_npa'          => apply_filters( 'adpresso_privacy_tcf_purposes_npa', [ 1 ] ),
-			'allow_npa_fallback'        => (bool) Settings::get_setting( 'tcf_personalized_purpose', 1 ),
-			'cookie_name'               => sanitize_text_field( Settings::get_setting( 'cookie_name', 'cookie_consent' ) ),
-			'cookie_value_accepted'     => sanitize_text_field( Settings::get_setting( 'cookie_value', 'accepted' ) ),
-			'cookie_value_partial'      => sanitize_text_field( Settings::get_setting( 'cookie_value_partial', 'partial' ) ),
-			'allowed_privacy_types'     => apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] ),
+			'consent_method'                    => Settings::get_setting( 'privacy_consent_method', 'automatic' ),
+			'tcf_purposes_personalized'         => apply_filters( 'adpresso_privacy_tcf_purposes_personalized', [ 1, 3, 4 ] ),
+			'tcf_purposes_npa'                  => apply_filters( 'adpresso_privacy_tcf_purposes_npa', [ 1, 2, 7, 9, 10 ] ),
+			'allow_npa_fallback'                => (bool) Settings::get_setting( 'tcf_personalized_purpose', 1 ),
+			'tcf_npa_allow_legitimate_interest' => (bool) Settings::get_setting( 'npa_allow_legitimate_interest', 0 ),
+			'cookie_name'                       => sanitize_text_field( Settings::get_setting( 'cookie_name', 'cookie_consent' ) ),
+			'cookie_value_accepted'             => sanitize_text_field( Settings::get_setting( 'cookie_value', 'accepted' ) ),
+			'cookie_value_partial'              => sanitize_text_field( Settings::get_setting( 'cookie_value_partial', 'partial' ) ),
+			'allowed_privacy_types'             => apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] ),
+			'rcb_marketing_service_ids'         => self::get_cmp_marketing_service_ids( 'rcb_marketing_service_ids' ),
+			'pixelmate_marketing_service_ids'   => self::get_cmp_marketing_service_ids( 'pixelmate_marketing_service_ids' ),
 		];
 
 		$data['privacyConfig'] = $js_config;
 
 		return $data;
+	}
+
+	/**
+	 * Parses a comma-separated "Marketing Service ID(s)" setting (RCB, Pixelmate, ...)
+	 * into a clean list for the frontend.
+	 *
+	 * @param string $setting_id The settings key holding the comma-separated ID list.
+	 *
+	 * @return string[]
+	 */
+	private static function get_cmp_marketing_service_ids( string $setting_id ): array {
+		$raw = (string) Settings::get_setting( $setting_id, '' );
+		if ( $raw === '' ) {
+			return [];
+		}
+
+		return array_values( array_filter( array_map( static function ( $id ) {
+			return sanitize_text_field( trim( $id ) );
+		}, explode( ',', $raw ) ) ) );
 	}
 
 	/**

@@ -609,6 +609,10 @@ p.description {
 			grid-column: 2;
 		}
 	}
+
+	&__child {
+		margin-left: 1em;
+	}
 }
 
 .adpresso-container-wrap {

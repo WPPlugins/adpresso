@@ -5,6 +5,8 @@ namespace AdPresso\Modules\AdsTxt;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Modules\ModuleManager;
+use AdPresso\Notifications\Notification_Center;
+use AdPresso\Notifications\NotificationManager;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -25,7 +27,38 @@ class AdsTxtService {
 		add_action( 'wp_ajax_adpresso_ads_txt_backup', [ self::class, 'handle_ads_txt_backup' ] );
 		add_action( 'adpresso/settings/field/ads_txt_source/before', [ self::class, 'show_physical_notification' ] );
 		add_action( 'admin_enqueue_scripts', [ self::class, 'enqueue_admin_scripts' ] );
+		add_action( 'admin_init', [ self::class, 'maybe_notify_physical_shadowing' ] );
 		self::maybe_output_ads_txt();
+	}
+
+	/**
+	 * Warns in the persistent Notification Center when a physical ads.txt file sits in the site root while the source is set to Virtual or External.
+	 *
+	 * @return void
+	 */
+	public static function maybe_notify_physical_shadowing(): void {
+		$slug   = 'adpresso-ads-txt-physical-shadowing';
+		$source = Settings::get_setting( 'ads_txt_source', '' );
+
+		if ( ! in_array( $source, [ 'virtual', 'external' ], true ) || ! self::physical_ads_txt_exists() ) {
+			Notification_Center::get()->resolve( $slug );
+			return;
+		}
+
+		NotificationManager::get()->register(
+			$slug,
+			sprintf(
+				/* translators: %1$s is "Virtual" or "External", %2$s/%3$s wrap a link to the ads.txt settings tab. */
+				__( 'A physical ads.txt file exists in your site root, but your ads.txt source is set to %1$s - most servers serve the physical file directly, so this configuration may never be applied. %2$sReview ads.txt settings%3$s.', 'adpresso' ),
+				$source === 'virtual' ? __( 'Virtual', 'adpresso' ) : __( 'External', 'adpresso' ),
+				'<a href="' . esc_url( admin_url( 'admin.php?page=adpresso&tab=ads_txt' ) ) . '">',
+				'</a>'
+			),
+			[
+				'type'     => 'warning',
+				'location' => 'wp_notice',
+			]
+		);
 	}
 
 	/**

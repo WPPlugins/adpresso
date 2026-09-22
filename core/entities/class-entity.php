@@ -344,9 +344,11 @@ abstract class Entity {
 	 * This base method gathers common fields. Child classes should extend this
 	 * to add their specific data.
 	 *
+	 * @param bool $include_edit_only_data Whether to include data only the edit modal needs.
+	 *
 	 * @return array The prepared data array for the REST response.
 	 */
-	public function prepare_for_rest_response(): array {
+	public function prepare_for_rest_response( bool $include_edit_only_data = true ): array {
 		if ( ! $this->post && ! $this->is_virtual ) {
 			return [ 'id' => 0, 'error' => 'Post object not loaded.' ];
 		}
@@ -372,11 +374,13 @@ abstract class Entity {
 			}
 		}
 
-		$data['meta_data']              = $this->get_all_meta_for_response();
-		$data['conditions']             = $conditions_summary;
-		$data['edit_ui_sections']       = $this->get_edit_ui_sections();
-		$data['condition_builder_data'] = Condition_Registry::get()->get_all_condition_configs();
-		$data['quick_links']            = $this->get_quick_links();
+		$data['meta_data']  = $this->get_all_meta_for_response();
+		$data['conditions'] = $conditions_summary;
+		if ( $include_edit_only_data ) {
+			$data['edit_ui_sections']       = $this->get_edit_ui_sections();
+			$data['condition_builder_data'] = Condition_Registry::get()->get_all_condition_configs();
+		}
+		$data['quick_links'] = $this->get_quick_links();
 
 		return $data;
 	}

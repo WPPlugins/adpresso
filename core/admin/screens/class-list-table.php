@@ -7,6 +7,7 @@ use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Constants;
 use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Placements\PlacementTypeRegistry;
 use AdPresso\Plugin;
 use WP_Screen;
@@ -175,24 +176,7 @@ class ListTableViewScreen extends Screen {
 	 * @return array
 	 */
 	private function get_initial_entity_counts(): array {
-		$ads_count        = wp_count_posts( Constants::POST_TYPE_AD );
-		$groups_count     = wp_count_posts( Constants::POST_TYPE_GROUP );
-		$placements_count = wp_count_posts( Constants::POST_TYPE_PLACEMENT );
-
-		return [
-			'ads'        => [
-				'total' => array_sum( (array) $ads_count ),
-				'trash' => $ads_count->trash ?? 0,
-			],
-			'groups'     => [
-				'total' => array_sum( (array) $groups_count ),
-				'trash' => $groups_count->trash ?? 0,
-			],
-			'placements' => [
-				'total' => array_sum( (array) $placements_count ),
-				'trash' => $placements_count->trash ?? 0,
-			],
-		];
+		return Util::get_entity_status_counts();
 	}
 
 	/**

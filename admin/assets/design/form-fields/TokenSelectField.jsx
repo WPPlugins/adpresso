@@ -1,11 +1,18 @@
 import {useState, useEffect, useMemo} from '@wordpress/element';
 import {Spinner} from '@wordpress/components';
 import FieldControl from '../components/FieldControl';
-import {useDebounce} from '@wordpress/compose';
 import {addQueryArgs} from '@wordpress/url';
 import TokenSelect from '../components/TokenSelect';
 
-const {restUrl, apiNonce} = window.adpressoAdminData || {};
+
+const useDebounce = ( value, delay ) => {
+	const [debouncedValue, setDebouncedValue] = useState( value );
+	useEffect( () => {
+		const handler = setTimeout( () => setDebouncedValue( value ), delay );
+		return () => clearTimeout( handler );
+	}, [value, delay] );
+	return debouncedValue;
+};
 
 const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName} ) => {
 	const isValueEmpty = value === undefined || value === null || value === '';
@@ -40,8 +47,15 @@ const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName
 		const fetchOptions = async () => {
 			setIsLoading( true );
 			const endpointPath = field.options_callback.rest_endpoint;
-			const queryArgs = debouncedSearchQuery ? {search: debouncedSearchQuery} : {};
-			const finalUrl = addQueryArgs( `${restUrl}${endpointPath}`, queryArgs );
+			const queryArgs = {};
+			if ( debouncedSearchQuery ) {
+				queryArgs.search = debouncedSearchQuery;
+			}
+			// Ensure the already-selected value(s) are included
+			if ( currentSelectionIds.length > 0 ) {
+				queryArgs.include = currentSelectionIds;
+			}
+			const finalUrl = addQueryArgs( endpointPath, queryArgs );
 
 			try {
 				const options = await wp.apiFetch( {
@@ -60,7 +74,7 @@ const TokenSelectField = ( {field, value, onChange, variantClass, tokenClassName
 
 		fetchOptions();
 		return () => abortController.abort();
-	}, [debouncedSearchQuery, field.options_callback] );
+	}, [debouncedSearchQuery, field.options_callback, currentSelectionIds] );
 
 	const selectedOptions = useMemo( () => {
 		return currentSelectionIds.map( id => {

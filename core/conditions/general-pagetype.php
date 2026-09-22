@@ -33,13 +33,16 @@ class GeneralPageTypeCondition extends AbstractCondition {
 
 		$this->page_type_options = apply_filters( 'adpresso_condition_general_page_type_options', $this->page_type_options );
 
+		// Superseded by the dedicated "Taxonomy Archive" condition
+		$selectable_options = array_diff_key( $this->page_type_options, array_flip( [ 'is_category', 'is_tag' ] ) );
+
 		$this->page_type_options = array_map(
 			fn( $label, $value ) => [
 				'value' => $value,
 				'label' => $label,
 			],
-			$this->page_type_options,
-			array_keys( $this->page_type_options )
+			$selectable_options,
+			array_keys( $selectable_options )
 		);
 	}
 

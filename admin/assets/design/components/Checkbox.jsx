@@ -6,6 +6,7 @@ import './Checkbox.scss';
  * Replaces WordPress CheckboxControl.
  *
  * @param {boolean} checked - The current state.
+ * @param {boolean} indeterminate - Whether to show the "some, not all" dash state (e.g. a header "select all" checkbox with a partial selection). Takes visual precedence over `checked`.
  * @param {function} onChange - Callback receiving the new boolean value (true/false).
  * @param {string} label - Optional label text next to the checkbox.
  * @param {boolean} disabled - Whether the checkbox is interactive.
@@ -13,6 +14,7 @@ import './Checkbox.scss';
  */
 const Checkbox = ( {
 					   checked,
+					   indeterminate = false,
 					   onChange,
 					   label,
 					   disabled = false,
@@ -27,16 +29,23 @@ const Checkbox = ( {
 		</svg>
 	);
 
+	const dashIcon = (
+		<svg viewBox="0 0 14 14" fill="none" className="adpresso-checkbox-icon">
+			<path d="M3 7H11" stroke="currentColor" strokeWidth="2" strokeLinecap="round"></path>
+		</svg>
+	);
+
 	const checkboxMarkup = (
 		<HeadlessCheckbox
 			checked={checked}
+			indeterminate={indeterminate}
 			onChange={onChange}
 			disabled={disabled}
 			className={`adpresso-checkbox ${className} ${variantClass}`}
 			{...props}
 		>
 			<span className="adpresso-checkbox-check">
-                {checkIcon}
+                {indeterminate ? dashIcon : checkIcon}
             </span>
 		</HeadlessCheckbox>
 	);

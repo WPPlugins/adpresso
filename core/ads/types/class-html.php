@@ -223,6 +223,21 @@ class Html implements AdTypeInterface {
 				'default' => '',
 			],
 		];
+
+
+		// Add a field to enable the eval gate in output(). Only show the toggle, when the host has opted in via the constant.
+		if ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true ) {
+
+			$fields[] = [
+				'id'            => 'enable_php',
+				'label'         => __( 'Allow PHP', 'adpresso' ),
+				'type'          => 'toggle',
+				'sanitize_type' => 'uint',
+				'default'       => '0',
+				'description'   => __( 'Execute PHP code in this ad\'s content. Only takes effect for authors who can use unfiltered HTML - use with content from trusted authors only.', 'adpresso' ),
+			];
+		}
+
 		if ( $privacy ) {
 			$fields[] = [
 				'id'            => 'show_privacy_options',

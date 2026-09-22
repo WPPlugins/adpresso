@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon, click fraud protection, lazy loading, tracking, ad manager, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.4.0
+Stable tag: 1.5.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -133,6 +133,20 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.5.0 =
+- Feature: add Taxonomy condition
+- Feature: add Taxonomy Archive condition
+- Feature: add Published Date condition
+- Feature: add per-page/post ad disable toggle
+- Improvement: offer to delete unused images when emptying ad trash
+- Improvement: warn when refreshing groups likely contain Google ads (Pro)
+- Improvement: enhance data list table UX and performance
+- Improvement: check consent more granularly (Pro)
+- Fix: show ads when another plugin triggers the_content outside the main loop
+- Fix: prevent placement editor crash from incorrect field type
+- Fix: render HTML5 ads correctly in JS mode
+- Fix: enable group refresh for Footer and Ad Bar placements and after late consent (Pro)
 
 = 1.4.0 =
 - Feature: add redirect-based newsletter click tracking (Pro)

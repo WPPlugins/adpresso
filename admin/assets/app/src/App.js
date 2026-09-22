@@ -9,7 +9,7 @@
 
 import {useState, useEffect, useRef, useCallback} from '@wordpress/element';
 import {addQueryArgs, getQueryArgs} from '@wordpress/url';
-import {__} from '@wordpress/i18n';
+import {__, sprintf} from '@wordpress/i18n';
 import {Spinner} from '@wordpress/components';
 import AppHeader from '../../header/src/AppHeader';
 import TabNavigation from './TabNavigation';
@@ -27,9 +27,8 @@ const generateCacheKey = ( state ) => {
 
 // Get initial data localized from PHP.
 const localizedData = window.adpressoAdminData || {};
-const {restUrl, apiNonce, initialCounts, uiConfig, logoUrl} = {
+const {restUrl, initialCounts, uiConfig, logoUrl} = {
 	restUrl:       '/wp-json/adpresso/v1/',
-	apiNonce:      '',
 	initialCounts: {
 		ads:        {total: 0, trash: 0},
 		groups:     {total: 0, trash: 0},
@@ -85,6 +84,8 @@ function App() {
 	} );
 	const [loadTime, setLoadTime] = useState( 0 );
 	const [selectedItems, setSelectedItems] = useState( [] );
+	const [isSelectingAll, setIsSelectingAll] = useState( false );
+	const selectAllAbortRef = useRef( null );
 	// new item can't just be prepended - see handleEntityCreated for why.
 	const [reloadTrigger, setReloadTrigger] = useState( 0 );
 	const isTrashView = filters.status === 'trash';
@@ -119,9 +120,16 @@ function App() {
 		itemsCountRef.current = items.length;
 	}, [items] );
 
+	// Selection is scoped to the current tab/filter/search/sort view
+	// changingany of them invalidates a "select all matching" fetch in flight
 	useEffect( () => {
+		if ( selectAllAbortRef.current ) {
+			selectAllAbortRef.current.abort();
+			selectAllAbortRef.current = null;
+			setIsSelectingAll( false );
+		}
 		setSelectedItems( [] );
-	}, [currentTab] );
+	}, [currentTab, filters, sorting, searchTerm] );
 
 	// Debounced: a bulk action dispatches one entityDeleted/entityCreated event per
 	// affected item, which would otherwise fire one counts request per item.
@@ -268,34 +276,62 @@ function App() {
 		}) );
 	};
 
-	// Empty trash via API call
+	// Empty trash via API call. For the Ads tab, an image ad's image is only
+	// ever deleted if the user explicitly says so here - it's never implicit.
 	const handleEmptyTrash = () => {
 		if ( !window.confirm( __( 'Are you sure you want to delete all items from the trash permanently? This cannot be undone.', 'adpresso' ) ) ) {
 			return;
 		}
 
-		setIsReloading( true );
+		const proceed = ( mediaIdsToDelete = [] ) => {
+			setIsReloading( true );
 
-		wp.apiFetch( {
-			path:    `/adpresso/v1/${currentTab}/empty-trash`,
-			method:  'DELETE', // Oder POST
-			headers: {'X-WP-Nonce': apiNonce}
-		} )
-		  .then( () => {
-			  setItems( [] );
-			  if ( window.AdPresso?.notifications ) {
-				  window.AdPresso.notifications.addSuccess( __( 'Trash emptied successfully.', 'adpresso' ) );
+			wp.apiFetch( {
+				path:   `/adpresso/v1/${currentTab}/empty-trash`,
+				method: 'DELETE',
+				data:   mediaIdsToDelete.length ? {delete_media: mediaIdsToDelete} : {}
+			} )
+			  .then( () => {
+				  setItems( [] );
+				  if ( window.AdPresso?.notifications ) {
+					  window.AdPresso.notifications.addSuccess( __( 'Trash emptied successfully.', 'adpresso' ) );
+				  }
+				  refreshCounts();
+				  handleExitTrash();
+				  clearApiCache();
+			  } )
+			  .catch( err => {
+				  if ( window.AdPresso?.notifications ) {
+					  window.AdPresso.notifications.addError( err.message );
+				  }
+			  } )
+			  .finally( () => setIsReloading( false ) );
+		};
+
+		if ( currentTab !== 'ads' ) {
+			proceed();
+			return;
+		}
+
+		// Ask about orphaned images as a second, separate confirmation - never block/skip emptying the trash itself if this check fails.
+		wp.apiFetch( {path: `adpresso/v1/ads/orphaned-media`} )
+		  .then( ( orphaned ) => {
+			  if ( !Array.isArray( orphaned ) || orphaned.length === 0 ) {
+				  proceed();
+				  return;
 			  }
-			  refreshCounts();
-			  handleExitTrash();
-			  clearApiCache();
+			  const titles = orphaned.map( item => item.title ).join( ', ' );
+			  const alsoDeleteImages = window.confirm(
+				  sprintf(
+					  /* translators: 1: number of images, 2: comma-separated image titles */
+					  __( '%1$d image(s) will no longer be used by anything once this trash is emptied: %2$s. Delete these images too?', 'adpresso' ),
+					  orphaned.length,
+					  titles
+				  )
+			  );
+			  proceed( alsoDeleteImages ? orphaned.map( item => item.id ) : [] );
 		  } )
-		  .catch( err => {
-			  if ( window.AdPresso?.notifications ) {
-				  window.AdPresso.notifications.addError( err.message );
-			  }
-		  } )
-		  .finally( () => setIsReloading( false ) );
+		  .catch( () => proceed() );
 	};
 
 	useEffect( () => {
@@ -314,6 +350,34 @@ function App() {
 		window.addEventListener( 'popstate', handlePopState );
 		return () => window.removeEventListener( 'popstate', handlePopState );
 	}, [] );
+
+
+	const buildListQueryParams = useCallback( ( overrides = {} ) => {
+		const params = new URLSearchParams( {
+			entity_type: currentTab,
+			page:        1,
+			per_page:    10,
+			orderby:     sorting.orderBy,
+			order:       sorting.order,
+			s:           searchTerm,
+			...overrides
+		} );
+
+		for ( const [key, values] of Object.entries( filters ) ) {
+			if ( values[0] && values[0].start && values[0].end ) {
+				params.append( `filters[${key}][start]`, values[0].start );
+				params.append( `filters[${key}][end]`, values[0].end );
+			} else if ( Array.isArray( values ) ) {
+				values.forEach( value => {
+					params.append( `filters[${key}][]`, value );
+				} );
+			} else if ( values ) {
+				params.append( `filters[${key}]`, values );
+			}
+		}
+
+		return params;
+	}, [currentTab, sorting, searchTerm, filters] );
 
 	// The main data fetching effect
 	useEffect( () => {
@@ -349,28 +413,7 @@ function App() {
 
 			// Cache Miss: Proceed with fetching from the API
 			const startTime = performance.now();
-			const params = new URLSearchParams( {
-				entity_type: currentTab,
-				page:        pagination.currentPage,
-				per_page:    10,
-				orderby:     sorting.orderBy,
-				order:       sorting.order,
-				s:           searchTerm
-			} );
-
-			// Add filters to the params.
-			for ( const [key, values] of Object.entries( filters ) ) {
-				if ( values[0] && values[0].start && values[0].end ) {
-					params.append( `filters[${key}][start]`, values[0].start );
-					params.append( `filters[${key}][end]`, values[0].end );
-				} else if ( Array.isArray( values ) ) {
-					values.forEach( value => {
-						params.append( `filters[${key}][]`, value );
-					} );
-				} else if ( values ) {
-					params.append( `filters[${key}]`, values );
-				}
-			}
+			const params = buildListQueryParams( {page: pagination.currentPage} );
 
 			try {
 				const result = await wp.apiFetch( {
@@ -426,7 +469,7 @@ function App() {
 			clearTimeout( fetchDebounceTimer );
 			abortController.abort();
 		};
-	}, [currentTab, pagination.currentPage, filters, sorting, searchTerm, reloadTrigger] );
+	}, [currentTab, pagination.currentPage, filters, sorting, searchTerm, reloadTrigger, buildListQueryParams] );
 
 	const isFirstRender = useRef( true );
 	// This hook is used to reset the pagination state when the filters or sorting change.
@@ -568,10 +611,9 @@ function App() {
 		setIsReloading( true );
 
 		wp.apiFetch( {
-			path:    `/adpresso/v1/${currentTab}/bulk-trash`,
-			method:  'POST',
-			headers: {'X-WP-Nonce': apiNonce},
-			data:    {ids: idsToTrash}
+			path:   `/adpresso/v1/${currentTab}/bulk-trash`,
+			method: 'POST',
+			data:   {ids: idsToTrash}
 		} )
 		  .then( () => {
 			  const trashedIdsNumeric = idsToTrash.map( id => Number( id ) );
@@ -618,10 +660,9 @@ function App() {
 		setIsReloading( true );
 
 		wp.apiFetch( {
-			path:    `/adpresso/v1/duplicate/${currentTab}/bulk`,
-			method:  'POST',
-			headers: {'X-WP-Nonce': apiNonce},
-			data:    {ids: idsToDuplicate}
+			path:   `/adpresso/v1/duplicate/${currentTab}/bulk`,
+			method: 'POST',
+			data:   {ids: idsToDuplicate}
 		} )
 		  .then( ( newItems ) => {
 
@@ -690,7 +731,71 @@ function App() {
 				} );
 				break;
 		}
-	}, [selectedItems, currentTab, apiNonce] );
+	}, [selectedItems, currentTab] );
+
+	/**
+	 * "Select all" needs to select every item matching the current view,
+	 * not just whatever's been loaded via infinite scroll so far.
+	 *
+	 * @param {boolean} isChecked - The new checkbox state.
+	 */
+	const handleSelectAllMatching = useCallback( ( isChecked ) => {
+		if ( !isChecked ) {
+			if ( selectAllAbortRef.current ) {
+				selectAllAbortRef.current.abort();
+				selectAllAbortRef.current = null;
+			}
+			setIsSelectingAll( false );
+			setSelectedItems( [] );
+			return;
+		}
+
+		if ( pagination.totalItems === 0 ) {
+			return;
+		}
+
+		// Everything matching the current view is already loaded.
+		if ( items.length >= pagination.totalItems ) {
+			setSelectedItems( items.map( item => item.id ) );
+			return;
+		}
+
+		if ( selectAllAbortRef.current ) {
+			selectAllAbortRef.current.abort();
+		}
+		const abortController = new AbortController();
+		selectAllAbortRef.current = abortController;
+		setIsSelectingAll( true );
+
+		( async () => {
+			try {
+				const params = buildListQueryParams( {page: 1, per_page: pagination.totalItems} );
+				const result = await wp.apiFetch( {
+					path:   `adpresso/v1/${currentTab}?${params.toString()}`,
+					signal: abortController.signal
+				} );
+
+				if ( Array.isArray( result ) ) {
+					setItems( prevItems => mergeUniqueItems( prevItems, result ) );
+					setSelectedItems( result.map( item => item.id ) );
+					// Everything is now loaded - stop the infinite-scroll observer
+					setPagination( prev => ({...prev, currentPage: prev.totalPages}) );
+				}
+			} catch ( error ) {
+				if ( error.name !== 'AbortError' ) {
+					console.error( 'AdPresso: could not select all matching items.', error );
+					if ( window.AdPresso?.notifications ) {
+						window.AdPresso.notifications.addError( __( 'Could not select all items. Please try again.', 'adpresso' ) );
+					}
+				}
+			} finally {
+				if ( selectAllAbortRef.current === abortController ) {
+					setIsSelectingAll( false );
+					selectAllAbortRef.current = null;
+				}
+			}
+		} )();
+	}, [items, pagination.totalItems, currentTab, buildListQueryParams] );
 
 	// Render the app
 	return (
@@ -711,6 +816,7 @@ function App() {
 					onEmptyTrash={handleEmptyTrash}
 					onExitTrash={handleExitTrash}
 					isEmptying={isReloading}
+					trashCount={counts[currentTab]?.trash || 0}
 				/>
 			)}
 			<div className="adpresso-main-content">
@@ -736,6 +842,9 @@ function App() {
 						currentTab={currentTab}
 						selectedItems={selectedItems}
 						setSelectedItems={setSelectedItems}
+						totalItems={pagination.totalItems}
+						isSelectingAll={isSelectingAll}
+						onSelectAll={handleSelectAllMatching}
 					/>
 				</div>
 			</div>

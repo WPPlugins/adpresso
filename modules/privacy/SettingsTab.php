@@ -111,6 +111,34 @@ class SettingsTab extends AbstractSettingsTab {
 			],
 			'premium'     => true,
 		];
+		$options['npa_allow_legitimate_interest'] = [
+			'type'        => 'toggle',
+			'label'       => __( 'Also accept "legitimate interest" for the NPA fallback', 'adpresso' ),
+			'description' => __( 'By default, the fallback ad only shows when a visitor has actively agreed to every required purpose. Enabling this also accepts a partner\'s "legitimate interest" signal as sufficient for some of those purposes, not just active consent - legitimate interest is granted by default unless a visitor actively objects in the cookie banner\'s detailed settings, which almost nobody does. This usually means the fallback ad shows for more visitors.', 'adpresso' ),
+			'default'     => 0,
+			'section'     => 'gdpr',
+			'depends_on'  => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'tcf', 'automatic' ] ],
+				[ 'field_id' => 'tcf_personalized_purpose', 'operator' => 'is', 'value' => '1' ],
+			],
+			'premium'     => true,
+		];
+		$options['npa_legitimate_interest_notice'] = [
+			'type'       => 'html-content',
+			'html'       => '<div class="adpresso-notification-box adpresso-warning">' . __( 'With this enabled, the fallback ad will show for nearly every visitor, since almost nobody actively opts out of legitimate interest. This is allowed under the TCF standard, but relies on a weaker legal basis than active consent - make sure this fits your own compliance approach.', 'adpresso' ) . '</div>',
+			'section'    => 'gdpr',
+			// Must mirror npa_allow_legitimate_interest's own depends_on in full, not just its
+			// own state - otherwise the notice stays visible after e.g. the NPA fallback toggle
+			// (a level up) hides the checkbox itself, orphaning the warning with nothing left
+			// on screen to explain it.
+			'depends_on' => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'tcf', 'automatic' ] ],
+				[ 'field_id' => 'tcf_personalized_purpose', 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'npa_allow_legitimate_interest', 'operator' => 'is', 'value' => '1' ],
+			],
+		];
 		$options['cookie_name']              = [
 			'type'        => 'text',
 			'label'       => __( 'Cookie name', 'adpresso' ),
@@ -131,6 +159,28 @@ class SettingsTab extends AbstractSettingsTab {
 			'depends_on'  => [
 				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
 				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'custom_cookie' ] ],
+			],
+		];
+		$options['rcb_marketing_service_ids'] = [
+			'type'        => 'text',
+			'label'       => __( 'Real Cookie Banner: Marketing Service ID(s)', 'adpresso' ),
+			'description' => __( 'Real Cookie Banner tracks consent per individual service, not per category - whether a visitor accepted "marketing" as a whole does not reliably tell us whether a specific ad service was actually consented to. Enter the Service ID(s) (as configured in Real Cookie Banner\'s own service settings) that represent your ad network(s), separated by commas. Ads are only shown once consent is confirmed for at least one of these exact services.', 'adpresso' ),
+			'default'     => '',
+			'section'     => 'gdpr',
+			'depends_on'  => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'automatic', 'plugin_mode' ] ],
+			],
+		];
+		$options['pixelmate_marketing_service_ids'] = [
+			'type'        => 'text',
+			'label'       => __( 'DSGVO Pixelmate: Marketing Service ID(s)', 'adpresso' ),
+			'description' => __( 'Pixelmate tracks consent per individual service, not per category - whether a visitor accepted "marketing" as a whole does not reliably tell us whether a specific ad service was actually consented to. Enter the Service ID(s) (as configured in Pixelmate\'s own "Custom Services" settings) that represent your ad network(s), separated by commas. Ads are only shown once consent is confirmed for at least one of these exact services.', 'adpresso' ),
+			'default'     => '',
+			'section'     => 'gdpr',
+			'depends_on'  => [
+				[ 'field_id' => 'enable_module_' . $this->get_id(), 'operator' => 'is', 'value' => '1' ],
+				[ 'field_id' => 'privacy_consent_method', 'operator' => 'is_one_of', 'value' => [ 'automatic', 'plugin_mode' ] ],
 			],
 		];
 

@@ -64,17 +64,6 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 		$add_sponsored        = (bool) ( $link_attributes['add_sponsored'] ?? false );
 		$add_nofollow         = (bool) ( $link_attributes['add_nofollow'] ?? false );
 		$current_user_id      = get_current_user_id();
-		$users                = get_users( [
-			'capability' => 'edit_posts',
-			'fields'     => [ 'ID', 'display_name', 'user_login' ],
-		] );
-		$author_options = [];
-		foreach ( $users as $user ) {
-			$author_options[] = [
-				'value' => $user->ID,
-				'label' => sprintf( '%s (%s)', $user->display_name, $user->user_login ),
-			];
-		}
 
 		// UI notice: only catches __return_true/__return_false
 		$link_masking_forced_notice = null;
@@ -291,14 +280,14 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 				'placeholder'   => 'e.g., "Sponsored"',
 			],
 			[
-				'id'            => 'author',
-				'type'          => 'token_select',
-				'sanitize_type' => 'int',
-				'label'         => __( 'Author', 'adpresso' ),
-				'options'       => $author_options,
-				'default'       => $current_user_id,
-				'isSingle'      => true,
-				'box'           => Ad_Content_Box::class,
+				'id'               => 'author',
+				'type'             => 'token_select',
+				'sanitize_type'    => 'int',
+				'label'            => __( 'Author', 'adpresso' ),
+				'options_callback' => [ 'rest_endpoint' => 'adpresso/v1/filter-options/authors' ],
+				'default'          => $current_user_id,
+				'isSingle'         => true,
+				'box'              => Ad_Content_Box::class,
 			],
 			[
 				'id'            => 'assignments',

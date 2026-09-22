@@ -6,6 +6,9 @@ use AdPresso\Constants;
 use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Modules\ModuleManager;
+use AdPresso\Notifications\Notification_Center;
+use AdPresso\Notifications\NotificationManager;
 use AdPresso\Plugin;
 use AdPresso\RuntimeDebugger;
 
@@ -66,6 +69,39 @@ final class AssetMaskingAdmin {
 
 			wp_add_inline_script( 'adpresso-admin-main', $this->inline_js );
 		} );
+		add_action( 'admin_init', [ $this, 'maybe_notify_unconfigured' ] );
+	}
+
+	/**
+	 * Warns in the persistent Notification Center when the module is enabled but was never configured.
+	 */
+	public function maybe_notify_unconfigured(): void {
+		$slug = 'adpresso-asset-masking-not-configured';
+
+		if ( ! ModuleManager::is_active( $this->get_id() ) ) {
+			Notification_Center::get()->resolve( $slug );
+			return;
+		}
+
+		$config = Settings::get_direct_option( self::CONFIG_OPTION_NAME, [] );
+		if ( ! empty( $config['folder_name'] ) && ! empty( $config['last_generated'] ) ) {
+			Notification_Center::get()->resolve( $slug );
+			return;
+		}
+
+		NotificationManager::get()->register(
+			$slug,
+			sprintf(
+				/* translators: %1$s/%2$s wrap a link to the Adblocker settings tab. */
+				__( 'Asset Masking is enabled but not yet configured - your ads aren\'t hidden from ad blockers until you %1$srebuild the asset folder%2$s.', 'adpresso' ),
+				'<a href="' . esc_url( admin_url( 'admin.php?page=adpresso&tab=adblocker' ) ) . '">',
+				'</a>'
+			),
+			[
+				'type'     => 'warning',
+				'location' => 'wp_notice',
+			]
+		);
 	}
 
 	/**

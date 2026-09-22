@@ -79,6 +79,11 @@ class AfterContent implements PlacementTypeInterface {
 	 */
 	public function hooks(  ): void {
 		add_filter( 'the_content', function($content) {
+			// the_content can fire outside the real Loop - bail out instead of rendering.
+			if ( ! in_the_loop() ) {
+				return $content;
+			}
+
 			/*
 			 * phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Output is pre-checked by the placement renderer.
 			 * The output deliberately contains unfiltered HTML/JS for an advertisement.

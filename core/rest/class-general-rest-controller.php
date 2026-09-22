@@ -2,7 +2,7 @@
 
 namespace AdPresso\Core\Rest;
 
-use AdPresso\Constants;
+use AdPresso\Infrastructure\Util;
 use WP_REST_Response;
 use WP_REST_Server;
 
@@ -43,24 +43,6 @@ class GeneralController {
 	 * @return WP_REST_Response
 	 */
 	public function get_counts(): WP_REST_Response {
-		$counts = [];
-		$types  = [
-			'ads'        => Constants::POST_TYPE_AD,
-			'groups'     => Constants::POST_TYPE_GROUP,
-			'placements' => Constants::POST_TYPE_PLACEMENT,
-		];
-
-		foreach ( $types as $tab_key => $post_type ) {
-			$post_type_counts = wp_count_posts( $post_type );
-			// Calculate total (Publish + Draft + Pending + Private + Future)
-			$total = (int) $post_type_counts->publish + (int) $post_type_counts->draft + (int) $post_type_counts->pending + (int) $post_type_counts->private + (int) $post_type_counts->future;
-
-			$counts[ $tab_key ] = [
-				'total' => $total,
-				'trash' => (int) $post_type_counts->trash,
-			];
-		}
-
-		return new WP_REST_Response( $counts, 200 );
+		return new WP_REST_Response( Util::get_entity_status_counts(), 200 );
 	}
 }

@@ -92,7 +92,7 @@ class GroupRepository {
 		if ( null !== $this->groups_for_select ) {
 			return $this->groups_for_select;
 		}
-		$groups  = $this->get_all();
+		$groups  = $this->get_all( [ 'publish', 'draft' ], false );
 		$options = [];
 		foreach ( $groups as $group ) {
 			if ( $group instanceof Group ) {

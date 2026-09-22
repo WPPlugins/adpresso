@@ -319,10 +319,12 @@ class Placement extends Entity {
 	 * Prepares the entity's data for a REST API response.
 	 * Extends the base method from the Entity class to add Placement-specific data.
 	 *
+	 * @param bool $include_edit_only_data See Entity::prepare_for_rest_response().
+	 *
 	 * @return array The prepared data array for the REST response.
 	 */
-	public function prepare_for_rest_response(): array {
-		$data        = parent::prepare_for_rest_response();
+	public function prepare_for_rest_response( bool $include_edit_only_data = true ): array {
+		$data        = parent::prepare_for_rest_response( $include_edit_only_data );
 		$type_object = $this->get_type_object();
 		$item        = $this->get_item( false );
 		$id          = $this->get_id();

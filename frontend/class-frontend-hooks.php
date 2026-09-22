@@ -52,7 +52,7 @@ class FrontendHooks {
 	}
 
 	/**
-	 * Shortcode-Callback for [adpresso-ad id="123"].
+	 * Shortcode-Callback for [adpresso_ad id="123"].
 	 *
 	 * @param array $atts Shortcode-Attributes.
 	 *
@@ -69,11 +69,17 @@ class FrontendHooks {
 		if ( ! $entity ) {
 			return '';
 		}
+
+		if ( ! $entity instanceof Ad ) {
+			self::notify_wrong_shortcode_entity_type( 'adpresso_ad', $id, 'Ad' );
+			return '';
+		}
+
 		return FrontendHooks::render_virtual_entity( $entity, 'shortcode', $atts );
 	}
 
 	/**
-	 * Shortcode-Callback for [adpresso-group id="456"].
+	 * Shortcode-Callback for [adpresso_group id="456"].
 	 *
 	 * @param array $atts Shortcode-Attributes.
 	 *
@@ -88,12 +94,37 @@ class FrontendHooks {
 
 		$entity = Util::get_entity_from_post( $id );
 		if ( ! $entity ) {
-			// Referenced post no longer resolves to a real entity (e.g. trashed/
-			// deleted since the shortcode was written) - render_virtual_entity()
-			// requires a real Entity, so fail closed instead of a fatal TypeError.
+			// Referenced post no longer resolves to a real entity.
 			return '';
 		}
+
+		if ( ! $entity instanceof Group ) {
+			self::notify_wrong_shortcode_entity_type( 'adpresso_group', $id, 'Group' );
+			return '';
+		}
+
 		return FrontendHooks::render_virtual_entity( $entity, 'shortcode', $atts );
+	}
+
+	/**
+	 * Surfaces an admin-bar notice when a shortcode's id points to the wrong entity type (e.g. [adpresso_ad] used with a Group's post ID).
+	 */
+	private static function notify_wrong_shortcode_entity_type( string $shortcode_tag, int $id, string $expected_type ): void {
+		NotificationManager::get()->register(
+			'adpresso-shortcode-wrong-type-' . $id,
+			sprintf(
+				/* translators: 1: shortcode tag, 2: post ID, 3: expected entity type (Ad/Group). */
+				__( '[%1$s id="%2$d"] does not point to a valid %3$s - double-check the ID.', 'adpresso' ),
+				$shortcode_tag,
+				$id,
+				$expected_type
+			),
+			[
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-notifications',
+				'type'     => 'warning',
+			]
+		);
 	}
 
 	/**
@@ -106,6 +137,11 @@ class FrontendHooks {
 	 */
 	public static function render_manual_placement( int $placement_id, string $trigger, array $shortcode_atts = [] ): string {
 		if ( ! $placement_id ) {
+			return '';
+		}
+
+		if ( Runtime::is_globally_disabled() ) {
+			RuntimeDebugger::add_server_error_log_entry( 'AdPresso: Manual placement #' . $placement_id . ' skipped - ' . Runtime::get_global_disable_reason() );
 			return '';
 		}
 
@@ -214,6 +250,11 @@ class FrontendHooks {
 	 */
 	public static function render_virtual_entity( Entity $entity, string $trigger, array $shortcode_atts = [] ): string {
 		if ( ! ( $entity instanceof Ad || $entity instanceof Group ) ) {
+			return '';
+		}
+
+		if ( Runtime::is_globally_disabled() ) {
+			RuntimeDebugger::add_server_error_log_entry( 'AdPresso: Virtual entity #' . $entity->get_id() . ' skipped - ' . Runtime::get_global_disable_reason() );
 			return '';
 		}
 
@@ -336,13 +377,14 @@ class FrontendHooks {
 
 		if ( ! empty( $atts['align'] ) ) {
 			$align = strtolower( sanitize_text_field( $atts['align'] ) );
-			if ( $align === 'center' ) {
+			// Accepts both the plain values ('center'/'left'/'right') and the admin Positioning field's vocabulary ('center_nofloat', 'left_float'/'left_nofloat', 'right_float'/'right_nofloat').
+			if ( in_array( $align, [ 'center', 'center_nofloat' ], true ) ) {
 				$css[] = 'margin-left: auto !important; margin-right: auto !important; display: block !important;';
 				$placement->classes_override .= ' adpresso-align-center';
-			} elseif ( $align === 'left' ) {
+			} elseif ( in_array( $align, [ 'left', 'left_float', 'left_nofloat' ], true ) ) {
 				$css[] = 'float: left !important;';
 				$placement->classes_override .= ' adpresso-align-left';
-			} elseif ( $align === 'right' ) {
+			} elseif ( in_array( $align, [ 'right', 'right_float', 'right_nofloat' ], true ) ) {
 				$css[] = 'float: right !important;';
 				$placement->classes_override .= ' adpresso-align-right';
 			}
@@ -352,7 +394,9 @@ class FrontendHooks {
 			$placement->css_override = implode( ' ', $css );
 		}
 
-		if ( isset( $atts['inline'] ) || in_array( 'inline', $atts, true ) ) {
+		// A bare `inline` attribute (no value) parses as a numeric-indexed.
+		$inline_value = isset( $atts['inline'] ) ? strtolower( trim( (string) $atts['inline'] ) ) : null;
+		if ( $inline_value === 'true' || in_array( 'inline', $atts, true ) ) {
 			$placement->is_inline_override = true;
 		}
 	}

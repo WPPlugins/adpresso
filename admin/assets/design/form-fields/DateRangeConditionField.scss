@@ -1,0 +1,11 @@
+.adpresso-date-range-condition-field {
+	display: flex;
+	gap: 0.75em;
+	align-items: flex-end;
+
+	&__part {
+		display: flex;
+		flex-direction: column;
+		gap: 0.25em;
+	}
+}
