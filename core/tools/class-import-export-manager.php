@@ -123,7 +123,7 @@ class ImportExportManager {
 			<p><?php esc_html_e( 'Restore your AdPresso data from a JSON backup file.', 'adpresso' ); ?></p>
 			<?php
 			foreach ( $this->importers as $importer ) {
-				// Zeige hier NUR native Importer an
+				// Only show native importers here.
 				if ( ! $importer->is_migration() ) {
 					$this->render_single_importer_form( $importer );
 				}
@@ -143,7 +143,6 @@ class ImportExportManager {
 			<?php
 			$migration_found = false;
 			foreach ( $this->importers as $importer ) {
-				// FIX: Importer nur anzeigen, wenn es eine Migration ist UND die Fremddaten gefunden wurden
 				if ( $importer->is_migration() && $importer->is_detected() ) {
 					$this->render_single_importer_form( $importer );
 					$migration_found = true;
@@ -255,7 +254,7 @@ class ImportExportManager {
 			return;
 		}
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'use_tools' ) ) ) {
 			wp_die( esc_html__( 'You do not have sufficient permissions to perform this action.', 'adpresso' ) );
 		}
 

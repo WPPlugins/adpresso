@@ -31,7 +31,7 @@ class DebugTokenAjaxHandler {
 	public static function handle_create_token(): void {
 		check_ajax_referer( 'adpresso_debug_token' );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'create_debug_token' ) ) ) {
 			wp_send_json_error( 'Unauthorized', 403 );
 		}
 
@@ -58,7 +58,7 @@ class DebugTokenAjaxHandler {
 	public static function handle_revoke_token(): void {
 		check_ajax_referer( 'adpresso_debug_token' );
 
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'create_debug_token' ) ) ) {
 			wp_send_json_error( 'Unauthorized', 403 );
 		}
 

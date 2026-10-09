@@ -4,6 +4,7 @@ namespace AdPresso\Modules\Adsense;
 
 use AdPresso\Admin\Settings\Tabs\AbstractSettingsTab;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\AdsTxt\AdsTxtService;
 
 defined( 'ABSPATH' ) || exit;
@@ -32,6 +33,25 @@ class SettingsTab extends AbstractSettingsTab {
 
 			$inline_js = "
              document.addEventListener( 'DOMContentLoaded', function () {
+                const announce = function ( msg ) {
+                	if ( window.wp && wp.a11y && wp.a11y.speak ) {
+                		wp.a11y.speak( msg );
+                	}
+                };
+                // Re-shows the success message after the reload below, so it isn't lost.
+                try {
+                	const saved = sessionStorage.getItem( 'adpresso_adsense_feedback' );
+                	if ( saved ) {
+                		sessionStorage.removeItem( 'adpresso_adsense_feedback' );
+                		const target = document.getElementById( 'adpresso-create-entities-feedback' );
+                		if ( target ) {
+                			target.style.display = 'block';
+                			target.style.color   = '#46b450';
+                			target.textContent   = saved;
+                		}
+                		announce( saved );
+                	}
+                } catch ( e ) {}
                 const button   = document.getElementById( 'adpresso-create-entities-btn' );
                 if ( !button ) {
                 	return;
@@ -62,16 +82,20 @@ class SettingsTab extends AbstractSettingsTab {
                          if ( result.success ) {
                             feedback.textContent = result.data.message;
                             feedback.style.color = '#46b450';
+                            announce( result.data.message );
+                            try { sessionStorage.setItem( 'adpresso_adsense_feedback', result.data.message ); } catch ( e ) {}
                             // Reload the page to show the new status.
                             setTimeout( () => window.location.reload(), 1500 );
                          } else {
                             feedback.textContent = '" . esc_js( __( 'Error:', 'adpresso' ) ) . " ' + result.data.message;
                             feedback.style.color = '#d63638';
+                            announce( feedback.textContent );
                          }
                       } )
                       .catch( error => {
                          feedback.textContent = '" . esc_js( __( 'An unexpected error occurred.', 'adpresso' ) ) . "';
                          feedback.style.color = '#d63638';
+                         announce( feedback.textContent );
                          console.error( 'Entities creation error:', error );
                       } )
                       .finally( () => {
@@ -82,6 +106,7 @@ class SettingsTab extends AbstractSettingsTab {
              } );
           ";
 
+			wp_enqueue_script( 'wp-a11y' );
 			wp_add_inline_script( 'adpresso-admin-main', $inline_js );
 		} );
 	}
@@ -253,7 +278,7 @@ class SettingsTab extends AbstractSettingsTab {
 			<p class="description"><?php echo esc_html__( 'The setup creates one ad and one placement that inject the global Auto Ads code. Nothing will be created without your confirmation.', 'adpresso' ); ?></p>
 		<?php endif; ?>
 		<span class="spinner" id="adpresso-create-entities-spinner" style="float: none; display: none; vertical-align: middle;"></span>
-		<p class="description" style="display: none;" id="adpresso-create-entities-feedback"></p>
+		<p class="description" style="display: none;" id="adpresso-create-entities-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
 		<?php
 
 		return ob_get_clean();
@@ -311,7 +336,7 @@ class SettingsTab extends AbstractSettingsTab {
 
 		$title     = $entity->get_title();
 		$type      = $entity->get_type_object()->get_title();
-		$edit_link = get_edit_post_link( $entity_id );
+		$edit_link = Util::get_post_edit_url( (int) $entity_id );
 		$image     = $entity->get_image();
 
 		$status_obj  = get_post_status_object( $entity->get_post()->post_status );

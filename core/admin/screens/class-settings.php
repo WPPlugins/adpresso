@@ -67,7 +67,7 @@ class SettingsPage extends Screen {
 			Constants::ADPRESSO_SLUG,
 			__( 'AdPresso Settings', 'adpresso' ),
 			__( 'Settings', 'adpresso' ),
-			'manage_options',
+			adpresso_get_capability( 'manage_settings' ),
 //			$this->get_id(),
 			Constants::ADPRESSO_SLUG,
 			[ $this, 'render' ]
@@ -80,7 +80,7 @@ class SettingsPage extends Screen {
 	 * @return void
 	 */
 	public function render(): void {
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'manage_settings' ) ) ) {
 			wp_die( esc_html( 'You do not have permission to access this page.' ), 403 );
 		}
 		$tabs = $this->get_tabs();
@@ -106,6 +106,13 @@ class SettingsPage extends Screen {
 		}
 		$has_form = $current_tab->has_form();
 
+		// Not an h1/h2: WP moves admin notices after the first .wrap h1/h2 (the hidden h2 stays that anchor).
+		printf(
+			'<div class="screen-reader-text" role="heading" aria-level="1">%s</div>',
+			/* translators: %s: settings tab title */
+			esc_html( sprintf( __( 'AdPresso Settings: %s', 'adpresso' ), $current_tab->get_title() ) )
+		);
+
 		?>
 		<nav class="adpresso-tab-navigation adpresso-settings-nav">
 			<div class="adpresso-tab-item adpresso-settings-arrow">
@@ -125,7 +132,7 @@ class SettingsPage extends Screen {
 				$is_active = ( $tab->get_id() === $current_tab_id ) ? ' is-active' : '';
 				$url       = admin_url( 'admin.php?page=' . $this->get_id() . '&tab=' . $tab->get_id() );
 				?>
-				<a class="adpresso-tab-item <?php echo esc_attr( $is_active ); ?>" href="<?php echo esc_url( $url ); ?>">
+				<a class="adpresso-tab-item <?php echo esc_attr( $is_active ); ?>" href="<?php echo esc_url( $url ); ?>"<?php echo $is_active ? ' aria-current="page"' : ''; ?>>
 					<span class="adpresso-tab-label">
 						<?php echo esc_html( $tab->get_title() ); ?>
 					</span>

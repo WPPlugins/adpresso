@@ -89,8 +89,10 @@ const DateRangePicker = ( {value, onChange, className = ''} ) => {
 				type="button"
 				className="adpresso-calendar-button"
 				onClick={() => setIsCalendarOpen( !isCalendarOpen )}
+				aria-label={__( 'Choose date range', 'adpresso' )}
+				aria-expanded={isCalendarOpen}
 			>
-				<span className="dashicons dashicons-calendar-alt"></span>
+				<span className="dashicons dashicons-calendar-alt" aria-hidden="true"></span>
 			</button>
 
 			{isCalendarOpen && (

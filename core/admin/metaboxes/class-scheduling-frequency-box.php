@@ -4,6 +4,7 @@ namespace AdPresso\Admin\Metaboxes;
 
 use AdPresso\Constants;
 use AdPresso\Infrastructure\ParamsHandler;
+use AdPresso\Infrastructure\Util;
 
 /**
  * Shared "Scheduling & Frequency" box for ads, placements, and groups.
@@ -155,8 +156,8 @@ class Scheduling_Frequency_Box extends AbstractMetaboxHandler {
 	 * @return void
 	 */
 	private function save_impression_limits( int $post_id, ParamsHandler $params_handler ): void {
-		if ( ! adpresso_fs()->can_use_premium_code() ) {
-			delete_post_meta( $post_id, self::META_KEY_SHORTCUT );
+		// Like every other Pro field: left untouched on Free, not deleted.
+		if ( ! Util::is_pro_active() ) {
 			return;
 		}
 
@@ -205,48 +206,63 @@ class Scheduling_Frequency_Box extends AbstractMetaboxHandler {
 			'groups'          => [],
 		] );
 
-		$groups = is_array( $tree['groups'] ?? null ) ? $tree['groups'] : [];
+		$groups = is_array( $tree['groups'] ?? null ) ? array_values( $tree['groups'] ) : [];
+		$is_or  = strtoupper( (string) ( $tree['outer_connector'] ?? 'AND' ) ) === 'OR';
 
-		$found_group_index     = null;
-		$found_condition_index = null;
-
-		foreach ( $groups as $group_index => $group ) {
-			foreach ( ( $group['conditions'] ?? [] ) as $condition_index => $condition ) {
+		// The shortcut's node is the first max_impressions node; its copies (outer OR) carry the same id plus a suffix.
+		$node_id = null;
+		foreach ( $groups as $group ) {
+			foreach ( ( $group['conditions'] ?? [] ) as $condition ) {
 				if ( ( $condition['type'] ?? '' ) === 'max_impressions' ) {
-					$found_group_index     = $group_index;
-					$found_condition_index = $condition_index;
+					$node_id = preg_replace( '/__g\d+$/', '', (string) ( $condition['id'] ?? '' ) );
 					break 2;
 				}
 			}
 		}
 
+		// Take the shortcut's nodes out; a group that held nothing else goes with them.
+		if ( $node_id !== null ) {
+			foreach ( $groups as $index => $group ) {
+				$conditions = $group['conditions'] ?? [];
+				$kept       = array_values( array_filter( $conditions, static function ( $condition ) use ( $node_id ) {
+					$id = (string) ( $condition['id'] ?? '' );
+					return ( $condition['type'] ?? '' ) !== 'max_impressions' || ( $id !== $node_id && ! str_starts_with( $id, $node_id . '__g' ) );
+				} ) );
+				if ( count( $kept ) !== count( $conditions ) && empty( $kept ) ) {
+					unset( $groups[ $index ] );
+					continue;
+				}
+				$groups[ $index ]['conditions'] = $kept;
+			}
+			$groups = array_values( $groups );
+		}
+
 		if ( $enabled ) {
-			$node_value = [
-				'count'            => $count,
-				'period_amount'    => $period_amount,
-				'period_unit'      => $period_unit,
-				'cooldown_minutes' => $cooldown_minutes,
+			$node_id = $node_id ?: uniqid( 'c_' );
+			$node    = [
+				'type'     => 'max_impressions',
+				'operator' => 'is',
+				'value'    => [
+					'count'            => $count,
+					'period_amount'    => $period_amount,
+					'period_unit'      => $period_unit,
+					'cooldown_minutes' => $cooldown_minutes,
+				],
 			];
 
-			if ( $found_group_index !== null ) {
-				$groups[ $found_group_index ]['conditions'][ $found_condition_index ]['value'] = $node_value;
-			} else {
-				if ( empty( $groups ) ) {
-					$groups[] = [
-						'id'              => uniqid( 'g_' ),
-						'inner_connector' => 'AND',
-						'conditions'      => [],
-					];
+			// The cap is ANDed with the existing conditions. Groups are joined by the outer connector and the
+			// conditions inside a group by its opposite: outer AND -> own group, outer OR -> a copy in every group.
+			if ( $is_or && ! empty( $groups ) ) {
+				foreach ( $groups as $index => $group ) {
+					$groups[ $index ]['conditions'][] = [ 'id' => $index === 0 ? $node_id : $node_id . '__g' . $index ] + $node;
 				}
-				$groups[0]['conditions'][] = [
-					'id'       => uniqid( 'c_' ),
-					'type'     => 'max_impressions',
-					'operator' => 'is',
-					'value'    => $node_value,
+			} else {
+				$groups[] = [
+					'id'              => uniqid( 'g_' ),
+					'inner_connector' => $is_or ? 'AND' : 'OR',
+					'conditions'      => [ [ 'id' => $node_id ] + $node ],
 				];
 			}
-		} elseif ( $found_group_index !== null ) {
-			array_splice( $groups[ $found_group_index ]['conditions'], $found_condition_index, 1 );
 		}
 
 		$tree['groups'] = $groups;

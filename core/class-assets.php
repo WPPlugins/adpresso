@@ -5,7 +5,6 @@ namespace AdPresso\Core;
 use AdPresso\Admin\Admin_Menu;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
-use AdPresso\Pro\Plugin as ProPlugin;
 use AdPresso\Runtime;
 
 defined( 'ABSPATH' ) || exit;
@@ -50,6 +49,26 @@ final class Assets {
 		$this->register_all_assets();
 		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_frontend_assets' ] );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
+		add_action( 'wp_print_styles', [ $this, 'requeue_style_carrier' ] );
+		add_action( 'wp_print_footer_scripts', [ $this, 'requeue_script_carrier' ], 5 );
+	}
+
+	/**
+	 * Third parties that dequeue every style without a plugin path in its src (e.g. BuddyBoss ReadyLaunch) also drop our src-less carrier and all inline CSS attached to it.
+	 */
+	public function requeue_style_carrier(): void {
+		if ( ! wp_style_is( 'adpresso-main-frontend', 'enqueued' ) && ! empty( wp_styles()->get_data( 'adpresso-main-frontend', 'after' ) ) ) {
+			wp_enqueue_style( 'adpresso-main-frontend' );
+		}
+	}
+
+	/**
+	 * Same for the src-less script carrying window.adpressoData - it only survives such a dequeue when another script depends on it.
+	 */
+	public function requeue_script_carrier(): void {
+		if ( ! wp_script_is( 'adpresso-main-frontend', 'enqueued' ) && ! empty( wp_scripts()->get_data( 'adpresso-main-frontend', 'data' ) ) ) {
+			wp_enqueue_script( 'adpresso-main-frontend' );
+		}
 	}
 
 	/**
@@ -80,25 +99,12 @@ final class Assets {
 		$this->enqueue_style( 'main-frontend' );
 
 		// Conditionally enqueue the client rendering engine.
-		if ( Runtime::has_js_placements() ) {
+		if ( Runtime::render_chain_required() ) {
 			self::enqueue_render_chain();
 		}
 
 		if ( current_user_can( adpresso_get_capability() ) ) {
 			$this->enqueue_script( 'adminbar' );
-		}
-	}
-
-	/**
-	 * Enqueues every Pro front-end helper a JS-rendered placement can need.
-	 */
-	public static function enqueue_pro_render_extras(): void {
-		if ( ! Util::pro_class_available( ProPlugin::class ) ) {
-			return;
-		}
-		$handles = [ 'group-refresh', 'display-once', 'custom-position', 'max-impressions-condition', 'popup-placement', 'background-placement' ];
-		foreach ( $handles as $handle ) {
-			wp_enqueue_script( 'adpresso-' . $handle );
 		}
 	}
 
@@ -119,17 +125,16 @@ final class Assets {
 	 * @param string $hook_suffix The hook suffix of the current admin page.
 	 */
 	public function enqueue_admin_assets( string $hook_suffix ): void {
-		// Enqueue global styles needed on all AdPresso admin pages.
+		// Everything below is only needed on AdPresso's own admin screens.
 		if ( Util::is_adpresso_admin_screen() ) {
 			$this->enqueue_script( 'core-events' );
 			$this->enqueue_style( 'alignment' );
 			wp_enqueue_style( 'wp-components' );
 			$this->enqueue_style( 'backend' );
-		}
 
-		// Enqueue global scripts and localize data.
-		$this->enqueue_global_admin_scripts();
-		$this->localize_admin_scripts();
+			$this->enqueue_global_admin_scripts();
+			$this->localize_admin_scripts();
+		}
 
 		/** @var Admin_Menu $admin_menu */
 		$admin_menu = Plugin::get()->globals[ Admin_Menu::class ] ?? false;
@@ -172,7 +177,7 @@ final class Assets {
 	 * Registers all core scripts and styles of the AdPresso base plugin.
 	 */
 	private function register_core_assets(): void {
-		// --- Frontend Scripts ---
+		// Frontend Scripts ---
 		// main-frontend is the wp_localize_script anchor for window.adpressoData
 		wp_register_script( 'adpresso-main-frontend', false, [], ADPRESSO_VERSION, true );
 
@@ -198,11 +203,11 @@ final class Assets {
 		$this->register_script( 'advertisement', 'frontend/assets/js/advertisement.js', [], true, [ 'in_footer' => false ] );
 		$this->register_script( 'adblocker-check', 'frontend/assets/js/adblocker-check.js', [], true, [ 'in_footer' => false ] );
 
-		// --- Frontend Styles ---
+		// Frontend Styles ---
 		// Src-less carrier handle: emits no <link> and no HTTP request. It exists only so wp_add_inline_style( 'adpresso-main-frontend', ... ) has an enqueued target for the per-placement-type CSS.
 		wp_register_style( 'adpresso-main-frontend', false, [], ADPRESSO_VERSION );
 
-		// --- Admin Scripts (React Apps & others) ---
+		// Admin Scripts (React Apps & others) ---
 		$this->register_asset_from_manifest( 'admin/assets/app/build/' );
 		$this->register_asset_from_manifest( 'admin/assets/header/build/', false, [ 'wp-api-fetch' ] );
 		$this->register_asset_from_manifest( 'admin/assets/block/build/' );
@@ -210,7 +215,7 @@ final class Assets {
 		$this->register_asset_from_manifest( 'admin/assets/modal/build/', false, [ 'wp-api-fetch', 'code-editor' ] );
 		$this->register_script( 'admin-main', 'admin/assets/src/backend.js' );
 
-		// --- Admin Styles ---
+		// Admin Styles ---
 		$this->register_style( 'backend', 'admin/assets/styles/build/admin-styles.css' );
 	}
 
@@ -232,7 +237,7 @@ final class Assets {
 			'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
 			'dateFormat' => get_option( 'date_format' ),
 			'timeFormat' => get_option( 'time_format' ),
-			'isPro'      => Util::pro_class_available( ProPlugin::class ),
+			'isPro'      => Util::is_pro_active(),
 			'pricingUrl' => adpresso_fs()->get_upgrade_url(),
 		];
 

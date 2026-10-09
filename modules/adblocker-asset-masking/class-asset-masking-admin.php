@@ -67,6 +67,7 @@ final class AssetMaskingAdmin {
 				return;
 			}
 
+			wp_enqueue_script( 'wp-a11y' );
 			wp_add_inline_script( 'adpresso-admin-main', $this->inline_js );
 		} );
 		add_action( 'admin_init', [ $this, 'maybe_notify_unconfigured' ] );
@@ -205,14 +206,32 @@ final class AssetMaskingAdmin {
 			<?php esc_html_e( 'Rebuild Asset Folder', 'adpresso' ); ?>
 		</button>
 		<span class="spinner" style="float: none; vertical-align: middle;"></span>
-		<p class="description" id="adpresso-rebuild-assets-feedback"></p>
+		<p class="description" id="adpresso-rebuild-assets-feedback" role="status" aria-live="polite" aria-atomic="true"></p>
 		<?php
 		$this->inline_js = "
 			document.addEventListener( 'DOMContentLoaded', function () {
 				const button   = document.getElementById( 'adpresso-rebuild-assets-btn' );
 				const spinner  = button.nextElementSibling;
 				const feedback = document.getElementById( 'adpresso-rebuild-assets-feedback' );
-				console.log('hier');
+				const announce = function ( msg ) {
+					if ( window.wp && wp.a11y && wp.a11y.speak ) {
+						wp.a11y.speak( msg );
+					}
+				};
+				// Re-shows the success message after the reload below, so it isn't lost.
+				try {
+					const saved = sessionStorage.getItem( 'adpresso_asset_masking_feedback' );
+					if ( saved ) {
+						sessionStorage.removeItem( 'adpresso_asset_masking_feedback' );
+						const target = document.getElementById( 'adpresso-rebuild-assets-feedback' );
+						if ( target ) {
+							target.style.display = 'block';
+							target.style.color   = '#46b450';
+							target.textContent   = saved;
+						}
+						announce( saved );
+					}
+				} catch ( e ) {}
 
 				button.addEventListener( 'click', function () {
 					button.disabled          = true;
@@ -233,16 +252,20 @@ final class AssetMaskingAdmin {
 							if ( result.success ) {
 								feedback.textContent = result.data.message;
 								feedback.style.color = '#46b450';
+								announce( result.data.message );
+								try { sessionStorage.setItem( 'adpresso_asset_masking_feedback', result.data.message ); } catch ( e ) {}
 								// Reload the page to show the new status.
 								setTimeout( () => window.location.reload(), 1500 );
 							} else {
 								feedback.textContent = '" . esc_js( __( 'Error:', 'adpresso' ) ) . " ' + result.data.message;
 								feedback.style.color = '#d63638';
+								announce( feedback.textContent );
 							}
 						} )
 						.catch( error => {
 							feedback.textContent = '" . esc_js( __( 'An unexpected error occurred.', 'adpresso' ) ) . "';
 							feedback.style.color = '#d63638';
+							announce( feedback.textContent );
 							console.error( 'Asset Rebuild Error:', error );
 						} )
 						.finally( () => {
@@ -261,7 +284,7 @@ final class AssetMaskingAdmin {
 	public function handle_rebuild_request(): void {
 		// Security checks
 		check_ajax_referer( self::REBUILD_AJAX_ACTION );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'manage_settings' ) ) ) {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
 		}
 
@@ -295,12 +318,12 @@ final class AssetMaskingAdmin {
 			WP_Filesystem();
 		}
 
-		// 1. Delete the old directory if it exists
+		// Delete the old directory if it exists
 		if ( $old_folder && $wp_filesystem->is_dir( trailingslashit( $upload_dir['basedir'] ) ) . $old_folder ) {
 			$wp_filesystem->rmdir( trailingslashit( $upload_dir['basedir'] ) . $old_folder, true );
 		}
 
-		// 2. Create a new random directory
+		// Create a new random directory
 		$new_folder_name = 'adpr_assets_' . wp_generate_password( 8, false );
 		$new_folder_path = trailingslashit( $upload_dir['basedir'] ) . $new_folder_name;
 		if ( ! $wp_filesystem->mkdir( $new_folder_path, FS_CHMOD_DIR ) ) {
@@ -308,7 +331,7 @@ final class AssetMaskingAdmin {
 		}
 		$wp_filesystem->put_contents( trailingslashit( $new_folder_path ) . 'index.php', '<?php // Silence is golden.' );
 
-		// 3. Find and copy assets
+		// Find and copy assets
 		$lookup_table   = [];
 		$assets_service = Plugin::get()->globals[ Assets::class ] ?? null;
 
@@ -348,7 +371,7 @@ final class AssetMaskingAdmin {
 			$lookup_table[ $original_url_path ] = $new_filename;
 		}
 
-		// 4. Save the new configuration
+		// Save the new configuration
 		$new_config = [
 			'folder_name'    => $new_folder_name,
 			'lookup_table'   => $lookup_table,

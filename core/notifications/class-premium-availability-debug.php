@@ -94,6 +94,7 @@ class Premium_Availability_Debug {
 	 * @return bool
 	 */
 	public function should_notify_files_missing(): bool {
+		// pro-gate: license-diagnostics
 		return adpresso_fs()->is_premium() && ! file_exists( ADPRESSO_ABSPATH . 'pro/class-plugin-pro.php' );
 	}
 
@@ -104,6 +105,7 @@ class Premium_Availability_Debug {
 	 * @return bool
 	 */
 	public function should_notify_license_available(): bool {
+		// pro-gate: license-diagnostics
 		if ( adpresso_fs()->is_premium() || ! adpresso_fs()->is_registered() ) {
 			return false;
 		}
@@ -118,6 +120,7 @@ class Premium_Availability_Debug {
 	 * @return bool
 	 */
 	public function should_notify_license_not_activated(): bool {
+		// pro-gate: license-diagnostics
 		if ( ! adpresso_fs()->is_premium() || adpresso_fs()->can_use_premium_code() || ! adpresso_fs()->is_registered() ) {
 			return false;
 		}

@@ -233,7 +233,7 @@ const GroupAdsAssignmentField = ( {field, value, onChange, allMetaData} ) => {
 	const sortedAssignedAds = useMemo( () => getSortedItems( assignedAds ), [assignedAds, sortConfig] );
 	const sortedFilteredAds = useMemo( () => getSortedItems( filteredAvailableAds ), [filteredAvailableAds, sortConfig] );
 
-	// --- BULK SELECTION ---
+	// BULK SELECTION ---
 	const isAllSelected = filteredAvailableAds.length > 0 && filteredAvailableAds.every( ad => selection[ad.id] );
 	const isIndeterminate = filteredAvailableAds.some( ad => selection[ad.id] ) && !isAllSelected;
 

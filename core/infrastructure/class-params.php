@@ -139,6 +139,24 @@ class ParamsHandler {
 	}
 
 	/**
+	 * Retrieves a space-separated list of CSS classes, each sanitized on its own.
+	 *
+	 * @param string $key     The key of the value to retrieve.
+	 * @param string $default The default value to return if the key doesn't exist.
+	 *
+	 * @return string
+	 */
+	public function getHtmlClasses( string $key, string $default = '' ): string {
+		if ( ! isset( $this->source[ $key ] ) ) {
+			return $default;
+		}
+
+		$value = wp_unslash( $this->source[ $key ] );
+
+		return ! is_scalar( $value ) ? $default : Util::sanitize_html_classes( (string) $value );
+	}
+
+	/**
 	 * Retrieves a value and sanitizes it with the same rules as post content.
 	 * Wrapper for wp_kses_post().
 	 *
@@ -183,16 +201,7 @@ class ParamsHandler {
 			return $default;
 		}
 
-		$value = (string) $value;
-
-		// Trust check: Can this user post raw HTML/Scripts?
-		if ( Util::can_user_unfiltered_html() ) {
-			// We trust the user, but we still strip Null-Bytes to prevent DB exploits.
-			return wp_kses_no_null( $value );
-		}
-
-		// Untrusted user fallback: Strip all scripts, iframes, styles, etc.
-		return wp_kses_post( $value );
+		return Util::sanitize_custom_code( (string) $value );
 	}
 
 	/**
@@ -719,6 +728,7 @@ class ParamsHelper {
 				'key' => $handler->getKey( $id ),
 				'url' => $handler->getUrl( $id ),
 				'html_class' => $handler->getHtmlClass( $id ),
+				'html_classes' => $handler->getHtmlClasses( $id ),
 				'kses_post' => $handler->getKsesPost( $id ),
 				'custom_code' => $handler->getCustomCode( $id ),
 				'comma_list'  => $handler->getCommaSeparatedString( $id ),

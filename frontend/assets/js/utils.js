@@ -90,7 +90,7 @@ window.AdPresso = window.AdPresso || {};
 
 		const attrs = {
 			class:                   cssClasses,
-			style:                   `${inlineCss} ${alignment}`.trim(),
+			style:                   combineCss( inlineCss, alignment ),
 			[`data-${prefix}-item`]: adId
 		};
 
@@ -194,11 +194,15 @@ window.AdPresso = window.AdPresso || {};
 		const img = createElement( 'img', imgAttrs );
 		if ( config.targetUrl ) {
 			const linkAttributes = {
-				href: config.targetUrl,
+				href: config.redirectTracked ? withClickContext( config.targetUrl, context ) : config.targetUrl,
 				...itemAttrs
 			};
 
-			if ( config.openInNewTab ) {
+			if ( config.linkRel ) {
+				// Same target/rel as the SSR link (LinkHandler::get_link_attributes()).
+				linkAttributes.target = config.linkTarget || '_self';
+				linkAttributes.rel = config.linkRel;
+			} else if ( config.openInNewTab ) {
 				linkAttributes.target = '_blank';
 				linkAttributes.rel = 'noopener noreferrer sponsored';
 			} else {
@@ -221,16 +225,37 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	/**
+	 * Adds the placement/group context to a redirect-tracked link, like LinkHandler::with_click_context().
+	 *
+	 * @param {string} url
+	 * @param {object} context
+	 * @returns {string}
+	 */
+	function withClickContext( url, context ) {
+		const placementId = parseInt( context?.placementId, 10 ) || 0;
+		const groupId = parseInt( context?.groupId, 10 ) || 0;
+		if ( !url || ( placementId <= 0 && groupId <= 0 ) ) {
+			return url;
+		}
+
+		return `${url}${url.includes( '?' ) ? '&' : '?'}adp_ctx=${Math.max( 0, placementId )}-${Math.max( 0, groupId )}`;
+	}
+
+	/**
 	 * Resolves %link%/%link_attributes% placeholders in an HTML ad's content.
 	 *
 	 * @param {object} config
+	 * @param {object} context
 	 * @returns {string}
 	 */
-	function resolveLinkPlaceholders( config ) {
+	function resolveLinkPlaceholders( config, context = {} ) {
 		let content = config.htmlContent;
 
 		if ( config.linkUrl && content.includes( '%link%' ) ) {
-			content = content.replaceAll( '%link%', config.linkUrl );
+			// The click context joins an author query after the placeholder (%link%?utm=x), like LinkHandler::resolve_placeholders().
+			content = config.redirectTracked
+				? content.replace( /%link%(\?[^"'\s<>#]*)?/g, ( match, query = '' ) => withClickContext( config.linkUrl + query, context ) )
+				: content.replaceAll( '%link%', config.linkUrl );
 
 			if ( config.linkAttributes ) {
 				content = content.replaceAll( '%link_attributes%', config.linkAttributes );
@@ -253,10 +278,10 @@ window.AdPresso = window.AdPresso || {};
 			return null;
 		}
 
-		const resolvedContent = resolveLinkPlaceholders( config );
+		const resolvedContent = resolveLinkPlaceholders( config, context );
 
 		if ( context.isRawOutput ) {
-			const rawLinkAttrs = { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer' };
+			const rawLinkAttrs = { href: config.redirectTracked ? withClickContext( config.wrapLinkUrl, context ) : config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer' };
 			if ( config.redirectTracked ) {
 				rawLinkAttrs[ `data-${prefix}-click-src` ] = 'redirect';
 			}
@@ -284,15 +309,20 @@ window.AdPresso = window.AdPresso || {};
 		// No %link% placeholder was in the content, but a target URL is set
 		const wrapperTag = config.wrapLinkUrl ? 'a' : (context.isInline ? 'span' : 'div');
 		const wrapperAttrs = config.wrapLinkUrl
-			? { href: config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer', ...itemAttrs }
+			? { href: config.redirectTracked ? withClickContext( config.wrapLinkUrl, context ) : config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer', ...itemAttrs }
 			: itemAttrs;
 		// Counted at the redirect itself instead (LinkRedirector)
 		if ( config.wrapLinkUrl && config.redirectTracked ) {
 			wrapperAttrs[ `data-${prefix}-click-src` ] = 'redirect';
 		}
+		// %link%: the author wrote the <a>, so tracking.js recognises it by URL (same as LinkHandler::wrap()).
+		if ( config.linkUrl && config.redirectTracked ) {
+			wrapperAttrs[ `data-${prefix}-rurl` ] = config.linkUrl;
+		}
 
+		// Prepended, so the ad's own inline CSS can still override it (same as LinkHandler::wrap()).
 		if ( config.wrapLinkUrl && !context.isInline ) {
-			wrapperAttrs.style = `${wrapperAttrs.style || ''} display:block;`.trim();
+			wrapperAttrs.style = combineCss( 'display:block', wrapperAttrs.style || '' );
 		}
 
 		const wrapper = createElement( wrapperTag, wrapperAttrs );
@@ -425,7 +455,7 @@ window.AdPresso = window.AdPresso || {};
 		// Attributes of the Wrappers (Level 1)
 		const attrs = {
 			class:                       cssClasses,
-			style:                       `${inlineCss} ${alignment} ${cssOverride}`.trim(),
+			style:                       combineCss( inlineCss, alignment, cssOverride ),
 			[`data-${prefix}-wrap`]:     config.public_id,
 			[`data-${prefix}-instance`]: generateInstanceHash()
 		};
@@ -444,6 +474,17 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		return wrapper;
+	}
+
+	/**
+	 * Joins CSS declaration lists; JS twin of FrontendAttributes::combine_css().
+	 *
+	 * @param {...string} parts
+	 * @returns {string}
+	 */
+	function combineCss( ...parts ) {
+		const cleaned = parts.map( part => String( part || '' ).trim().replace( /[;\s]+$/, '' ) ).filter( Boolean );
+		return cleaned.length ? `${cleaned.join( '; ' )};` : '';
 	}
 
 	function shuffleArray( array ) {
@@ -467,7 +508,7 @@ window.AdPresso = window.AdPresso || {};
 		}
 
 		const candidateAdsData = adSelectionEventData?.candidateAdConfigs || groupConfig.ads;
-		const order = groupConfig.order || 'random';
+		const order = groupConfig.order || 'priority';
 		let limit = parseInt( groupConfig.visible_ads, 10 );
 		limit = (limit <= 0) ? Infinity : limit;
 
@@ -486,6 +527,14 @@ window.AdPresso = window.AdPresso || {};
 				if ( !adValidationEvent.proceed ) {
 					if ( IS_DEBUG_MODE && AdPresso.events ) {
 						AdPresso.events.dispatch( 'adpresso:debugAdStatusUpdate', {placementId, adId, statusSuffix: 'skipped-module', reason: adValidationEvent.skipReason || `Skipped by module for Ad #${adId}`} );
+					}
+					continue;
+				}
+
+				// Same schedule gate as for a single-ad item (placement-controller.js evaluateItem).
+				if ( adConfig.schedule && typeof AdPresso.isWithinSchedule === 'function' && !AdPresso.isWithinSchedule( adConfig.schedule ) ) {
+					if ( IS_DEBUG_MODE && AdPresso.events ) {
+						AdPresso.events.dispatch( 'adpresso:debugAdStatusUpdate', {placementId, adId, statusSuffix: 'skipped-schedule', reason: 'Outside its scheduled window'} );
 					}
 					continue;
 				}

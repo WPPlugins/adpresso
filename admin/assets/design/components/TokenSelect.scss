@@ -4,7 +4,7 @@
 	position: relative;
 	font-size: 1.3em;
 
-	// --- Control (Input + Chips Wrapper) ---
+	// Control (Input + Chips Wrapper) ---
 	&__control {
 		display: flex;
 		flex-wrap: wrap;
@@ -32,7 +32,7 @@
 		box-shadow: 0 0 0 1px $color-primary;
 	}
 
-	// --- Chip / Token ---
+	// Chip / Token ---
 	&__token {
 		display: inline-flex;
 		align-items: center;
@@ -65,7 +65,7 @@
 		}
 	}
 
-	// --- Input Field ---
+	// Input Field ---
 	&__input {
 		flex: 1;
 		min-width: 60px;
@@ -82,7 +82,7 @@
 		}
 	}
 
-	// --- Single Value ---
+	// Single Value ---
 	&__single-value {
 		flex: 1;
 		color: $color-text;
@@ -101,7 +101,7 @@
 		}
 	}
 
-	// --- Dropdown Menu ---
+	// Dropdown Menu ---
 	&__menu {
 		position: absolute;
 		top: 100%;

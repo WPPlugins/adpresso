@@ -135,11 +135,7 @@ class Dummy implements AdTypeInterface {
 		}
 
 		$item_attributes       = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
-		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
-		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
-		if ( ! $author_can_unfiltered ) {
-			$custom_ad_code = wp_kses_post( $custom_ad_code );
-		}
+		$custom_ad_code        = Util::get_custom_code( $ad, 'custom_ad_code' );
 
 		$content = sprintf(
 			'<div %s>%s</div>',

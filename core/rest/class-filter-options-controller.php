@@ -63,7 +63,7 @@ class FilterOptionsController {
 	 * @return bool
 	 */
 	public function get_items_permissions_check( WP_REST_Request $request ): bool {
-		return current_user_can( 'edit_posts' );
+		return current_user_can( adpresso_get_capability( 'edit_ad' ) );
 	}
 
 	/**

@@ -6,7 +6,6 @@ use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Placements\PlacementTypeRegistry;
-use AdPresso\Pro\Plugin as ProPlugin;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -29,7 +28,7 @@ class Pro_Feature_Availability_Debug {
 	 * @return void
 	 */
 	public function maybe_register_notice(): void {
-		if ( Util::pro_class_available( ProPlugin::class ) ) {
+		if ( Util::is_pro_active() ) {
 			delete_transient( self::TRANSIENT_KEY );
 			return;
 		}

@@ -79,7 +79,7 @@ class AdSenseService {
 		}
 
 		// Capability check (Admin-only)
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'manage_settings' ) ) ) {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
 		}
 

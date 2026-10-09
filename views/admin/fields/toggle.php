@@ -33,12 +33,14 @@ $is_checked = (bool) $value;
 				name="<?php echo esc_attr( $name ); ?>"
 				value="1"
 				class="adpresso-toggle-input"
+				aria-labelledby="<?php echo esc_attr( $id ); ?>-label"
+				<?php echo ! empty( $desc ) ? 'aria-describedby="' . esc_attr( $id ) . '-desc"' : ''; ?>
 				<?php disabled( $disabled ); ?>
 				<?php checked( $is_checked ); ?>
 			>
 			<span class="adpresso-toggle-slider" aria-hidden="true"></span>
 		</label>
-		<span class="adpresso-toggle-label"><?php echo esc_html( $label ); ?></span>
+		<span class="adpresso-toggle-label" id="<?php echo esc_attr( $id ); ?>-label"><?php echo esc_html( $label ); ?></span>
 		<?php if ( $premium && ! $section_premium ): ?>
 			<?php require __DIR__ . '/../premium_label.php'; ?>
 		<?php endif; ?>
@@ -48,7 +50,7 @@ $is_checked = (bool) $value;
 	</div>
 
 	<?php if ( ! empty( $desc ) ) : ?>
-		<p class="description adpresso-field-description">
+		<p class="description adpresso-field-description" id="<?php echo esc_attr( $id ); ?>-desc">
 			<?php echo wp_kses_post( $desc ); ?>
 			<?php if ( $link ): ?>
 				<?php echo Util::create_manual_link( $link ); ?>

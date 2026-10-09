@@ -74,6 +74,7 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 								name="<?php echo esc_attr( $input_name ); ?>"
 								value="1"
 								class="adpresso-toggle-input adpresso-hierarchy-parent"
+								aria-labelledby="<?php echo esc_attr( $input_id ); ?>-label"
 								<?php checked( $is_checked ); ?>
 								<?php disabled( $disabled ); ?>
 								<?php if ( $has_children ) {
@@ -82,7 +83,7 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 							>
 							<span class="adpresso-toggle-slider" aria-hidden="true"></span>
 						</label>
-						<span class="adpresso-hierarchy-label<?php echo $item_is_disabled ? ' is-disabled' : ''; ?>">
+						<span class="adpresso-hierarchy-label<?php echo $item_is_disabled ? ' is-disabled' : ''; ?>" id="<?php echo esc_attr( $input_id ); ?>-label">
 							<?php echo esc_html( $item_label ); ?>
 						</span>
 						<?php if ( ! empty( $item['description'] ) ) : ?>

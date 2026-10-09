@@ -3,7 +3,7 @@ Contributors: AdPresso
 Tags: ads, banner, adsense, affiliate, amazon, click fraud protection, lazy loading, tracking, ad manager, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.5.0
+Stable tag: 1.6.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -133,6 +133,16 @@ If you have an active AdPresso Pro license, you get a full year of premium suppo
 
 
 == Changelog ==
+
+= 1.6.0 =
+- Feature: add dedicated capabilities for managing ads, groups and placements (Pro)
+- Improvement: reduce database queries and load scripts only where needed
+- Improvement: improve admin accessibility for screen readers, keyboard navigation and reduced motion
+- Improvement: harden the importer and protect ads owned by more privileged users
+- Fix: align JavaScript rendering with server-side output
+- Fix: track ads in Ad Bar, Footer and Pop up placements
+- Fix: show Ad Bar correctly with themes that strip inline CSS
+- Fix: apply lazy loading and custom positions correctly (Pro)
 
 = 1.5.0 =
 - Feature: add Taxonomy condition

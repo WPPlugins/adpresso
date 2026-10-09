@@ -6,6 +6,7 @@ use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\AdblockerAssetMasking\AssetMaskingAdmin;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\Modules\Tracking\TrackingAdmin;
+use AdPresso\Pro\Installation\CapabilityManager;
 use AdPresso\Pro\Modules\TrafficGuard\TrafficGuardService;
 
 /**
@@ -29,11 +30,17 @@ class Installer {
 		$this->create_import_log_table();
 
 		// Traffic Guard is Pro-only; don't create its tables on Free-only installs.
+		// pro-gate: pre-boot
 		if ( Util::pro_class_available( TrafficGuardService::class ) ) {
 			$this->create_traffic_guard_tables();
 		}
 
 		TrackingAdmin::activate();
+
+		// pro-gate: pre-boot
+		if ( Util::pro_class_available( CapabilityManager::class ) ) {
+			CapabilityManager::add_capabilities();
+		}
 
 		update_option( 'adpresso_db_version', ADPRESSO_VERSION );
 	}

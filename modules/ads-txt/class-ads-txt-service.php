@@ -176,7 +176,7 @@ class AdsTxtService {
 	 */
 	public static function handle_ads_txt_backup(): void {
 		check_ajax_referer( 'adpresso_backup_ads_txt_action', 'security' );
-		if ( ! current_user_can( 'manage_options' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'manage_settings' ) ) ) {
 			wp_send_json_error( [ 'message' => __( 'You are not allowed to perform that action', 'adpresso' ) ], 403 );
 		}
 
@@ -230,12 +230,12 @@ class AdsTxtService {
 	public static function parse_physical_ads_txt(): array {
 		$file_path = ABSPATH . 'ads.txt';
 
-		// 1. Check if file exists and is readable
+		// Check if file exists and is readable
 		if ( ! file_exists( $file_path ) || ! is_readable( $file_path ) ) {
 			return [];
 		}
 
-		// 2. Read file into an array of lines, skipping empty lines
+		// Read file into an array of lines, skipping empty lines
 		$lines = file( $file_path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES );
 
 		if ( ! $lines ) {
@@ -245,7 +245,7 @@ class AdsTxtService {
 		$parsed_records = [];
 
 		foreach ( $lines as $line ) {
-			// 3. Remove comments (everything from '#' onwards)
+			// Remove comments (everything from '#' onwards)
 			$line = explode( '#', $line )[0];
 			$line = trim( $line );
 
@@ -253,7 +253,7 @@ class AdsTxtService {
 				continue;
 			}
 
-			// 4. Split by comma and trim each part
+			// Split by comma and trim each part
 			$parts = array_map( 'trim', explode( ',', $line ) );
 
 			// A valid IAB ads.txt line must have at least 3 parts

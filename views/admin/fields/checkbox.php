@@ -18,8 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 	<?php echo esc_html($label); ?>
 </label>
 <input type="hidden" name="<?php echo esc_attr($name); ?>" value="0">
-<input type="checkbox" id="<?php echo esc_attr($id); ?>" name="<?php echo esc_attr($name); ?>" value="1" <?php echo checked( $checked, true, false ); ?> <?php echo $disabled ? 'disabled' : ''; ?>/>
+<input type="checkbox" id="<?php echo esc_attr($id); ?>" <?php echo ! empty( $desc ) ? 'aria-describedby="' . esc_attr( $id ) . '-desc"' : ''; ?> name="<?php echo esc_attr($name); ?>" value="1" <?php echo checked( $checked, true, false ); ?> <?php echo $disabled ? 'disabled' : ''; ?>/>
 <?php echo $premium ? '<span class="adpresso-premium-label">' . esc_html__( 'Upgrade', 'adpresso' ) . '</span>' : ''; ?>
 <?php if ( $desc ) : ?>
-	<p class="description"><?php echo esc_html($desc); ?></p>
+	<p id="<?php echo esc_attr( $id ); ?>-desc" class="description"><?php echo esc_html($desc); ?></p>
 <?php endif; ?>

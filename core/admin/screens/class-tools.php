@@ -55,7 +55,7 @@ class Tools extends Screen {
 			Constants::ADPRESSO_SLUG,
 			__( 'AdPresso Tools', 'adpresso' ),
 			__( 'Tools', 'adpresso' ),
-			'manage_options',
+			adpresso_get_capability( 'use_tools' ),
 			$this->get_id(),
 			[ $this, 'render' ]
 		);
@@ -83,6 +83,13 @@ class Tools extends Screen {
 
 		echo '<div class="adpresso-container-wrap wrap"><h2 class="hidden">AdPresso</h2>';
 
+		// Not an h1/h2: WP moves admin notices after the first .wrap h1/h2 (the hidden h2 stays that anchor).
+		printf(
+			'<div class="screen-reader-text" role="heading" aria-level="1">%s</div>',
+			/* translators: %s: tools tab title */
+			esc_html( sprintf( __( 'AdPresso Tools: %s', 'adpresso' ), $tabs[ $current_tab ] ?? __( 'Tools', 'adpresso' ) ) )
+		);
+
 		?>
 
 		<nav class="adpresso-tab-navigation adpresso-settings-nav">
@@ -107,7 +114,7 @@ class Tools extends Screen {
 				$is_active = ( $tab_id === $current_tab ) ? 'is-active' : '';
 				$url       = admin_url( 'admin.php?page=' . $this->get_id() . '&tab=' . $tab_id );
 				?>
-				<a class="adpresso-tab-item <?php echo esc_attr( $is_active ); ?>" href="<?php echo esc_url( $url ); ?>">
+				<a class="adpresso-tab-item <?php echo esc_attr( $is_active ); ?>" href="<?php echo esc_url( $url ); ?>"<?php echo $is_active ? ' aria-current="page"' : ''; ?>>
 					<span class="adpresso-tab-label">
 					<?php echo esc_html( $tab_title ); ?>
 					</span>

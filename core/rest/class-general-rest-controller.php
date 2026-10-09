@@ -31,7 +31,7 @@ class GeneralController {
 				'methods'             => WP_REST_Server::READABLE, // GET
 				'callback'            => [ $this, 'get_counts' ],
 				'permission_callback' => function() {
-					return current_user_can( 'edit_posts' );
+					return current_user_can( adpresso_get_capability( 'edit_ad' ) );
 				},
 			],
 		] );

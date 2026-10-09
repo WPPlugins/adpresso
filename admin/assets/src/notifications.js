@@ -6,9 +6,10 @@
 	}
 
 	let wrapper, innerWrapper;
-	const template = '<div class="item-inner"><div class="content"><p>__MSG__</p></div><div class="dismiss"><span class="dashicons dashicons-no-alt"></span></div></div>';
+	const template = '<div class="item-inner"><div class="content"><p>__MSG__</p></div><div class="dismiss" aria-hidden="true"><span class="dashicons dashicons-no-alt"></span></div></div>';
 	const queue = [];
-	const SLIDE_DURATION = 500;
+	const REDUCED_MOTION = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	const SLIDE_DURATION = REDUCED_MOTION ? 1 : 500;
 
 	/**
 	 * Animation class
@@ -202,7 +203,7 @@
 						items[index],
 						[{marginTop: `-${height}px`}],
 						{
-							duration:   200,
+							duration:   REDUCED_MOTION ? 1 : 200,
 							easing:     'ease-in-out',
 							iterations: 1
 						}
@@ -234,6 +235,9 @@
 		wrapper = document.createElement( 'div' );
 		wrapper.id = 'adpresso-notifications-flyout';
 		innerWrapper = document.createElement( 'div' );
+		innerWrapper.setAttribute( 'role', 'status' );
+		innerWrapper.setAttribute( 'aria-live', 'polite' );
+		innerWrapper.setAttribute( 'aria-relevant', 'additions' );
 		wrapper.append( innerWrapper );
 		document.getElementById( 'wpwrap' ).append( wrapper );
 
@@ -255,6 +259,31 @@
 	/**
 	 * Handler for persistent WP Admin Notices (Dismiss logic)
 	 */
+	/**
+	 * Moves focus to the next notice's dismiss button, or to the page content, so it doesn't fall back to <body>.
+	 *
+	 * @param {HTMLElement} notice
+	 */
+	function moveFocusAwayFrom( notice ) {
+		let next = notice.nextElementSibling;
+		while ( next && !( next.classList.contains( 'notice' ) && next.offsetParent !== null ) ) {
+			next = next.nextElementSibling;
+		}
+		const nextButton = next ? next.querySelector( '.notice-dismiss' ) : null;
+		if ( nextButton ) {
+			nextButton.focus();
+			return;
+		}
+
+		const content = document.getElementById( 'wpbody-content' );
+		if ( content ) {
+			if ( !content.hasAttribute( 'tabindex' ) ) {
+				content.setAttribute( 'tabindex', '-1' );
+			}
+			content.focus( {preventScroll: true} );
+		}
+	}
+
 	function initDismissHandlers() {
 		document.body.addEventListener( 'click', ( e ) => {
 			const button = e.target.closest( '.adpresso-dismiss-button' );
@@ -275,7 +304,11 @@
 
 			// Hides the notice immediately, optimistically
 			if ( noticeContainer ) {
+				moveFocusAwayFrom( noticeContainer );
 				noticeContainer.style.display = 'none';
+				if ( window.wp && wp.a11y && wp.a11y.speak ) {
+					wp.a11y.speak( wp.i18n ? wp.i18n.__( 'Notice dismissed.', 'adpresso' ) : 'Notice dismissed.' );
+				}
 			}
 
 			// Send the AJAX call

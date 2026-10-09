@@ -3,6 +3,8 @@
 namespace AdPresso\Core\Rest;
 
 use AdPresso\Constants;
+use AdPresso\Core\Tools\Exporters\JSONExporter;
+use AdPresso\Core\Tools\Importers\NativeJSONImporter;
 use WP_Error;
 use WP_Query;
 use WP_REST_Request;
@@ -87,6 +89,46 @@ class BulkActionsController {
 				],
 			] );
 
+			register_rest_route( $this->namespace, '/' . $rest_base . '/bulk-export-clipboard', [
+				[
+					'methods'             => WP_REST_Server::CREATABLE, // = POST
+					'callback'            => function ( WP_REST_Request $request ) use ( $key ) {
+						return $this->bulk_export_clipboard( $request, $key );
+					},
+					'permission_callback' => [ $this, 'clipboard_export_permissions_check' ],
+					'args'                => [
+						'ids' => [
+							'required'          => true,
+							'type'              => 'array',
+							'items'             => [ 'type' => 'integer' ],
+							'validate_callback' => function( $param ) {
+								return is_array( $param ) && ! empty( $param );
+							},
+							'sanitize_callback' => function( $param ) {
+								return array_map( 'absint', $param );
+							},
+						],
+					],
+				],
+			] );
+
+			register_rest_route( $this->namespace, '/' . $rest_base . '/bulk-import-clipboard', [
+				[
+					'methods'             => WP_REST_Server::CREATABLE, // = POST
+					'callback'            => [ $this, 'bulk_import_clipboard' ],
+					'permission_callback' => [ $this, 'clipboard_import_permissions_check' ],
+					'args'                => [
+						'payload' => [
+							'required'          => true,
+							'type'              => 'object',
+							'validate_callback' => function( $param ) {
+								return is_array( $param );
+							},
+						],
+					],
+				],
+			] );
+
 			register_rest_route( $this->namespace, '/(?P<entity_type>[a-z_]+)/empty-trash', [
 				[
 					'methods'             => WP_REST_Server::DELETABLE, // DELETE
@@ -148,7 +190,7 @@ class BulkActionsController {
 			);
 		}
 
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( $this->capability_for_route( $request ) ) ) {
 			return new WP_Error(
 				'rest_forbidden_capability',
 				__( 'You do not have permission to perform this action.', 'adpresso' ),
@@ -157,6 +199,76 @@ class BulkActionsController {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Maps the entity segment of the route to its edit capability.
+	 *
+	 * @param WP_REST_Request $request The bulk request.
+	 *
+	 * @return string
+	 */
+	private function capability_for_route( WP_REST_Request $request ): string {
+		$route = $request->get_route();
+
+		if ( str_contains( $route, '/groups/' ) ) {
+			return adpresso_get_capability( 'edit_group' );
+		}
+		if ( str_contains( $route, '/placements/' ) ) {
+			return adpresso_get_capability( 'edit_placement' );
+		}
+
+		return adpresso_get_capability( 'edit_ad' );
+	}
+
+	/**
+	 * Permission check for the clipboard export route.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return bool|WP_Error
+	 */
+	public function clipboard_export_permissions_check( WP_REST_Request $request ): bool|WP_Error {
+		if ( ! $this->clipboard_tools_enabled() ) {
+			return new WP_Error( 'rest_forbidden_disabled', __( 'Clipboard tools are not enabled.', 'adpresso' ), [ 'status' => 403 ] );
+		}
+
+		return $this->permissions_check( $request );
+	}
+
+	/**
+	 * Permission check for the clipboard import route.
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return bool|WP_Error
+	 */
+	public function clipboard_import_permissions_check( WP_REST_Request $request ): bool|WP_Error {
+		if ( ! $this->clipboard_tools_enabled() ) {
+			return new WP_Error( 'rest_forbidden_disabled', __( 'Clipboard tools are not enabled.', 'adpresso' ), [ 'status' => 403 ] );
+		}
+
+		$nonce = $request->get_header( 'X-WP-Nonce' );
+		if ( ! $nonce || ! wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+			return new WP_Error( 'rest_forbidden_nonce', 'Nonce verification failed.', [ 'status' => 403 ] );
+		}
+
+		if ( ! current_user_can( adpresso_get_capability( 'use_tools' ) ) ) {
+			return new WP_Error(
+				'rest_forbidden_capability',
+				__( 'You do not have permission to perform this action.', 'adpresso' ),
+				[ 'status' => 403 ]
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * @return bool
+	 */
+	private function clipboard_tools_enabled(): bool {
+		return defined( 'ADPRESSO_CLIPBOARD_TOOLS' ) && ADPRESSO_CLIPBOARD_TOOLS === true;
 	}
 
 	/**
@@ -227,6 +339,39 @@ class BulkActionsController {
 		}
 
 		return new WP_REST_Response( [ 'success' => true, 'updated' => $updated_ids, 'failed' => $failed_ids ], 200 );
+	}
+
+	/**
+	 * Builds a clipboard-ready export payload for the selected rows.
+	 *
+	 * @param WP_REST_Request $request
+	 * @param string           $entity_type 'ads', 'groups', or 'placements'.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function bulk_export_clipboard( WP_REST_Request $request, string $entity_type ): WP_REST_Response {
+		$ids = $request->get_param( 'ids' );
+
+		$exporter = new JSONExporter();
+		$payload  = $exporter->generate_clipboard_payload( $entity_type, $ids );
+
+		return new WP_REST_Response( $payload, 200 );
+	}
+
+	/**
+	 * Imports a pasted clipboard payload (same shape JSONExporter produces).
+	 *
+	 * @param WP_REST_Request $request
+	 *
+	 * @return WP_REST_Response
+	 */
+	public function bulk_import_clipboard( WP_REST_Request $request ): WP_REST_Response {
+		$payload = $request->get_param( 'payload' );
+
+		$importer = new NativeJSONImporter();
+		$result   = $importer->import_from_array( $payload );
+
+		return new WP_REST_Response( $result, 200 );
 	}
 
 	/**

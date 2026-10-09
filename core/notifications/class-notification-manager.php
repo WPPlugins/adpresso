@@ -125,11 +125,12 @@ class NotificationManager {
 			}
 
 			printf(
-				'<div class="notice notice-%s adpresso-notice" data-adpresso-notice-slug="%s">
+				'<div class="notice notice-%s adpresso-notice%s" data-adpresso-notice-slug="%s">
                     <p>%s</p>
                     %s
                  </div>',
 				esc_attr( $notice->type ),
+				$notice->dismissible ? ' is-dismissible' : '',
 				esc_attr( $notice->slug ),
 				wp_kses_post( $notice->message ),
 				$notice->dismissible ? sprintf(
@@ -185,7 +186,7 @@ class NotificationManager {
 		wp_enqueue_script(
 			$handle,
 			ADPRESSO_BASE_URL . 'admin/assets/src/notifications.js',
-			[ 'adpresso-core-events' ], ADPRESSO_VERSION, true
+			[ 'adpresso-core-events', 'wp-a11y' ], ADPRESSO_VERSION, true
 		);
 
 		wp_localize_script( $handle, 'adpressoInitialNotices', $this->reactive_notices );
@@ -296,24 +297,29 @@ class NotificationManager {
 				<?php
 				$icon_class = 'dashicons-info-outline';
 				$type_class = 'is-info';
+				$type_label = __( 'Info', 'adpresso' );
 				switch ( $notice->type ) {
 					case 'success':
 						$icon_class = 'dashicons-yes-alt';
 						$type_class = 'is-success';
+						$type_label = __( 'Success', 'adpresso' );
 						break;
 					case 'warning':
 						$icon_class = 'dashicons-warning';
 						$type_class = 'is-warning';
+						$type_label = __( 'Warning', 'adpresso' );
 						break;
 					case 'error':
 						$icon_class = 'dashicons-dismiss';
 						$type_class = 'is-error';
+						$type_label = __( 'Error', 'adpresso' );
 						break;
 				}
 				?>
 				<tr class="adpresso-notice-row" data-slug="<?php echo esc_attr( $notice->slug ); ?>">
 					<td class="adpresso-col-type <?php echo esc_attr( $type_class ); ?>">
-						<span class="dashicons <?php echo esc_attr( $icon_class ); ?>" title="<?php echo esc_attr( $notice->type ); ?>"></span>
+						<span class="dashicons <?php echo esc_attr( $icon_class ); ?>" title="<?php echo esc_attr( $notice->type ); ?>" aria-hidden="true"></span>
+						<span class="screen-reader-text"><?php echo esc_html( $type_label ); ?></span>
 					</td>
 					<td class="adpresso-col-message">
 						<?php echo wp_kses_post( $notice->message ); ?>

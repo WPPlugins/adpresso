@@ -84,15 +84,101 @@ class JSONExporter extends AbstractExporter {
 	}
 
 	/**
+	 * Builds an export payload scoped to a specific selection of ads, groups, or placements.
+	 *
+	 * @param string $entity_type 'ads', 'groups', or 'placements'.
+	 * @param int[]  $ids         The selected entity IDs.
+	 *
+	 * @return array Same shape as generate_export_data()'s decoded payload.
+	 */
+	public function generate_clipboard_payload( string $entity_type, array $ids ): array {
+		$dependencies = $this->resolve_dependencies( $entity_type, $ids );
+
+		$ad_ids        = $dependencies['ads'];
+		$group_ids     = $dependencies['groups'];
+		$placement_ids = [];
+
+		if ( 'ads' === $entity_type ) {
+			$ad_ids = array_values( array_unique( array_merge( $ad_ids, $ids ) ) );
+		} elseif ( 'groups' === $entity_type ) {
+			$group_ids = array_values( array_unique( array_merge( $group_ids, $ids ) ) );
+		} elseif ( 'placements' === $entity_type ) {
+			$placement_ids = $ids;
+		}
+
+		return [
+			'meta'       => [
+				'version'     => ADPRESSO_VERSION,
+				'site_url'    => home_url(),
+				'export_date' => gmdate( 'Y-m-d H:i:s' ),
+			],
+			'ads'        => empty( $ad_ids ) ? [] : $this->export_entities( adpresso_get_ad_repository(), $ad_ids ),
+			'groups'     => empty( $group_ids ) ? [] : $this->export_entities( adpresso_get_group_repository(), $group_ids ),
+			'placements' => empty( $placement_ids ) ? [] : $this->export_entities( adpresso_get_placement_repository(), $placement_ids ),
+			'settings'   => [],
+		];
+	}
+
+	/**
+	 * Walks the ownership chain outward from a selection so copying it is self-contained
+	 * a placement needs its assigned ad/group, and an assigned group needs its own child ads.
+	 *
+	 * @param string $entity_type 'ads', 'groups', or 'placements'.
+	 * @param int[]  $ids         The selected entity IDs.
+	 *
+	 * @return array{ads: int[], groups: int[]} Extra IDs to include, keyed by type.
+	 */
+	private function resolve_dependencies( string $entity_type, array $ids ): array {
+		$ad_ids    = [];
+		$group_ids = [];
+
+		if ( 'placements' === $entity_type ) {
+			foreach ( $ids as $placement_id ) {
+				$item_id = (int) get_post_meta( $placement_id, Constants::META_PREFIX . 'placement_item_id', true );
+				if ( ! $item_id ) {
+					continue;
+				}
+
+				$item_type = get_post_type( $item_id );
+				if ( Constants::POST_TYPE_AD === $item_type ) {
+					$ad_ids[] = $item_id;
+				} elseif ( Constants::POST_TYPE_GROUP === $item_type ) {
+					$group_ids[] = $item_id;
+				}
+			}
+			$group_ids = array_values( array_unique( $group_ids ) );
+		}
+
+		if ( 'groups' === $entity_type ) {
+			$group_ids = $ids;
+		}
+
+		// A group pulls in its own child ads.
+		foreach ( $group_ids as $group_id ) {
+			$ads_with_weights = get_post_meta( $group_id, Constants::META_PREFIX . 'ads_with_weights', true );
+			if ( is_array( $ads_with_weights ) ) {
+				$ad_ids = array_merge( $ad_ids, array_map( 'absint', array_keys( $ads_with_weights ) ) );
+			}
+		}
+
+		return [
+			'ads'    => array_values( array_unique( array_filter( $ad_ids ) ) ),
+			'groups' => 'groups' === $entity_type ? [] : $group_ids, // avoid double-listing the direct selection
+		];
+	}
+
+	/**
 	 * Exports all entities from a given repository.
 	 *
-	 * @param object $repository The repository instance (AdRepository, GroupRepository, etc.).
+	 * @param object     $repository The repository instance (AdRepository, GroupRepository, etc.).
+	 * @param int[]|null $ids        Scope the export to exactly these IDs instead of
+	 *                               every entity in the repository.
 	 *
 	 * @return array An array of entity data.
 	 */
-	private function export_entities( object $repository ): array {
+	private function export_entities( object $repository, ?array $ids = null ): array {
 		$entities_data = [];
-		$entities      = $repository->get_all();
+		$entities      = $repository->get_all( ids_override: $ids );
 
 		foreach ( $entities as $entity ) {
 			if ( ! $entity instanceof Entity ) {
@@ -142,8 +228,7 @@ class JSONExporter extends AbstractExporter {
 		$all_meta  = get_post_meta( $entity->get_id() );
 
 		foreach ( $all_meta as $key => $value ) {
-			// Check for the prefix. Also check for the underscored version,
-			// as WordPress treats keys starting with an underscore as "private".
+			// Check for the prefix. Also check for the underscored version, as WordPress treats keys starting with an underscore as "private".
 			if ( str_starts_with( $key, Constants::META_PREFIX ) || str_starts_with( $key, '_' . Constants::META_PREFIX ) ) {
 				// get_post_meta returns an array of values, we usually want the first one.
 				$value = maybe_unserialize( $value[0] );

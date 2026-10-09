@@ -89,7 +89,8 @@ final class Settings {
 			$this->register_options_from_tab( $tab->get_id(), $tab->get_options() );
 		}
 
-		update_option( self::MAP_CACHE_KEY, $this->map, 'no' );
+		// Autoloaded on purpose
+		update_option( self::MAP_CACHE_KEY, $this->map, 'yes' );
 	}
 
 	/**

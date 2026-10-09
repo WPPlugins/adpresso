@@ -27,7 +27,7 @@ class JsRendering_Debug {
 		}
 
 		// RuntimeDebugger::is_active(3) is only true for a valid support token.
-		if ( ! current_user_can( 'manage_options' ) && ! RuntimeDebugger::is_active( 3 ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'manage_settings' ) ) && ! RuntimeDebugger::is_active( 3 ) ) {
 			return;
 		}
 

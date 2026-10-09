@@ -2,6 +2,8 @@
 
 namespace AdPresso\Modules\Tracking;
 
+use AdPresso\Infrastructure\Util;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -33,7 +35,7 @@ class StatsManager {
 	public function record_batch( array $events ): bool {
 		return TrackingStorage::record_batch(
 			$events,
-			adpresso_fs()->can_use_premium_code(),
+			Util::is_pro_active(),
 			wp_salt()
 		);
 	}

@@ -35,7 +35,7 @@ final class GroupController extends AbstractEntityController {
 	}
 
 	public function get_items_permissions_check( WP_REST_Request $request ): bool {
-		return current_user_can( 'edit_posts' );
+		return current_user_can( adpresso_get_capability( 'edit_group' ) );
 	}
 
 	public function get_item_permissions_check( WP_REST_Request $request ): bool {
@@ -55,7 +55,7 @@ final class GroupController extends AbstractEntityController {
 		return current_user_can( 'delete_post', (int) $request['id'] );
 	}
 
-	// --- Main Callback Methods ---
+	// Main Callback Methods ---
 
 	/**
 	 * Retrieves a collection of groups.
@@ -174,7 +174,7 @@ final class GroupController extends AbstractEntityController {
 		return new WP_REST_Response( [ 'deleted' => true, 'previous' => $previous_data ], 200 );
 	}
 
-	// --- Schema and Parameter methods ---
+	// Schema and Parameter methods ---
 
 	/**
 	 * Collection parameters for the Group entity.

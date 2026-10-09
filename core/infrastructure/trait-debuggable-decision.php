@@ -7,9 +7,8 @@ namespace AdPresso\Core\Traits;
 /**
  * Trait DebuggableDecisionTrait
  *
- * Provides logging capabilities for entities (like Groups or Placements) to record
- * internal decision-making processes. This allows the RuntimeDebugger to understand
- * WHY an item was selected or rejected (e.g., conditions, limits, validation).
+ * Provides logging capabilities for entities (like Groups or Placements) to record internal decision-making processes.
+ * This allows the RuntimeDebugger to understand WHY an item was selected or rejected (e.g., conditions, limits, validation).
  *
  * @package AdPresso\Core\Traits
  */
@@ -41,9 +40,8 @@ trait DebuggableDecisionTrait {
 			if ( $reason ) {
 				$existing_reason = $previous_entry['reason'] ?? '';
 
-				// Nur anhängen, wenn es nicht genau derselbe Text ist
+				// Only append if it's not exactly the same text.
 				if ( $existing_reason && $existing_reason !== $reason ) {
-					// Optional: Prüfen ob der String schon enthalten ist, um "Passed | Passed" zu vermeiden
 					if ( ! str_contains( $existing_reason, $reason ) ) {
 						$reason = $existing_reason . ' ➝ ' . $reason;
 					} else {
@@ -51,13 +49,12 @@ trait DebuggableDecisionTrait {
 					}
 				}
 			} else {
-				// Wenn kein neuer Grund angegeben wurde, behalten wir den alten
 				$reason = $previous_entry['reason'];
 			}
 		}
 
 		$this->debug_decision_log[ $item_id ] = [
-			'status' => $status, // Der neuste Status gewinnt (z.B. update von 'selected' auf 'rejected_limit')
+			'status' => $status, // The new status wins.
 			'reason' => $reason,
 			'time'   => microtime( true ),
 		];
@@ -65,8 +62,6 @@ trait DebuggableDecisionTrait {
 
 	/**
 	 * Resets the decision log.
-	 * CRITICAL: Call this at the start of any filtering/processing method to ensure
-	 * you don't carry over logs from previous executions (e.g. inside a loop or multiple blocks).
 	 */
 	public function reset_debug_log(): void {
 		$this->debug_decision_log = [];

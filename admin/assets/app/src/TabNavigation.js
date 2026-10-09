@@ -5,7 +5,7 @@
  * Renders the main tab navigation for switching between Ads, Groups, and Placements.
  * It receives the current tab and the function to set the new tab as props.
  */
-import {__} from '@wordpress/i18n';
+import {__, sprintf} from '@wordpress/i18n';
 import PlusIcon from '../../design/icons/PlusIcon';
 import Button from '../../design/components/Button';
 
@@ -63,7 +63,14 @@ const TabNavigation = ( {currentTab, setCurrentTab, counts, handleSwitchToTrash}
 							</span>
 						)}
 
-						<span className="adpresso-tab-label">{tab.label}</span>
+						{/* Clicks bubble to the item's onClick, so the button needs no handler of its own. */}
+						<button
+							type="button"
+							className="adpresso-tab-label adpresso-tab-label--button"
+							aria-current={currentTab === tab.id ? 'true' : undefined}
+						>
+							{tab.label}
+						</button>
 						<Button
 							onClick={( e ) => {
 								e.stopPropagation();
@@ -72,7 +79,8 @@ const TabNavigation = ( {currentTab, setCurrentTab, counts, handleSwitchToTrash}
 							className="adpresso-square-btn"
 							variant="primary"
 							icon={<PlusIcon/>}
-							title={__( `Add New ${tab.label}`, 'adpresso' )}
+							/* translators: %s: entity type, e.g. Ads */
+							title={sprintf( __( 'Add New %s', 'adpresso' ), tab.label )}
 						/>
 					</div>
 				);

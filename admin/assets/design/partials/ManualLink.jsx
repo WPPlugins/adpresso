@@ -23,7 +23,8 @@ const ManualLink = ( {url, text} ) => {
 			rel="noopener noreferrer"
 			className="adpresso-manual-link"
 		>
-			<span className="dashicons dashicons-welcome-learn-more"></span>
+			<span className="dashicons dashicons-welcome-learn-more" aria-hidden="true"></span>
+			<span className="screen-reader-text">{displayText} {__( '(opens in a new tab)', 'adpresso' )}</span>
 		</a>
 	);
 };

@@ -34,7 +34,7 @@ final class AdController extends AbstractEntityController {
 	 * @return bool
 	 */
 	public function get_items_permissions_check( WP_REST_Request $request ): bool {
-		return current_user_can( 'edit_posts' );
+		return current_user_can( adpresso_get_capability( 'edit_ad' ) );
 	}
 
 	/**
@@ -91,7 +91,11 @@ final class AdController extends AbstractEntityController {
 			return $response;
 		}
 
-		_prime_post_caches( wp_list_pluck( $query->posts, 'ID' ), false, true );
+		$ad_ids = wp_list_pluck( $query->posts, 'ID' );
+		_prime_post_caches( $ad_ids, false, true );
+
+		$used_in_placements = adpresso_get_placement_repository()->get_used_in_map( $ad_ids, 'ad', [ 'any' ] );
+		$used_in_groups     = adpresso_get_group_repository()->find_containing_ads_map( $ad_ids, [ 'publish', 'draft' ] );
 
 		$ad_repository = adpresso_get_ad_repository();
 		$items         = [];
@@ -99,6 +103,7 @@ final class AdController extends AbstractEntityController {
 			// TODO: if we set process_data flag to false, conditions won't be summarized.
 			$ad = $ad_repository->get( $post->ID, true );
 			if ( $ad ) {
+				$ad->set_used_in_override( $used_in_placements[ $post->ID ] ?? [], $used_in_groups[ $post->ID ] ?? [] );
 				// condition_builder_data/edit_ui_sections are only needed by the edit modal (get_item()), not the list.
 				$items[] = $ad->prepare_for_rest_response( false );
 			}

@@ -3,13 +3,14 @@
 namespace AdPresso\Entities;
 
 use AdPresso\Conditions\Condition_Registry;
+use AdPresso\Constants;
 use AdPresso\Conditions\ConditionEvaluator;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
 use AdPresso\Groups\GroupTypeRegistry;
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\SvgLoader;
-use AdPresso\Infrastructure\Util;
 
 /**
  * Group entity class.
@@ -64,6 +65,40 @@ class Group extends Entity {
 	}
 
 	/**
+	 * Max. number of ads in grid mode (columns x rows), shared by SSR and the JS config.
+	 *
+	 * @return int
+	 */
+	public function get_grid_limit(): int {
+		// Default 2 rows, like the admin field.
+		return max( 1, (int) $this->get_meta( 'columns', 3 ) ) * max( 1, (int) $this->get_meta( 'rows', 2 ) );
+	}
+
+	/**
+	 * Responsive grid CSS scoped to this group (min width, full-width breakpoint), shared by SSR and the JS config.
+	 *
+	 * @return string CSS rules without <style> tag, '' if none.
+	 */
+	public function get_grid_css(): string {
+		$min_width  = max( 0, (int) $this->get_meta( 'min_width', 0 ) );
+		$full_width = max( 0, (int) $this->get_meta( 'full_width', 0 ) );
+		$prefix     = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
+		$grid_class = '.' . $prefix . '-group-grid-' . (int) $this->get_id();
+
+		$css = '';
+		if ( $min_width > 0 ) {
+			// Make sure that the grid stays responsive even if min_width is larger than the column width.
+			$css .= $grid_class . '{grid-template-columns:repeat(auto-fit, minmax(' . $min_width . 'px, 1fr))!important}';
+		}
+		if ( $full_width > 0 ) {
+			// After the min_width rule: same specificity and !important, so the later rule wins below the breakpoint.
+			$css .= '@media(max-width:' . $full_width . 'px){' . $grid_class . '{grid-template-columns:1fr!important}}';
+		}
+
+		return $css;
+	}
+
+	/**
 	 * Marks all winning ads of this group as rendered.
 	 */
 	public function mark_as_rendered(): void {
@@ -93,7 +128,7 @@ class Group extends Entity {
 			return;
 		}
 
-		// Step 2: Get assigned ads and check their validity.
+		// Get assigned ads and check their validity.
 		$raw_ad_data = $this->get_raw_ad_data();
 		if ( empty( $raw_ad_data ) ) {
 			$this->is_backend_valid  = false;
@@ -132,12 +167,12 @@ class Group extends Entity {
 			$ad_config['label_override'] = $ad->get_meta( 'label_override', '' );
 			// Add its conditions if they need frontend evaluation.
 			if ( ConditionHelper::tree_contains_frontend_conditions( $ad->conditions_json ) ) {
-				$ad_config['conditions_json'] = $ad->conditions_json;
+				$ad_config['conditions_json'] = $ad->get_frontend_conditions_json();
 			}
 			$child_ad_configs[ $ad_id ] = $ad_config;
 		}
 
-		// Step 3: Check if any valid ads remain after filtering.
+		// Check if any valid ads remain after filtering.
 		if ( empty( $this->valid_child_ads ) ) {
 			$this->is_backend_valid  = false;
 			$this->skip_reason       = __( 'No valid ads available in group after backend checks', 'adpresso' );
@@ -157,9 +192,19 @@ class Group extends Entity {
 		// Assemble the final frontend_config_data for this group
 		$this->frontend_config_data['type']        = 'group';
 		$this->frontend_config_data['visible_ads'] = (int) $this->get_meta( 'visible_ads', 1 );
-		$this->frontend_config_data['order'] = $this->get_meta( 'random', 1 ) ? 'random' : 'priority';
+		$this->frontend_config_data['order'] = $this->get_meta( 'random', false ) ? 'random' : 'priority'; // Unset means priority, like SSR and headless.
 		$this->frontend_config_data['ads']         = $child_ad_configs;
 		$this->frontend_config_data['weights']     = $this->get_raw_ad_data();
+		// Read by the JS renderer (rendering-pipeline.js): group context for tracking and the grid layout.
+		$this->frontend_config_data['id']           = $this->get_id();
+		$this->frontend_config_data['name']         = $this->get_title();
+		$this->frontend_config_data['output_mode']  = $this->get_meta( 'output', 'default' );
+		$this->frontend_config_data['columns']      = max( 1, (int) $this->get_meta( 'columns', 3 ) );
+		$this->frontend_config_data['inner_margin'] = max( 0, (int) $this->get_meta( 'inner_margin', 2 ) );
+		if ( $this->frontend_config_data['output_mode'] === 'grid' ) {
+			$this->frontend_config_data['grid_limit'] = $this->get_grid_limit();
+			$this->frontend_config_data['grid_css']   = $this->get_grid_css();
+		}
 
 		if ( $this->get_meta( 'refresh', false ) ) {
 			$this->frontend_config_data['refresh_config'] = [
@@ -193,7 +238,6 @@ class Group extends Entity {
 			$group_decision = $this->get_decision_for( $ad_id );
 
 			// Get the decision for the child ad itself.
-			// ACHTUNG: processBackendData muss gelaufen sein!
 			$ad_internal_log = method_exists( $ad, 'get_decision_for' )
 				? $ad->get_decision_for( $ad->get_id() )
 				: null;
@@ -243,19 +287,15 @@ class Group extends Entity {
 		if ( $group_type_object && method_exists( $group_type_object, 'output' ) ) {
 			$valid_ads = $this->get_valid_ads();
 
-			if ( Util::pro_class_available( \AdPresso\Pro\Pipeline\Ad_Rendered_Tracker::class ) ) {
-				$tracker = \AdPresso\Pro\Pipeline\Ad_Rendered_Tracker::get();
+			foreach ( $valid_ads as $ad_id => $ad ) {
+				// Check if the display_only_once flag is set for this ad.
+				$display_once = (bool) $ad->get_meta( 'display_only_once', false );
 
-				foreach ( $valid_ads as $ad_id => $ad ) {
-					// Check if the display_only_once flag is set for this ad.
-					$display_once = (bool) $ad->get_meta( 'display_only_once', false );
+				if ( $display_once && apply_filters( 'adpresso_ad_display_limit_reached', false, $ad_id ) ) {
+					// Ad was already rendered, remove it from the list.
+					unset( $valid_ads[ $ad_id ] );
 
-					if ( $display_once && $tracker->is_rendered( $ad_id ) ) {
-						// Ad was already rendered, remove it from the list.
-						unset( $valid_ads[ $ad_id ] );
-
-						$this->log_decision( $ad_id, 'rejected_display_once', 'Ad has already been rendered in this request.' );
-					}
+					$this->log_decision( $ad_id, 'rejected_display_once', 'Ad has already been rendered in this request.' );
 				}
 			}
 

@@ -22,7 +22,7 @@ class Conditionals_Debug {
 		}
 
 		// RuntimeDebugger::is_active(3) is only true for a valid support token
-		if ( ! current_user_can( 'edit_posts' ) && ! RuntimeDebugger::is_active( 3 ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'edit_ad' ) ) && ! RuntimeDebugger::is_active( 3 ) ) {
 			return;
 		}
 

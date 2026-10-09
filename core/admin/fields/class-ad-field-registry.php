@@ -236,7 +236,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 			[
 				'id'            => 'custom_classes',
 				'type'          => 'text',
-				'sanitize_type' => 'html_class',
+				'sanitize_type' => 'html_classes',
 				'label'         => __( 'Custom HTML Classes', 'adpresso' ),
 				'description'   => __( 'Add one or more custom class names to style or control this ad using CSS or JavaScript.', 'adpresso' ),
 				'placeholder'   => __( 'e.g., "ad-123"', 'adpresso' ),

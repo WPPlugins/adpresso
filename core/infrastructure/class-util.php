@@ -3,6 +3,7 @@
 namespace AdPresso\Infrastructure;
 
 use AdPresso\Constants;
+use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
@@ -12,6 +13,7 @@ use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Fields\GroupFieldRegistry;
 use AdPresso\Fields\PlacementFieldRegistry;
 use AdPresso\Modules\ModuleManager;
+use AdPresso\Modules\Privacy\ConsentPolicy;
 use AdPresso\Notifications\NotificationManager;
 use Exception;
 use WP_Post;
@@ -36,6 +38,40 @@ final class Util {
 	}
 
 	/**
+	 * Sanitizes a space-separated list of CSS classes; sanitize_html_class() alone would merge "foo bar" into "foobar".
+	 *
+	 * @param string $classes
+	 *
+	 * @return string
+	 */
+	public static function sanitize_html_classes( string $classes ): string {
+		$sanitized = array_filter( array_map( 'sanitize_html_class', preg_split( '/\s+/', $classes ) ?: [] ) );
+
+		return implode( ' ', array_unique( $sanitized ) );
+	}
+
+	/**
+	 * An entity's custom code (Pro feature): empty on Free, kses'd unless its author may post unfiltered HTML.
+	 *
+	 * @param Entity $entity
+	 * @param string $meta_key 'custom_ad_code' or 'custom_placement_code'.
+	 *
+	 * @return string
+	 */
+	public static function get_custom_code( Entity $entity, string $meta_key ): string {
+		if ( ! self::is_pro_active() ) {
+			return '';
+		}
+
+		$code = (string) $entity->get_meta( $meta_key, '' );
+		if ( $code !== '' && ! self::can_author_unfiltered_html( $entity->get_post() ) ) {
+			$code = wp_kses_post( $code );
+		}
+
+		return $code;
+	}
+
+	/**
 	 * Checks if the author of a given post can use unfiltered_html.
 	 *
 	 * @param $post
@@ -47,21 +83,53 @@ final class Util {
 			return false;
 		}
 
-		return author_can( $post, 'unfiltered_html' );
+		// Virtual entities have no post and therefore no author.
+		$author_id = 0;
+		if ( is_object( $post ) ) {
+			$author_id = (int) ( $post->post_author ?? 0 );
+		} elseif ( is_numeric( $post ) && (int) $post > 0 ) {
+			$author_id = (int) get_post_field( 'post_author', (int) $post );
+		}
+
+		return (bool) apply_filters( 'adpresso_user_can_unfiltered_html', author_can( $post, 'unfiltered_html' ), $author_id );
 	}
 
 	/**
-	 * Checks whether a Pro-only class is safe to reference from Free-tier code.
+	 * Whether a user is trusted with unfiltered HTML - WordPress' own capability, extended by Pro (multisite role list).
 	 *
-	 * Freemius' license state (is_premium()/can_use_premium_code()) reflects what Freemius currently believes about this install, not whether the
-	 * /pro/ files are actually present on disk right now - those two can desync
+	 * @param int $user_id The user.
+	 *
+	 * @return bool
+	 */
+	public static function user_can_unfiltered_html( int $user_id ): bool {
+		if ( defined( 'DISALLOW_UNFILTERED_HTML' ) && DISALLOW_UNFILTERED_HTML ) {
+			return false;
+		}
+
+		return (bool) apply_filters( 'adpresso_user_can_unfiltered_html', user_can( $user_id, 'unfiltered_html' ), $user_id );
+	}
+
+	/**
+	 * Whether Pro code actually booted this request. Default gate for Pro-only behaviour in Free code.
+	 * Only reliable after plugins_loaded; license state alone (can_use_premium_code()) doesn't prove pro/ runs.
+	 *
+	 * @return bool
+	 */
+	public static function is_pro_active(): bool {
+		return did_action( 'adpresso_pro_booted' ) > 0;
+	}
+
+	/**
+	 * Pre-boot only (activation, license activation): whether a Pro class can be referenced before Pro booted.
+	 * After plugins_loaded use is_pro_active().
 	 *
 	 * @param string $class_name Fully-qualified Pro class name, e.g. Ad_Rendered_Tracker::class.
 	 *
 	 * @return bool
 	 */
 	public static function pro_class_available( string $class_name ): bool {
-		return adpresso_fs()->can_use_premium_code() && class_exists( $class_name );
+		// pro-gate: pre-boot
+		return adpresso_fs()->is_premium() && adpresso_fs()->can_use_premium_code() && class_exists( $class_name );
 	}
 
 	/**
@@ -245,6 +313,34 @@ final class Util {
 		}
 
 		return $counts;
+	}
+
+	/**
+	 * Raw code is only kept for users with unfiltered_html; everyone else gets wp_kses_post().
+	 */
+	public static function sanitize_custom_code( string $value ): string {
+		return self::can_user_unfiltered_html() ? wp_kses_no_null( $value ) : wp_kses_post( $value );
+	}
+
+	/**
+	 * @return string 'ads', 'groups', 'placements' or '' for foreign post types.
+	 */
+	public static function get_entity_type_slug( string $post_type ): string {
+		return match ( $post_type ) {
+			Constants::POST_TYPE_AD        => 'ads',
+			Constants::POST_TYPE_GROUP     => 'groups',
+			Constants::POST_TYPE_PLACEMENT => 'placements',
+			default                        => '',
+		};
+	}
+
+	/**
+	 * Modal edit URL for any of our entity posts, '' for foreign post types.
+	 */
+	public static function get_post_edit_url( int $post_id ): string {
+		$slug = self::get_entity_type_slug( (string) get_post_type( $post_id ) );
+
+		return $slug ? self::get_entity_edit_url( $slug, $post_id, $slug ) : '';
 	}
 
 	/**
@@ -536,28 +632,62 @@ final class Util {
 	 * @return Entity|null
 	 */
 	public static function resolve_placement_fallback_entity( Placement $placement ): ?Entity {
-		if ( apply_filters( 'adpresso_privacy_module_active', ModuleManager::is_active( 'privacy' ) ) ) {
-			$privacy_fallback_id = (int) $placement->get_meta( 'privacy_fallback', 0 );
+		return self::get_placement_privacy_fallback_entity( $placement ) ?? self::get_placement_general_fallback_entity( $placement );
+	}
 
-			if ( $privacy_fallback_id > 0 ) {
-				$entity = self::get_entity_from_post( $privacy_fallback_id );
-
-				if ( $entity && $entity->is_backend_valid ) {
-					return $entity;
-				}
-			}
+	/**
+	 * The placement's privacy fallback (shown when consent is rejected), if the Privacy module is active.
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return Entity|null
+	 */
+	public static function get_placement_privacy_fallback_entity( Placement $placement ): ?Entity {
+		if ( ! apply_filters( 'adpresso_privacy_module_active', ModuleManager::is_active( 'privacy' ) ) ) {
+			return null;
 		}
 
-		$general_fallback_id = (int) $placement->get_meta( 'general_fallback', 0 );
+		return self::get_valid_entity_from_meta( $placement, 'privacy_fallback' );
+	}
 
-		if ( $general_fallback_id > 0 ) {
-			$entity = self::get_entity_from_post( $general_fallback_id );
+	/**
+	 * The placement's general fallback (shown when the assigned item produces nothing).
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return Entity|null
+	 */
+	public static function get_placement_general_fallback_entity( Placement $placement ): ?Entity {
+		return self::get_valid_entity_from_meta( $placement, 'general_fallback' );
+	}
 
-			if ( $entity && $entity->is_backend_valid ) {
-				return $entity;
-			}
+	/**
+	 * @param Placement $placement
+	 * @param string    $meta_key
+	 *
+	 * @return Entity|null
+	 */
+	private static function get_valid_entity_from_meta( Placement $placement, string $meta_key ): ?Entity {
+		$entity_id = (int) $placement->get_meta( $meta_key, 0 );
+		$entity    = $entity_id > 0 ? self::get_entity_from_post( $entity_id ) : null;
+
+		return ( $entity && $entity->is_backend_valid ) ? $entity : null;
+	}
+
+	/**
+	 * JS config of a fallback entity. Carries its own browser-side conditions, like the primary item does.
+	 *
+	 * @param Entity $entity
+	 *
+	 * @return array
+	 */
+	public static function get_fallback_frontend_config( Entity $entity ): array {
+		$config              = $entity->frontend_config_data;
+		$config['type_slug'] = ( $entity instanceof Group ) ? 'group' : 'ad';
+		if ( ConditionHelper::tree_contains_frontend_conditions( $entity->conditions_json ) ) {
+			$config['item_conditions_json'] = $entity->get_frontend_conditions_json();
 		}
 
-		return null;
+		return ConsentPolicy::add_js_flag( $config, $entity );
 	}
 }

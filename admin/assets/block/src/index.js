@@ -49,7 +49,7 @@ function Edit(props) {
 	// Prepare the options for the SelectControl component.
 	const selectOptions = [
 		{ value: '', label: i18n.selectItem || 'Select an item...' },
-		// --- Ads Optgroup ---
+		// Ads Optgroup ---
 		...(ads.length > 0
 			? [
 				{
@@ -61,7 +61,7 @@ function Edit(props) {
 				},
 			]
 			: []),
-		// --- Groups Optgroup ---
+		// Groups Optgroup ---
 		...(groups.length > 0
 			? [
 				{
@@ -73,7 +73,7 @@ function Edit(props) {
 				},
 			]
 			: []),
-		// --- Manual Placements Optgroup ---
+		// Manual Placements Optgroup ---
 		...(manualPlacements.length > 0
 			? [
 				{

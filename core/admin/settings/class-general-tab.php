@@ -129,6 +129,7 @@ class GeneralTab extends AbstractSettingsTab {
 				</p>
 			</div>
 		</div>
+		<?php wp_enqueue_script( 'wp-a11y' ); ?>
 		<script>
 			document.addEventListener( 'DOMContentLoaded', function () {
 				const createBtn = document.querySelector( '.adpresso-debug-token-create' );
@@ -208,6 +209,9 @@ class GeneralTab extends AbstractSettingsTab {
 
 							const originalText = copyBtn.textContent;
 							copyBtn.textContent = '<?php echo esc_js( __( 'Copied!', 'adpresso' ) ); ?>';
+							if ( window.wp && wp.a11y && wp.a11y.speak ) {
+								wp.a11y.speak( copyBtn.textContent );
+							}
 							setTimeout( () => {
 								copyBtn.textContent = originalText;
 							}, 2000 );

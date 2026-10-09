@@ -7,6 +7,7 @@ use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Interfaces\PlacementTypeInterface;
+use AdPresso\Modules\Privacy\ConsentPolicy;
 use AdPresso\Runtime;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Constants;
@@ -119,13 +120,15 @@ class Placement extends Entity {
 
 		// Add frontend config data for specific placement types.
 		if ( $item->is_backend_valid ) {
-			$this->frontend_config_data['item'] = $item->frontend_config_data;
+			// Every JS path (processor, manual/virtual placements) ships this item config, so the consent flag is set once here.
+			$this->frontend_config_data['item'] = ConsentPolicy::add_js_flag( $item->frontend_config_data, $item, $this );
 			if ( ConditionHelper::tree_contains_frontend_conditions( $item->conditions_json ) ) {
-				$this->frontend_config_data['item_conditions_json'] = $item->conditions_json;
+				$this->frontend_config_data['item_conditions_json'] = $item->get_frontend_conditions_json();
 			}
 		}
 
 		$this->frontend_config_data['should_wrap']         = $this->should_wrap();
+		$this->frontend_config_data['raw_items']           = $this->outputs_raw_items();
 		$this->frontend_config_data['placement_type']      = $this->get_type();
 		$this->frontend_config_data['ad_label_enabled']    = (bool) Settings::get_setting( 'ad_label', false );
 		$this->frontend_config_data['ad_label_text']       = Settings::get_setting( 'ad_label_text' ) ?? __( 'Advertisement', 'adpresso' );
@@ -137,6 +140,11 @@ class Placement extends Entity {
 		$this->frontend_config_data['is_inline_override']  = $this->is_inline_override;
 		$this->frontend_config_data['classes_override']    = $this->classes_override;
 		$this->frontend_config_data['css_override']        = $this->css_override;
+		// Read by createPlacementWrapper() (utils.js), so the JS-built wrapper matches the SSR one.
+		$this->frontend_config_data['custom_classes']      = Util::sanitize_html_classes( (string) $this->get_meta( 'custom_classes', '' ) );
+		$this->frontend_config_data['inline_css']          = safecss_filter_attr( $this->get_meta( 'inline_css', '' ) );
+		// Printed after the wrapper by rendering-pipeline.js, like render_with_wrapper() does for SSR.
+		$this->frontend_config_data['custom_placement_code'] = Util::get_custom_code( $this, 'custom_placement_code' );
 
 		$this->frontend_config_data = apply_filters(
 			'adpresso_placement_frontend_config_data',
@@ -166,35 +174,35 @@ class Placement extends Entity {
 			$inner_content = wp_kses_post( $inner_content );
 		}
 
+		// Added after the kses pass above, which would strip <style>/<script>.
+		$assets = Runtime::take_placement_assets( $this->get_asset_key() );
+
 		if ( ! $this->should_wrap() ) {
-			return apply_filters( 'adpresso.output.wrapper', $inner_content, $this );
+			return apply_filters( 'adpresso.output.wrapper', $inner_content . $assets, $this );
 		}
 
 		$wrapper_tag     = $this->is_inline_override ? 'span' : 'div';
 		$frontend_prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix' ) ?? Constants::DEFAULT_FRONTEND_PREFIX );
 		$type_class      = sprintf( '%s-type-%s', $frontend_prefix, sanitize_html_class( $this->get_type() ) );
 
-		$custom_classes = sanitize_html_class( $this->get_meta( 'custom_classes', '' ) );
+		$custom_classes = Util::sanitize_html_classes( (string) $this->get_meta( 'custom_classes', '' ) );
 		if ( ! empty( $this->classes_override ) ) {
 			$custom_classes .= ' ' . $this->classes_override;
 		}
 
-		$custom_placement_code = $this->get_meta( 'custom_placement_code', '' );
-		if ( ! Util::can_author_unfiltered_html( $this->get_post() ) ) {
-			$custom_placement_code = wp_kses_post( $custom_placement_code );
-		}
+		$custom_placement_code = Util::get_custom_code( $this, 'custom_placement_code' );
 
 		$css_classes = sprintf(
 			'%1$s-wrap %1$s-ssr %2$s %1$s-w-%3$d %4$s',
 			$frontend_prefix,
 			$type_class,
-			$this->get_id(),
+			$this->is_virtual ? 0 : $this->get_id(), // %d would turn a virtual uniqid into a random placement ID.
 			$custom_classes
 		);
 
 		$inline_css   = safecss_filter_attr( $this->get_meta( 'inline_css', '' ) );
 		$alignment    = safecss_filter_attr( $this->get_layout_styles_string() );
-		$combined_css = trim( $inline_css . ' ' . $alignment . ' ' . $this->css_override );
+		$combined_css = FrontendAttributes::combine_css( $inline_css, $alignment, $this->css_override );
 
 		$wrap_attributes = FrontendAttributes::for_wrap( $this );
 
@@ -206,7 +214,7 @@ class Placement extends Entity {
 			$wrap_attributes,
 			$this->get_label_html(), // returns pre-escaped, safe HTML. phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 			$inner_content,
-			$custom_placement_code
+			$custom_placement_code . $assets
 		);
 
 		/**
@@ -245,6 +253,30 @@ class Placement extends Entity {
 		 * @param Entity $this The Placement entity object.
 		 */
 		return apply_filters( 'adpresso.output.placeholder', $html, $this );
+	}
+
+	/**
+	 * Whether ads are output without item attributes (no tracking, no link container). Defaults to unwrapped
+	 * placements; a type can keep item attributes without a placement wrapper via outputs_raw_items().
+	 *
+	 * @return bool
+	 */
+	public function outputs_raw_items(): bool {
+		$type = PlacementTypeRegistry::get()->get_by_id( $this->get_type() );
+		if ( $type && method_exists( $type, 'outputs_raw_items' ) ) {
+			return (bool) $type->outputs_raw_items();
+		}
+
+		return ! $this->should_wrap();
+	}
+
+	/**
+	 * Key for Runtime's placement assets: the post ID, or the unique uid of a virtual placement.
+	 *
+	 * @return string
+	 */
+	public function get_asset_key(): string {
+		return (string) $this->get_id();
 	}
 
 	/**

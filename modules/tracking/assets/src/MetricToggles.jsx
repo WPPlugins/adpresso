@@ -17,8 +17,7 @@ const METRIC_DEFINITIONS = [
 
 const MetricToggles = ( {visibleMetrics, onMetricsChange} ) => {
 
-	// 1. Options vorbereiten:
-	// Wir filtern PRO raus und mappen 'key' zu 'value', da die Komponente 'value' erwartet
+	// Options vorbereiten:
 	const groupOptions = useMemo( () => {
 		return METRIC_DEFINITIONS
 			// .filter(metric => !metric.disabled || isPro)
@@ -30,7 +29,7 @@ const MetricToggles = ( {visibleMetrics, onMetricsChange} ) => {
 			}) );
 	}, [isPro] );
 
-	// 2. Values vorbereiten (Array -> Objekt):
+	// Values vorbereiten (Array -> Objekt):
 	// ['impressions', 'clicks']  ===>  { impressions: true, clicks: true }
 	const groupValues = useMemo( () => {
 		return visibleMetrics.reduce( ( acc, key ) => ({
@@ -39,10 +38,9 @@ const MetricToggles = ( {visibleMetrics, onMetricsChange} ) => {
 		}), {} );
 	}, [visibleMetrics] );
 
-	// 3. Handler (Objekt -> Array):
+	// Handler (Objekt -> Array):
 	// { impressions: true, clicks: false } ===> ['impressions']
 	const handleGroupChange = ( newValuesObj ) => {
-		// Wir nehmen nur die Keys, die 'truthy' sind
 		const newMetricsArray = Object.keys( newValuesObj ).filter( key => newValuesObj[key] );
 
 		onMetricsChange( newMetricsArray );

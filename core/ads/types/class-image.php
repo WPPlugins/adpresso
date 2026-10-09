@@ -99,7 +99,7 @@ class Image implements AdTypeInterface {
 		$image_id        = $ad->get_meta( 'image_id', null );
 		$resolved_url    = LinkHandler::get_final_url( $ad );
 		$redirect_tracked = LinkHandler::is_redirect_tracked( $ad, $resolved_url );
-		$target_url      = $resolved_url === '' ? '#' : $resolved_url;
+		$target_url      = $resolved_url;
 
 		if ( ! $image_id || ! wp_attachment_is_image( $image_id ) ) {
 			return [];
@@ -135,6 +135,8 @@ class Image implements AdTypeInterface {
 			'srcset'       => wp_get_attachment_image_srcset( $image_id, $size ) ?: null,
 			'sizes'        => wp_get_attachment_image_sizes( $image_id, $size ) ?: null,
 			'redirectTracked' => $redirect_tracked,
+			'linkTarget'   => LinkHandler::get_target( $ad ),
+			'linkRel'      => LinkHandler::get_rel( $ad ),
 		];
 
 		/**
@@ -205,21 +207,18 @@ class Image implements AdTypeInterface {
 
 		$loading_attributes = $is_atf ? 'fetchpriority="high"' : 'loading="lazy"';
 
+		$custom_ad_code = Util::get_custom_code( $ad, 'custom_ad_code' );
+
 		$link = trim( $ad->get_meta( 'target_url', '' ) );
 		// If there is no link, put the tracking attributes to the <img tag.
 		if ( empty( $link ) ) {
-			$content = sprintf( '<img %s %s %s/>', $attributes, $loading_attributes, $item_attributes );
+			$content = sprintf( '<img %s %s %s/>', $attributes, $loading_attributes, $item_attributes ) . $custom_ad_code;
 			return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
 		}
 
-		$img_tag               = sprintf( '<img %s %s/>', $attributes, $loading_attributes );
-		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
-		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
-		if ( ! $author_can_unfiltered ) {
-			$custom_ad_code = wp_kses_post( $custom_ad_code );
-		}
+		$img_tag = sprintf( '<img %s %s/>', $attributes, $loading_attributes );
 
-		$wrapped_content = LinkHandler::wrap( $ad, $img_tag, $item_attributes, ! empty( $context['is_inline_output'] ) );
+		$wrapped_content = LinkHandler::wrap( $ad, $img_tag, $item_attributes, ! empty( $context['is_inline_output'] ), $context );
 		$content         = $wrapped_content . $custom_ad_code;
 
 		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );

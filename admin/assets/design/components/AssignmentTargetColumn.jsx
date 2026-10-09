@@ -1,6 +1,6 @@
 import {useState} from '@wordpress/element';
 import {Spinner} from '@wordpress/components';
-import {__} from '@wordpress/i18n';
+import {__, _n, sprintf} from '@wordpress/i18n';
 import './AssignmentTargetColumn.scss';
 import EditableLinkedItem from './EditableLinkItem';
 import TextInput from './TextInput';
@@ -81,23 +81,46 @@ const PlacementCard = ( {placement, isAssigned, onAssignmentChange, activeContex
 
 const TargetColumn = ( {placements, activeContext, assignments, onAssignmentChange, isTargetLoading, onSearchChange, searchQuery} ) => {
 
+	let statusMessage = '';
+	if ( activeContext && isTargetLoading ) {
+		statusMessage = __( 'Loading placements…', 'adpresso' );
+	} else if ( activeContext ) {
+		statusMessage = placements.length === 0
+			? __( 'No placements available.', 'adpresso' )
+			/* translators: %d: number of placements */
+			: sprintf( _n( '%d placement', '%d placements', placements.length, 'adpresso' ), placements.length );
+	}
+
+	// Stays mounted across all branches (same slot in every fragment), so updates are announced.
+	const statusRegion = (
+		<div className="screen-reader-text" role="status" aria-live="polite" aria-atomic="true">{statusMessage}</div>
+	);
+
 	if ( !activeContext ) {
 		return (
+			<>
+			{statusRegion}
 			<div className="adpresso-assignment-target-column is-empty">
 				<p className="adpresso-no-items-notice">{__( 'Select an option on the left.', 'adpresso' )}</p>
 			</div>
+			</>
 		);
 	}
 
 	if ( isTargetLoading ) {
 		return (
+			<>
+			{statusRegion}
 			<div className="adpresso-assignment-target-column is-loading">
 				<Spinner/>
 			</div>
+			</>
 		);
 	}
 
 	return (
+		<>
+		{statusRegion}
 		<section className="adpresso-assignment__column adpresso-assignment__column--target">
 
 			<div className="adpresso-assignment__section adpresso-assignment__section--groups">
@@ -113,14 +136,14 @@ const TargetColumn = ( {placements, activeContext, assignments, onAssignmentChan
 
 				{/* Stage 1: */}
 				{!activeContext && (
-					<div className="adpresso-assignment__placeholder" aria-live="polite">
+					<div className="adpresso-assignment__placeholder">
 						{__( 'Select an option on the left', 'adpresso' )}
 					</div>
 				)}
 
 				{/* Loading */}
 				{activeContext && isTargetLoading && (
-					<div className="adpresso-assignment__loading" aria-live="polite">
+					<div className="adpresso-assignment__loading">
 						{__( 'Loading placements…', 'adpresso' )}
 					</div>
 				)}
@@ -156,6 +179,7 @@ const TargetColumn = ( {placements, activeContext, assignments, onAssignmentChan
 				)}
 			</div>
 		</section>
+		</>
 	);
 };
 

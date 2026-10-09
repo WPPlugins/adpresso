@@ -12,20 +12,17 @@ import { parse, serialize } from '@wordpress/blocks';
 import { registerCoreBlocks } from '@wordpress/block-library';
 import { SlotFillProvider, DropZoneProvider, Popover, Spinner } from '@wordpress/components';
 
-// Wichtig: CSS für den Editor, damit er korrekt aussieht
+// CSS for the editor
 // import '@wordpress/components/build-style/style.css';
 // import '@wordpress/block-editor/build-style/style.css';
 // import '@wordpress/block-library/build-style/style.css';
 
-// Registriere die Standard-Blöcke einmalig
 registerCoreBlocks();
 
 const GutenbergEditor = ({ value, onChange }) => {
-	// Interner Zustand für die Block-Struktur
 	const [blocks, setBlocks] = useState([]);
 	const [isLoading, setIsLoading] = useState(true);
 
-	// Dieser Effekt parst den eingehenden HTML-String in Blöcke
 	useEffect(() => {
 		setIsLoading(true);
 		try {
@@ -36,15 +33,13 @@ const GutenbergEditor = ({ value, onChange }) => {
 			setBlocks([]); // Fallback
 		}
 		setIsLoading(false);
-	}, [value]); // Läuft nur, wenn sich der `value`-Prop ändert
+	}, [value]);
 
-	// Dieser Effekt serialisiert die Blöcke bei Änderung zurück in einen String
 	useEffect(() => {
-		// Wir wollen nicht beim initialen Parsen sofort wieder speichern
 		if (!isLoading) {
 			onChange(serialize(blocks));
 		}
-	}, [blocks]); // Läuft nur, wenn sich der `blocks`-State ändert
+	}, [blocks]);
 
 	if (isLoading) {
 		return <Spinner />;
@@ -63,8 +58,8 @@ const GutenbergEditor = ({ value, onChange }) => {
 						}}
 					>
 						<div className="adpresso-editor-header">
-							<Inserter />      {/* Der (+)-Button zum Hinzufügen von Blöcken */}
-							<BlockTools />    {/* Enthält u.a. die schwebende Block-Toolbar */}
+							<Inserter />
+							<BlockTools />
 						</div>
 
 						<div className="adpresso-editor-body">
@@ -77,11 +72,10 @@ const GutenbergEditor = ({ value, onChange }) => {
 							</div>
 
 							<div className="adpresso-editor-sidebar">
-								<BlockInspector /> {/* Die rechte Einstellungs-Seitenleiste */}
+								<BlockInspector />
 							</div>
 						</div>
 
-						{/* Wichtig: Rendert alle Popups, Menüs etc. an der richtigen Stelle */}
 						<Popover.Slot />
 
 					</BlockEditorProvider>

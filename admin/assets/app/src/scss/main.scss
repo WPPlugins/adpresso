@@ -12,7 +12,7 @@
 @use '../../../design/partials/header.scss';
 
 
-// --- 2. Main App Layout & Base Font Size ---
+// Main App Layout & Base Font Size ---
 
 body.admin_page_adpresso-list-tables {
 	background-color: $color-white;
@@ -24,7 +24,7 @@ body.admin_page_adpresso-list-tables {
 
 
 // NOT USED ANYMORE
-// --- 5. Filter Bar (`.adpresso-filter-bar`) ---
+// 5. Filter Bar (`.adpresso-filter-bar`) ---
 
 //.adpresso-filter-bar {
 //	display: flex;
@@ -269,7 +269,7 @@ body.admin_page_adpresso-list-tables {
 }
 
 
-// --- 6. Data Table (`.adpresso-data-table`) ---
+// 6. Data Table (`.adpresso-data-table`) ---
 
 .adpresso-data-table {
 	width: 100%;

@@ -301,6 +301,11 @@ window.AdPresso = window.AdPresso || {};
 
 		const {type: conditionId, operator = 'is', value} = conditionNode;
 
+		// A backend condition PHP already evaluated for this page (ConditionEvaluator::resolve_tree()).
+		if ( conditionId === '__resolved' ) {
+			return value === true;
+		}
+
 		if ( typeof AdPresso.jsConditionCheckers[conditionId] === 'function' ) {
 			try {
 				const result = await AdPresso.jsConditionCheckers[conditionId]( operator, value, conditionCache, placementId, itemId );

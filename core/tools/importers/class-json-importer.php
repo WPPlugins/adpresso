@@ -2,8 +2,14 @@
 
 namespace AdPresso\Core\Tools\Importers;
 
+use AdPresso\Admin\AuthorGuard;
 use AdPresso\Constants;
+use AdPresso\Fields\AbstractFieldRegistry;
+use AdPresso\Fields\AdFieldRegistry;
+use AdPresso\Fields\GroupFieldRegistry;
+use AdPresso\Fields\PlacementFieldRegistry;
 use AdPresso\Infrastructure\Params;
+use AdPresso\Infrastructure\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,6 +30,9 @@ class NativeJSONImporter extends AbstractImporter {
 	 * @var bool
 	 */
 	private bool $update_existing = false;
+
+	/** @var int Updated entries whose author outranked the importing user and were reassigned to them. */
+	private int $reassigned_count = 0;
 
 	/**
 	 * The unique identifier for this importer.
@@ -141,9 +150,41 @@ class NativeJSONImporter extends AbstractImporter {
 		}
 
 		$this->update_existing = $params_post->getBool( 'adpresso_import_update_existing' );
-		$this->session_key     = $this->generate_session_key();
-		$this->id_map          = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
-		$counts                = [ 'ads' => 0, 'groups' => 0, 'placements' => 0, 'settings' => 0 ];
+		$result                = $this->import_from_array( $data );
+
+		if ( array_sum( $result['counts'] ) > 0 ) {
+			return [
+				[
+					'type'    => 'success',
+					'message' => $result['summary'],
+					'slug'    => 'import_summary',
+				]
+			];
+		}
+
+		return [
+			[
+				'type'    => 'warning',
+				'message' => __( 'Nothing was imported. The file might be empty or contain no valid data.', 'adpresso' ),
+				'slug'    => 'import_skipped_empty',
+			]
+		];
+	}
+
+	/**
+	 * Imports an already-decoded export payload.
+	 *
+	 * @param array $data Decoded payload, same shape JSONExporter produces.
+	 *
+	 * @return array{counts: array{ads: int, groups: int, placements: int, settings: int}, summary: string}
+	 */
+	public function import_from_array( array $data ): array {
+		if ( empty( $this->session_key ) ) {
+			$this->session_key = $this->generate_session_key();
+		}
+		$this->id_map           = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
+		$this->reassigned_count = 0;
+		$counts                 = [ 'ads' => 0, 'groups' => 0, 'placements' => 0, 'settings' => 0 ];
 
 		// Import Process in correct order
 		if ( ! empty( $data['ads'] ) ) {
@@ -163,34 +204,52 @@ class NativeJSONImporter extends AbstractImporter {
 			$counts['settings'] = count( $data['settings'] );
 		}
 
-		if ( array_sum( $counts ) > 0 ) {
-			$summary = sprintf(
-			/* translators: %1$d is the number of processed ads, %2$d the number of processed groups, %3$d the number of processed placements and %4$d the number of processed settings. */
-				__( 'Import successful. Processed: %1$d Ads, %2$d Groups, %3$d Placements, %4$d Setting groups. Please check your conditions (authors, posts, categories), as WordPress IDs may vary between different websites. ', 'adpresso' ),
-				$counts['ads'],
-				$counts['groups'],
-				$counts['placements'],
-				$counts['settings']
+		$summary = sprintf(
+		/* translators: %1$d is the number of processed ads, %2$d the number of processed groups, %3$d the number of processed placements and %4$d the number of processed settings. */
+			__( 'Import successful. Processed: %1$d Ads, %2$d Groups, %3$d Placements, %4$d Setting groups. Please check your conditions (authors, posts, categories), as WordPress IDs may vary between different websites. ', 'adpresso' ),
+			$counts['ads'],
+			$counts['groups'],
+			$counts['placements'],
+			$counts['settings']
+		);
+
+		if ( $this->reassigned_count > 0 ) {
+			$summary .= ' ' . sprintf(
+				/* translators: %d is the number of imported entries */
+				_n(
+					'%d updated entry was assigned to you because its previous author has more rights than you - its raw ad code stays filtered until such a user saves it again.',
+					'%d updated entries were assigned to you because their previous authors have more rights than you - their raw ad code stays filtered until such a user saves them again.',
+					$this->reassigned_count,
+					'adpresso'
+				),
+				$this->reassigned_count
 			);
+		}
 
+		if ( array_sum( $counts ) > 0 ) {
 			$this->log_import_session( $summary );
-
-			return [
-				[
-					'type'    => 'success',
-					'message' => $summary,
-					'slug'    => 'import_summary',
-				]
-			];
 		}
 
 		return [
-			[
-				'type'    => 'warning',
-				'message' => __( 'Nothing was imported. The file might be empty or contain no valid data.', 'adpresso' ),
-				'slug'    => 'import_skipped_empty',
-			]
+			'counts'     => $counts,
+			'summary'    => $summary,
+			'reassigned' => $this->reassigned_count,
 		];
+	}
+
+	/**
+	 * @return string[] Prefixed meta keys of every raw-code field for this entity type.
+	 */
+	private function custom_code_meta_keys( AbstractFieldRegistry $registry ): array {
+		return array_map( static fn( string $id ) => Constants::META_PREFIX . $id, $registry->get_custom_code_field_ids() );
+	}
+
+	private function sanitize_meta_value( string $meta_key, mixed $meta_value, array $custom_code_keys ): mixed {
+		if ( is_string( $meta_value ) && in_array( $meta_key, $custom_code_keys, true ) ) {
+			return Util::sanitize_custom_code( $meta_value );
+		}
+
+		return $meta_value;
 	}
 
 	/**
@@ -258,6 +317,13 @@ class NativeJSONImporter extends AbstractImporter {
 
 		if ( $is_update ) {
 			$post_args['ID'] = $post_id;
+
+			$existing_author = (int) get_post_field( 'post_author', $post_id );
+			if ( $existing_author !== get_current_user_id() && ! AuthorGuard::can_assign_to( $existing_author ) ) {
+				$post_args['post_author'] = get_current_user_id();
+				$this->reassigned_count++;
+			}
+
 			wp_update_post( $post_args );
 		} else {
 			$post_id = wp_insert_post( $post_args );
@@ -297,11 +363,14 @@ class NativeJSONImporter extends AbstractImporter {
 	 * @return void
 	 */
 	private function import_ads( array $ads_data ): void {
+		$custom_code_keys = $this->custom_code_meta_keys( AdFieldRegistry::get() );
+
 		foreach ( $ads_data as $ad_data ) {
 			$post_id = $this->import_entity( $ad_data, Constants::POST_TYPE_AD );
 			if ( $post_id > 0 && ! empty( $ad_data['meta_data'] ) ) {
 				foreach ( $ad_data['meta_data'] as $meta_key => $meta_value ) {
 					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
+						$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
 						// Special handling for media IDs: try to remap by URL.
 						if ( $meta_key === Constants::META_PREFIX . 'image_id' ) {
 							$url = $ad_data['meta_data'][ $meta_key . '_url' ] ?? '';
@@ -328,11 +397,14 @@ class NativeJSONImporter extends AbstractImporter {
 	 * @return void
 	 */
 	private function import_groups( array $groups_data ): void {
+		$custom_code_keys = $this->custom_code_meta_keys( GroupFieldRegistry::get() );
+
 		foreach ( $groups_data as $group_data ) {
 			$post_id = $this->import_entity( $group_data, Constants::POST_TYPE_GROUP );
 			if ( $post_id > 0 && ! empty( $group_data['meta_data'] ) ) {
 				foreach ( $group_data['meta_data'] as $meta_key => $meta_value ) {
 					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
+						$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
 						// Remap ad IDs within the group
 						if ( $meta_key === Constants::META_PREFIX . 'ads_with_weights' && is_array( $meta_value ) ) {
 							$remapped_ads = [];
@@ -359,11 +431,14 @@ class NativeJSONImporter extends AbstractImporter {
 	 * @return void
 	 */
 	private function import_placements( array $placements_data ): void {
+		$custom_code_keys = $this->custom_code_meta_keys( PlacementFieldRegistry::get() );
+
 		foreach ( $placements_data as $placement_data ) {
 			$post_id = $this->import_entity( $placement_data, Constants::POST_TYPE_PLACEMENT );
 			if ( $post_id > 0 && ! empty( $placement_data['meta_data'] ) ) {
 				foreach ( $placement_data['meta_data'] as $meta_key => $meta_value ) {
 					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
+						$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
 						// Don't save the placement item type in the DB.
 						if ( $meta_key === Constants::META_PREFIX . 'placement_item_type' ) {
 							continue;
@@ -377,6 +452,11 @@ class NativeJSONImporter extends AbstractImporter {
 							} elseif ( $item_type === 'group' ) {
 								$meta_value = $this->id_map['groups'][ $old_item_id ] ?? 0;
 							}
+						}
+						// Fallbacks reference an ad or a group; old IDs are unique post IDs of the source site.
+						if ( in_array( $meta_key, [ Constants::META_PREFIX . 'general_fallback', Constants::META_PREFIX . 'privacy_fallback' ], true ) ) {
+							$old_item_id = (int) $meta_value;
+							$meta_value  = $this->id_map['ads'][ $old_item_id ] ?? $this->id_map['groups'][ $old_item_id ] ?? 0;
 						}
 						update_post_meta( $post_id, $meta_key, $meta_value );
 					}

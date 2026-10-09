@@ -41,6 +41,14 @@ class RuntimeDebugger {
 	private static array $js_forcing_reasons = [];
 
 	/**
+	 * @var array<int|string,array<string,string>> JS-forcing reasons per placement ID, keyed by source.
+	 */
+	private static array $placement_js_reasons = [];
+
+	/** @var int|string|null Placement the pipeline is currently deciding SSR/JS for, see set_current_placement(). */
+	private static $current_placement_id = null;
+
+	/**
 	 * Adds the necessary hooks to WordPress to enable debugging.
 	 * Enables the debug mode only for users with the correct capabilities.
 	 *
@@ -81,10 +89,19 @@ class RuntimeDebugger {
 		}
 
 		$only_admin = Settings::get_setting( 'debug_mode_user', false );
-		if ( $only_admin && ! current_user_can( apply_filters( 'adpresso_debug_mode_user_cap', 'manage_options' ) ) ) {
+		if ( $only_admin && ! current_user_can( self::get_user_cap() ) ) {
 			return false;
 		}
 		return true;
+	}
+
+	/**
+	 * Capability required to see debug output. The legacy filter stays for backwards compatibility.
+	 *
+	 * @return string
+	 */
+	private static function get_user_cap(): string {
+		return apply_filters( 'adpresso_debug_mode_user_cap', adpresso_get_capability( 'view_debug' ) );
 	}
 
 	/**
@@ -106,14 +123,14 @@ class RuntimeDebugger {
 
 		// L2
 		if ( $level >= 2 || ( defined( 'WP_DEBUG' ) && WP_DEBUG === true ) ) {
-			if ( current_user_can( 'manage_options' ) ) {
+			if ( current_user_can( self::get_user_cap() ) ) {
 				return 2;
 			}
 		}
 
 		// L1
 		if ( $level >= 1 ) {
-			if ( current_user_can( 'manage_options' ) ) {
+			if ( current_user_can( self::get_user_cap() ) ) {
 				return 1;
 			}
 		}
@@ -130,6 +147,8 @@ class RuntimeDebugger {
 		self::$debug_log                   = [];
 		self::$output_triggered_placements = [];
 		self::$js_forcing_reasons          = [];
+		self::$placement_js_reasons        = [];
+		self::$current_placement_id        = null;
 	}
 
 	/**
@@ -290,20 +309,49 @@ class RuntimeDebugger {
 	}
 
 	/**
-	 * Records a reason why JS-mode rendering was forced somewhere on this request
+	 * Records a reason why JS-mode rendering was forced.
+	 * The request-wide list keeps the first label per key; the reason is also attributed to a placement (explicit ID, else the current one).
 	 *
-	 * @param string $key   Stable id for the source, e.g. 'privacy', 'traffic_guard', 'condition_user_role'.
-	 * @param string $label Human-readable reason, shown as-is in the admin bar.
+	 * @param string          $key          Stable id for the source, e.g. 'privacy', 'traffic_guard', 'condition_user_role'.
+	 * @param string          $label        Human-readable reason, shown as-is in the admin bar.
+	 * @param int|string|null $placement_id Placement to attribute it to; defaults to the current placement.
 	 *
 	 * @return void
 	 */
-	public static function note_js_forcing_reason( string $key, string $label ): void {
+	public static function note_js_forcing_reason( string $key, string $label, $placement_id = null ): void {
 		if ( ! self::is_active( 1 ) ) {
 			return;
 		}
 		if ( ! isset( self::$js_forcing_reasons[ $key ] ) ) {
 			self::$js_forcing_reasons[ $key ] = $label;
 		}
+
+		$placement_id ??= self::$current_placement_id;
+		if ( $placement_id !== null ) {
+			self::$placement_js_reasons[ $placement_id ][ $key ] = $label;
+		}
+	}
+
+	/**
+	 * Sets the placement note_js_forcing_reason() attributes to when it gets no explicit ID.
+	 *
+	 * @param int|string|null $placement_id Null to clear.
+	 *
+	 * @return void
+	 */
+	public static function set_current_placement( $placement_id ): void {
+		self::$current_placement_id = $placement_id;
+	}
+
+	/**
+	 * JS-forcing reasons attributed to one placement.
+	 *
+	 * @param int|string $placement_id
+	 *
+	 * @return string[]
+	 */
+	public static function get_placement_js_reasons( $placement_id ): array {
+		return array_values( self::$placement_js_reasons[ $placement_id ] ?? [] );
 	}
 
 	/**

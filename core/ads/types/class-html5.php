@@ -111,15 +111,19 @@ class Html5 implements AdTypeInterface {
 
 		$is_raw_output   = ! empty( $context['is_raw_output'] );
 		$item_attributes = $is_raw_output ? '' : FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
-		$custom_ad_code  = (string) $ad->get_meta( 'custom_ad_code', '' );
-		if ( ! Util::can_author_unfiltered_html( $ad->get_post() ) ) {
-			$custom_ad_code = wp_kses_post( $custom_ad_code );
-		}
+		$custom_ad_code  = Util::get_custom_code( $ad, 'custom_ad_code' );
+
+		// A second style attribute would be dropped by the browser.
+		$item_attributes = str_contains( $item_attributes, 'style="' )
+			? preg_replace( '/\bstyle="/', 'style="border:0; ', $item_attributes, 1 )
+			: trim( $item_attributes . ' style="border:0;"' );
 
 		$content = sprintf(
-			'<iframe src="%s" %s style="border:0;" width="100%%" height="300" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>%s',
+			'<iframe src="%s" %s width="%s" height="%s" sandbox="allow-scripts allow-same-origin allow-popups allow-forms"></iframe>%s',
 			esc_url( $index_url ),
 			$item_attributes,
+			esc_attr( (string) ( $ad->get_meta( 'html5_width' ) ?: '100%' ) ),
+			esc_attr( (string) ( $ad->get_meta( 'html5_height' ) ?: '300' ) ),
 			$custom_ad_code
 		);
 

@@ -133,15 +133,15 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 		}
 	};
 
-	// 1. Prüfen, welche Arten von Metriken aktuell ausgewählt sind
+	// Prüfen, welche Arten von Metriken aktuell ausgewählt sind
 	const hasCountMetric = visibleMetrics.some( key => METRIC_STYLES[key]?.yAxisID === 'yLeft' );
 	const hasRateMetric  = visibleMetrics.some( key => METRIC_STYLES[key]?.yAxisID === 'yRight' );
 
-	// 2. Skalen streng nach METRIC_STYLES ein- oder ausblenden
+	// Skalen streng nach METRIC_STYLES ein- oder ausblenden
 	scales.yLeft.display  = hasCountMetric;
 	scales.yRight.display = hasRateMetric;
 
-	// 3. UX-Verbesserung: Wenn NUR Prozentwerte gewählt sind,
+	// UX-Verbesserung: Wenn NUR Prozentwerte gewählt sind,
 	// schieben wir die rechte Achse optisch nach links, damit der Chart dort nicht "leer" ist.
 	if ( !hasCountMetric && hasRateMetric ) {
 		scales.yRight.position = 'left';
@@ -165,7 +165,7 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 		scales:      scales
 	}), [visibleMetrics]);
 
-	return <Line options={options} data={data}/>;
+	return <Line options={options} data={data} aria-label={__( 'Performance chart. The same data is listed in the table below.', 'adpresso' )}/>;
 };
 
 export default ChartRenderer;

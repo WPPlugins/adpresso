@@ -34,7 +34,6 @@ class ImportRollback {
 			wp_die( 'Security check failed.' );
 		}
 
-		// FIX: Rollback ist jetzt importer-unabhängig. Wir löschen einfach alle Posts der Session.
 		$success = self::execute_rollback( $session_key );
 
 		if ( $success ) {

@@ -58,7 +58,6 @@ final class UsedInQueryHandler implements QueryHandlerInterface {
 
 			if ( $type === 'group' ) {
 				// Fall 1: Filter nach Gruppe
-				// Finde alle Anzeigen, die in dieser Gruppe sind.
 				$group = $group_repo->get( $id );
 				if ( $group instanceof Group ) {
 					// get_raw_ad_data returns [ ad_id => weight ]
@@ -68,7 +67,7 @@ final class UsedInQueryHandler implements QueryHandlerInterface {
 
 			} elseif ( $type === 'placement' ) {
 				// Fall 2: Filter nach Placement
-				// Finde das Item im Placement. Ist es eine Ad? Nimm sie. Ist es eine Gruppe? Nimm deren Ads.
+				// Finde das Item im Placement.
 				$placement = $placement_repo->get( $id );
 				if ( $placement ) {
 					$item = $placement->get_item();
@@ -86,12 +85,9 @@ final class UsedInQueryHandler implements QueryHandlerInterface {
 		// Bereinigen und Duplikate entfernen
 		$ad_ids_to_include = array_unique( array_map( 'absint', $ad_ids_to_include ) );
 
-		// --- WICHTIG: Query Modifikation ---
-
 		if ( empty( $ad_ids_to_include ) ) {
 			// Wenn der Filter aktiv ist, aber keine Anzeigen gefunden wurden (z.B. leere Gruppe),
 			// müssen wir sicherstellen, dass die Query KEINE Ergebnisse liefert.
-			// post__in = [0] ist der Standard-Weg in WP, um "nichts" zu finden.
 			$query_args['post__in'] = [ 0 ];
 		} else {
 			// Wenn bereits ein post__in existiert (z.B. durch ID-Filter), müssen wir schneiden (intersect),

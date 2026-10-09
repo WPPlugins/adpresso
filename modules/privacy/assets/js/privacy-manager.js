@@ -27,7 +27,7 @@ window.AdPresso = window.AdPresso || {};
 		cookie_name:               'cookie_consent',
 		cookie_value_accepted:     'accepted',
 		cookie_value_partial:      'partial',
-		allow_npa_fallback:        true,
+		allow_npa_fallback:        false,
 		rcb_marketing_service_ids: [],
 		pixelmate_marketing_service_ids: [],
 		consent_timeout:           5000, // Timeout for getEffectiveConsentDetails
@@ -521,7 +521,7 @@ window.AdPresso = window.AdPresso || {};
 			console.log( 'AdPresso Privacy: Starting late consent watcher (Polling & Event Listeners)...' );
 		}
 
-		// --- Event Listeners for common CMPs ---
+		// Event Listeners for common CMPs ---
 
 		// Borlabs Cookie
 		document.addEventListener( 'borlabs-cookie-consent-saved', ( e ) => {

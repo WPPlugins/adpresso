@@ -82,6 +82,15 @@ class Footer implements PlacementTypeInterface {
 	}
 
 	/**
+	 * No placement wrapper, but ads keep their item attributes so impressions and clicks are tracked.
+	 *
+	 * @return bool
+	 */
+	public function outputs_raw_items(): bool {
+		return false;
+	}
+
+	/**
 	 * Register the fields for this placement type.
 	 *
 	 * @return void

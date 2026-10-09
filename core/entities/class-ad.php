@@ -5,13 +5,12 @@ namespace AdPresso\Entities;
 use AdPresso\Conditions\ConditionHelper;
 use AdPresso\Core\Scheduling\ScheduleValidator;
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
+use AdPresso\Frontend\FrontendAttributes;
 use AdPresso\Infrastructure\LinkHandler;
 use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Interfaces\AdTypeInterface;
-use AdPresso\Pro\Pipeline\Ad_Rendered_Tracker;
-use AdPresso\Pro\Plugin as ProPlugin;
 
 /**
  * Ad entity class.
@@ -19,6 +18,28 @@ use AdPresso\Pro\Plugin as ProPlugin;
 class Ad extends Entity {
 
 	use DebuggableDecisionTrait;
+
+	/**
+	 * Precomputed 'used_in' data.
+	 *
+	 * @var array{placements: array, groups: array}|null
+	 */
+	private ?array $used_in_override = null;
+
+	/**
+	 * Injects precomputed 'used_in' data so prepare_for_rest_response() skips its own live reverse-lookup queries.
+	 *
+	 * @param \AdPresso\Entities\Placement[] $placements Placements that use this ad.
+	 * @param \AdPresso\Entities\Group[]     $groups     Groups that contain this ad.
+	 *
+	 * @return void
+	 */
+	public function set_used_in_override( array $placements, array $groups ): void {
+		$this->used_in_override = [
+			'placements' => $this->get_used_in_format( $placements ),
+			'groups'     => $this->get_used_in_format( $groups ),
+		];
+	}
 
 	/**
 	 * Get the ad type.
@@ -55,24 +76,22 @@ class Ad extends Entity {
 			return false;
 		}
 
-		if ( Util::pro_class_available( Ad_Rendered_Tracker::class ) && $this->get_meta( 'display_only_once', false ) ) {
-			if ( Ad_Rendered_Tracker::get()->is_rendered( $this->get_id() ) ) {
-				$this->is_backend_valid = false;
-				$this->skip_reason      = __( 'Display limit reached (only once).', 'adpresso' );
+		if ( $this->get_meta( 'display_only_once', false ) && apply_filters( 'adpresso_ad_display_limit_reached', false, $this->get_id() ) ) {
+			$this->is_backend_valid = false;
+			$this->skip_reason      = __( 'Display limit reached (only once).', 'adpresso' );
 
-				return false;
-			}
+			return false;
 		}
 
 		return true;
 	}
 
 	/**
-	 * Marks the ad as rendered in the tracker.
+	 * Notifies listeners (Pro's Ad_Rendered_Tracker) that the ad was rendered.
 	 */
 	public function mark_as_rendered(): void {
-		if ( Util::pro_class_available( Ad_Rendered_Tracker::class ) && $this->get_meta( 'display_only_once', false ) ) {
-			Ad_Rendered_Tracker::get()->mark_rendered( $this->get_id() );
+		if ( $this->get_meta( 'display_only_once', false ) ) {
+			do_action( 'adpresso_ad_rendered', $this->get_id() );
 		}
 	}
 
@@ -92,7 +111,7 @@ class Ad extends Entity {
 
 		$this->prepare_backend_data( $context_info );
 
-		// 1. Conditions
+		// Conditions
 		if ( ! $this->is_backend_valid ) {
 			$this->backend_processed = true;
 			$this->log_decision( $this->get_id(), 'rejected_condition', $this->skip_reason ?? 'Conditions failed' );
@@ -100,7 +119,7 @@ class Ad extends Entity {
 			return;
 		}
 
-		// 2. Scheduling needs JS rendering path since dates can be cached but only when a restriction is actually configured.
+		// Scheduling needs JS rendering path since dates can be cached but only when a restriction is actually configured.
 		$has_schedule_restriction = ScheduleValidator::get()->has_effective_schedule_restriction( $this );
 		if ( $has_schedule_restriction ) {
 			$this->requires_frontend_logic = true;
@@ -130,21 +149,19 @@ class Ad extends Entity {
 		$this->frontend_config_data['name']           = $this->get_title() ?: __( '(No Name)', 'adpresso' );
 		$this->frontend_config_data['layout_styles']  = $this->get_layout_styles_string();
 		$this->frontend_config_data['custom_id']      = $this->get_meta( 'custom_id', '' );
-		$this->frontend_config_data['custom_classes'] = $this->get_meta( 'custom_classes', '' );
+		$this->frontend_config_data['custom_classes'] = Util::sanitize_html_classes( (string) $this->get_meta( 'custom_classes', '' ) );
 		$this->frontend_config_data['inline_css']     = $this->get_meta( 'inline_css', '' );
-		$custom_ad_code                               = (string) $this->get_meta( 'custom_ad_code', '' );
-		if ( ! Util::can_author_unfiltered_html( $this->get_post() ) ) {
-			$custom_ad_code = wp_kses_post( $custom_ad_code );
-		}
-		$this->frontend_config_data['custom_ad_code'] = $custom_ad_code;
+		$this->frontend_config_data['label_override'] = $this->get_meta( 'label_override', '' );
+		// The JS path (utils.js getStandardItemAttributes) only sets data-{prefix}-t, which click tracking needs, from this.
+		$this->frontend_config_data['tracking_enabled'] = FrontendAttributes::is_item_tracked( $this );
+		$this->frontend_config_data['custom_ad_code'] = Util::get_custom_code( $this, 'custom_ad_code' );
 		if ( $has_schedule_restriction ) {
 			$this->frontend_config_data['schedule'] = ScheduleValidator::get()->get_frontend_schedule_data( $this );
 		}
-		if ( Util::pro_class_available( ProPlugin::class ) ) {
+		if ( Util::is_pro_active() ) {
 			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
 			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
 			$this->frontend_config_data['privacy_custom_service_id'] = $this->get_meta( 'privacy_custom_service_id', '' );
-			$this->frontend_config_data['ignore_privacy']            = (bool) $this->get_meta( 'ignore_privacy_settings', 0 );
 		}
 
 		/**
@@ -222,7 +239,7 @@ class Ad extends Entity {
 		$data['type']      = $type_object ? $type_object->get_title() : $this->get_type();
 		$data['image']     = $this->get_image();
 		$data['shortcode'] = '[adpresso_ad id="' . $id . '"]';
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		if ( Util::is_pro_active() ) {
 			// Goes through get_final_url() so this preview also reflects the
 			// adpresso_ad_link_masking_enabled filter forcing cloaking on/off,
 			$final_url = LinkHandler::get_final_url( $this );
@@ -236,13 +253,17 @@ class Ad extends Entity {
 			: null;
 
 		if ( is_int( $id ) ) {
-			$used_in_placements = adpresso_get_placement_repository()->get_by_using_item( $id, 'ad', [ 'any' ], false );
-			$used_in_groups     = adpresso_get_group_repository()->find_by_contained_ad( $id, [ 'publish', 'draft' ], false );
+			if ( null !== $this->used_in_override ) {
+				$data['used_in'] = $this->used_in_override;
+			} else {
+				$used_in_placements = adpresso_get_placement_repository()->get_by_using_item( $id, 'ad', [ 'any' ], false );
+				$used_in_groups     = adpresso_get_group_repository()->find_by_contained_ad( $id, [ 'publish', 'draft' ], false );
 
-			$data['used_in'] = [
-				'placements' => $this->get_used_in_format( $used_in_placements ),
-				'groups'     => $this->get_used_in_format( $used_in_groups ),
-			];
+				$data['used_in'] = [
+					'placements' => $this->get_used_in_format( $used_in_placements ),
+					'groups'     => $this->get_used_in_format( $used_in_groups ),
+				];
+			}
 		}
 
 		return $data;

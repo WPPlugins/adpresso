@@ -44,10 +44,12 @@ class Registrar {
 
 		$args = [
 			'public'              => true,
-			'show_ui'             => true,
+			'show_ui'             => false,
 			'show_in_menu'        => false,
 			'supports'            => [ 'title', 'author' ],
-			'capability_type'     => 'post',
+			'capability_type'     => 'adpresso_placement',
+			'map_meta_cap'        => true,
+			'capabilities'        => adpresso_get_post_type_capabilities( 'placement' ),
 			'hierarchical'        => false,
 			'has_archive'         => false,
 			'menu_position'       => null,

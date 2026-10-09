@@ -53,7 +53,7 @@ final class MetaQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
-		// 1. Find the filter key (e.g., ‘type’) by comparing the value.
+		// Find the filter key (e.g., ‘type’) by comparing the value.
 		// We iterate through $query_args[‘filters’] (e.g., [‘type’ => [‘dummy’])
 		// and look for the key whose value matches our $value ([‘dummy’]).
 		$filter_key = null;

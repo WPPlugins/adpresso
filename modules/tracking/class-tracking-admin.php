@@ -9,7 +9,6 @@ use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Plugin;
-use AdPresso\Pro\Plugin as ProPlugin;
 use AdPresso\Runtime;
 use WP_Screen;
 
@@ -228,7 +227,7 @@ class TrackingAdmin {
 		wp_enqueue_script( 'adpresso-tracking' );
 		wp_enqueue_script( 'adpresso-tracking-impressions' );
 
-		$is_premium               = Util::pro_class_available( ProPlugin::class );
+		$is_premium               = Util::is_pro_active();
 		$active_view              = false;
 		$external_tracking_config = [];
 
@@ -362,7 +361,7 @@ class TrackingAdmin {
 			'logoUrl'     => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
 			'dateFormat'  => get_option( 'date_format' ),
 			'timeFormat'  => get_option( 'time_format' ),
-			'isPro'       => Util::pro_class_available( ProPlugin::class ),
+			'isPro'       => Util::is_pro_active(),
 			'pricingUrl'  => adpresso_fs()->get_upgrade_url(),
 			'upgradeUrl'  => admin_url( 'admin.php?page=adpresso-pricing' ),
 		];

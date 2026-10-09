@@ -8,11 +8,12 @@ window.AdPresso = window.AdPresso || {};
 		return;
 	}
 
-	const batchQueue = [];
+	const batchQueue = [];					// items: {event, attempts}
 	let isSending = false;
+	const MAX_EVENTS_PER_REQUEST = 300;		// = TrackingStorage::MAX_EVENTS_PER_BATCH, larger batches get a 413
+	const MAX_SEND_ATTEMPTS = 3;
 	const lastClickTimes = new Map();	// debouncing for spam prevention
 	const DEBOUNCE_TIME = 2000;				// Cooldown per ad
-	let isSwiping = false;					// for touch/scroll detection
 
 	/**
 	 * Gathers an event and adds it to the queue.
@@ -20,7 +21,7 @@ window.AdPresso = window.AdPresso || {};
 	 * @param eventData
 	 */
 	function pushEvent( eventData ) {
-		batchQueue.push( eventData );
+		batchQueue.push( {event: eventData, attempts: 0} );
 
 		if ( AdPresso.events && typeof AdPresso.events.dispatch === 'function' ) {
 			AdPresso.events.dispatch( 'adpresso:trackEvent', eventData );
@@ -29,8 +30,7 @@ window.AdPresso = window.AdPresso || {};
 
 	/**
 	 * Sends via the opt-in fast-track.php SHORTINIT endpoint.
-	 * Uses fetch+keepalive rather than navigator.sendBeacon() specifically so a failure can be detected here and the caller can fall
-	 * back to the REST route.
+	 * Uses fetch+keepalive rather than navigator.sendBeacon() specifically so a failure can be detected here and the caller can fall back to the REST route.
 	 *
 	 * @param {string} body Pre-serialized JSON payload.
 	 * @returns {Promise<boolean>} Whether the server accepted it.
@@ -51,38 +51,75 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	/**
-	 * Sends the current batch to the server.
+	 * Sends via the REST route. sendBeacon() first, as it survives page unloads;
+	 * a keepalive fetch() when the browser has no beacon or refuses it (e.g. over its size limit).
 	 *
+	 * @param {string} body Pre-serialized JSON payload.
+	 * @returns {Promise<boolean|null>} true = accepted, false = definitely rejected, null = unknown (network error).
+	 */
+	async function sendViaRest( body ) {
+		if ( navigator.sendBeacon ) {
+			try {
+				if ( navigator.sendBeacon( config.rest_url, new Blob( [body], {type: 'application/json'} ) ) ) {
+					return true;
+				}
+			} catch ( error ) {
+				// Fall through to fetch().
+			}
+		}
+
+		try {
+			const response = await fetch( config.rest_url, {
+				method: 'POST',
+				body,
+				headers: {'Content-Type': 'application/json'},
+				keepalive: true
+			} );
+			return response.ok;
+		} catch ( error ) {
+			return null;
+		}
+	}
+
+	/**
+	 * Sends one chunk; re-queues it only on a definite rejection, as a network error may still have been stored and a resend would count twice.
+	 * Re-queued events skip pushEvent(), so listeners don't see them again.
+	 *
+	 * @param {Array} chunk Queue items.
 	 * @returns {Promise<void>}
 	 */
-	async function sendBatch() {
-		if ( isSending || batchQueue.length === 0 ) {
+	async function sendChunk( chunk ) {
+		const body = JSON.stringify( {events: chunk.map( item => item.event )} );
+
+		if ( config.fast_track_url && await sendViaFastTrack( body ) ) {
+			return;
+		}
+
+		if ( await sendViaRest( body ) === false ) {
+			const retry = chunk.filter( item => ++item.attempts < MAX_SEND_ATTEMPTS );
+			batchQueue.unshift( ...retry );
+		}
+	}
+
+	/**
+	 * Sends the queued events, split into server-sized chunks.
+	 *
+	 * @param {boolean} force Send even while a previous send is in flight (page is being left).
+	 * @returns {Promise<void>}
+	 */
+	async function sendBatch( force = false ) {
+		if ( batchQueue.length === 0 || ( isSending && !force ) ) {
 			return;
 		}
 
 		isSending = true;
-		const eventsToSend = [...batchQueue];
-		batchQueue.length = 0;
-
-		const payloadObject = {
-			events: eventsToSend
-		};
-		const body = JSON.stringify( payloadObject );
+		const chunks = [];
+		while ( batchQueue.length ) {
+			chunks.push( batchQueue.splice( 0, MAX_EVENTS_PER_REQUEST ) );
+		}
 
 		try {
-			if ( config.fast_track_url && await sendViaFastTrack( body ) ) {
-				return;
-			}
-
-			// Either fast-track isn't configured, or it just failed.
-			const blob = new Blob( [body], {type: 'application/json'} );
-			if ( navigator.sendBeacon ) {
-				navigator.sendBeacon( config.rest_url, blob );
-			} else {
-				await apiFetch( {
-					path: config.rest_url, method: 'POST', data: payloadObject, parse: false
-				} );
-			}
+			await Promise.all( chunks.map( sendChunk ) );
 		} catch ( error ) {
 			console.error( 'AdPresso Tracking: Failed to send batch.', error );
 		} finally {
@@ -91,6 +128,22 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	AdPresso.tracking = {pushEvent};
+
+	/**
+	 * Whether a clicked URL is the ad's masked redirect URL (query, hash and trailing slash ignored).
+	 *
+	 * @param {string} targetUrl
+	 * @param {string|null} redirectUrl
+	 * @returns {boolean}
+	 */
+	function isRedirectUrl( targetUrl, redirectUrl ) {
+		if ( !targetUrl || !redirectUrl ) {
+			return false;
+		}
+		const normalize = ( url ) => url.split( /[?#]/ )[0].replace( /\/+$/, '' );
+
+		return normalize( targetUrl ) === normalize( redirectUrl );
+	}
 
 	/**
 	 * Click processing.
@@ -106,7 +159,7 @@ window.AdPresso = window.AdPresso || {};
 			return;
 		}
 
-		// 1. Client-Side Debouncing - first level Click-Spam / Fraud Protection
+		// Client-Side Debouncing - first level Click-Spam / Fraud Protection
 		const now = Date.now();
 		if ( lastClickTimes.has( adId ) && (now - lastClickTimes.get( adId ) < DEBOUNCE_TIME) ) {
 			return;
@@ -130,17 +183,13 @@ window.AdPresso = window.AdPresso || {};
 	 */
 	function initDomDependentFeatures() {
 		const prefix = config.prefix || 'adpresso';
-		// --- Click Tracking ---
+		// Click Tracking ---
+		// Capture phase, so an ad script calling stopPropagation() can't hide the click from us.
 		['click', 'auxclick'].forEach( eventType => {
-			document.body.addEventListener( eventType, ( e ) => {
+			document.addEventListener( eventType, ( e ) => {
 
 				// Track clicks with middle mouse button.
 				if ( eventType === 'auxclick' && e.button !== 1 ) {
-					return;
-				}
-
-				// Mobile swipe vs. click - Prevents tracking clicks when scrolling on mobile phones.
-				if ( isSwiping ) {
 					return;
 				}
 
@@ -151,17 +200,15 @@ window.AdPresso = window.AdPresso || {};
 
 				// Only count clicks on real clickable targets inside the ad.
 				const clickableTarget = e.target.closest( 'a, button' );
-				const hasIframe = !! adWrapper.querySelector( 'iframe' );
-
-				// No real clickable target clicked, and this is not an iframe ad.
-				if ( !clickableTarget && ! hasIframe ) {
+				if ( !clickableTarget ) {
 					return;
 				}
 
 				const targetUrl = clickableTarget?.href || '';
 
-				// This link is counted at the redirect itself.
-				const isRedirectTracked = clickableTarget?.hasAttribute( `data-${prefix}-click-src` );
+				// Counted at the redirect itself: our own link carries click-src, an author-written %link% matches the ad's url.
+				const isRedirectTracked = clickableTarget.hasAttribute( `data-${prefix}-click-src` )
+					|| isRedirectUrl( targetUrl, adWrapper.getAttribute( `data-${prefix}-rurl` ) );
 				if ( !isRedirectTracked ) {
 					processAdClick( adWrapper, targetUrl );
 				}
@@ -170,27 +217,21 @@ window.AdPresso = window.AdPresso || {};
 				if ( clickableTarget?.target !== '_blank' ) {
 					sendBatch();
 				}
-			} );
+			}, {capture: true} );
 		} );
 
-		// Mobile Touch Events (set isSwiping state)
-		document.addEventListener( 'touchstart', () => {
-			isSwiping = false;
-		}, {passive: true} );
-		document.addEventListener( 'touchmove', () => {
-			isSwiping = true;
-		}, {passive: true} );
-
-		// Cross-Origin Iframe Tracking (AdSense Hack)
 		// Detect when the mouse is over an iframe
 		let hoveredAdWrapper = null;
 
-		// Mouse enters the ad.
+		// HTML5 ads carry the tracking attributes on the iframe itself.
+		const findIframeAd = ( target ) => {
+			const adWrapper = target.closest( `[data-${prefix}-t="1"]` );
+			return adWrapper && ( adWrapper.tagName === 'IFRAME' || adWrapper.querySelector( 'iframe' ) ) ? adWrapper : null;
+		};
+
+		// Mouse enters the ad. Also fires (emulated) for a tap into an iframe on touch devices
 		document.body.addEventListener( 'mouseover', ( e ) => {
-			const adWrapper = e.target.closest( `[data-${prefix}-t="1"]` );
-			if ( adWrapper && adWrapper.querySelector( 'iframe' ) ) {
-				hoveredAdWrapper = adWrapper;
-			}
+			hoveredAdWrapper = findIframeAd( e.target );
 		} );
 
 		// Mouse leaves the ad.
@@ -200,10 +241,7 @@ window.AdPresso = window.AdPresso || {};
 
 		// Mobile Fallback: Touch on the display equals hovering.
 		document.body.addEventListener( 'touchstart', ( e ) => {
-			const adWrapper = e.target.closest( `[data-${prefix}-t="1"]` );
-			if ( adWrapper && adWrapper.querySelector( 'iframe' ) ) {
-				hoveredAdWrapper = adWrapper;
-			}
+			hoveredAdWrapper = findIframeAd( e.target );
 		}, {passive: true} );
 
 		window.addEventListener( 'blur', () => {
@@ -249,11 +287,15 @@ window.AdPresso = window.AdPresso || {};
 			}
 		} );
 
-		// --- Batch Sending ---
-		setInterval( sendBatch, config.batch_time );
-		window.addEventListener( 'pagehide', sendBatch, {capture: true} );
-
-		console.log( 'AdPresso Tracking Orchestrator (DOM features) initialized.' );
+		// Batch Sending ---
+		setInterval( () => sendBatch(), config.batch_time );
+		window.addEventListener( 'pagehide', () => sendBatch( true ), {capture: true} );
+		// Mobile browsers may freeze or discard a hidden tab without ever firing pagehide.
+		document.addEventListener( 'visibilitychange', () => {
+			if ( document.visibilityState === 'hidden' ) {
+				sendBatch( true );
+			}
+		} );
 	}
 
 	if ( document.readyState === 'loading' ) {

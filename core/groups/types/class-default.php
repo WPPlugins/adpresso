@@ -5,6 +5,7 @@ namespace AdPresso\Groups\Types;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
 use AdPresso\Ads\AdTypeRegistry;
+use AdPresso\Infrastructure\Settings;
 
 /**
  * Registers the Default Group Type.
@@ -132,7 +133,7 @@ class DefaultGroup {
 			$weight = max( 1, $weight ); // secure against division by zero.
 
 			if ( $is_random ) {
-				// --- Efraimidis–Spirakis Algorithm ---
+				// Efraimidis–Spirakis Algorithm ---
 				// Generate uniform random number u in (0, 1)
 				$u = wp_rand() / mt_getrandmax();
 
@@ -141,7 +142,7 @@ class DefaultGroup {
 				$score        = pow( $u, 1 / $weight );
 				$debug_reason = sprintf( 'Weighted Score: %.4f (Weight: %d)', $score, $weight );
 			} else {
-				// --- deterministic (sorted by weight) ---
+				// deterministic (sorted by weight) ---
 				// score is simply the weight with an additional random factor to handle randomisation with same weights.
 				$tie_breaker = wp_rand() / mt_getrandmax();
 				$score       = $weight + ( $tie_breaker * 0.9999 );
@@ -189,9 +190,8 @@ class DefaultGroup {
 			$placement = $placement_id ? adpresso_get_placement_repository()->get( $placement_id ) : null;
 		}
 
-		// --- 1. LABEL KASKADEN BERECHNUNG ---
 		$labels          = [];
-		$global_label    = \AdPresso\Infrastructure\Settings::get_setting( 'ad_label_text', __( 'Advertisement', 'adpresso' ) );
+		$global_label    = Settings::get_setting( 'ad_label_text', __( 'Advertisement', 'adpresso' ) );
 		$placement_label = $placement ? $placement->get_meta( 'label_override', '' ) : '';
 
 		foreach ( $selected_ads as $ad ) {
@@ -208,7 +208,6 @@ class DefaultGroup {
 		$unique_labels = array_unique( $labels );
 		$is_mixed      = count( $unique_labels ) > 1;
 
-		// Wir injizieren unser Wissen direkt in das Placement-Objekt für den Wrapper!
 		if ( $placement ) {
 			if ( $is_mixed ) {
 				$placement->suppress_label = true;
@@ -217,9 +216,8 @@ class DefaultGroup {
 			}
 		}
 
-		// --- 2. HELFER FÜR INDIVIDUELLE LABELS ---
 		$render_label_html = function( $ad_id ) use ( $is_mixed, $labels ) {
-			if ( ! $is_mixed || ! \AdPresso\Infrastructure\Settings::get_setting( 'ad_label', false ) ) {
+			if ( ! $is_mixed || ! Settings::get_setting( 'ad_label', false ) ) {
 				return '';
 			}
 			$label = $labels[ $ad_id ] ?? '';
@@ -227,8 +225,8 @@ class DefaultGroup {
 				return '';
 			}
 
-			$allow_html = (bool) \AdPresso\Infrastructure\Settings::get_setting( 'ad_label_allow_html', false );
-			$prefix     = sanitize_html_class( \AdPresso\Infrastructure\Settings::get_setting( 'frontend_prefix', \AdPresso\Constants::DEFAULT_FRONTEND_PREFIX ) );
+			$allow_html = (bool) Settings::get_setting( 'ad_label_allow_html', false );
+			$prefix     = sanitize_html_class( Settings::get_setting( 'frontend_prefix', \AdPresso\Constants::DEFAULT_FRONTEND_PREFIX ) );
 
 			$label_output = $allow_html ? wp_kses_post( $label ) : esc_html( $label );
 			return sprintf( '<div class="%s-label" style="margin-bottom:5px;">%s</div>', $prefix, $label_output );
@@ -236,14 +234,12 @@ class DefaultGroup {
 
 		$output_mode = $group->get_meta( 'output', 'default' );
 		$output_html = '';
+		$css_prefix  = self::get_prefix();
 
 		switch ( $output_mode ) {
 			case 'grid':
-				$columns    = max( 1, (int) $group->get_meta( 'columns', 3 ) );
-				$rows       = max( 1, (int) $group->get_meta( 'rows', 1 ) );
-				$grid_limit = $columns * $rows;
-
-				$ads_to_render = array_slice( $selected_ads, 0, $grid_limit );
+				$columns       = max( 1, (int) $group->get_meta( 'columns', 3 ) );
+				$ads_to_render = array_slice( $selected_ads, 0, $group->get_grid_limit() );
 				if ( empty( $ads_to_render ) ) {
 					return '';
 				}
@@ -251,18 +247,20 @@ class DefaultGroup {
 				$margin = max( 0, (int) $group->get_meta( 'inner_margin', 2 ) );
 
 				$output_html .= sprintf(
-					'<div class="adpresso-group-grid" style="display:grid; grid-template-columns:repeat(%d, 1fr); gap:%d%%;">',
+					'<div class="%1$s-group-grid %1$s-group-grid-%2$d" style="display:grid; grid-template-columns:repeat(%3$d, 1fr); gap:%4$d%%;">',
+					$css_prefix,
+					$group->get_id(),
 					$columns,
 					$margin
 				);
 
 				foreach ( $ads_to_render as $ad ) {
 					$inner       = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
-					$output_html .= '<div class="adpresso-grid-item">' . $inner . '</div>';
+					$output_html .= '<div class="' . $css_prefix . '-grid-item">' . $inner . '</div>';
 				}
 				$output_html .= '</div>';
 
-				$this->enqueue_grid_styles( $group );
+				$output_html .= $this->add_placement_asset( $context, 'group-grid-' . $group->get_id(), $this->get_grid_styles( $group ) );
 				break;
 
 			case 'flex':
@@ -271,29 +269,27 @@ class DefaultGroup {
 					return '';
 				}
 
-				// Optional: Hole das Intervall aus den Gruppen-Metadaten (Default: 3000ms)
-				// Du kannst das Feld später in der Group_Output_Box registrieren
 				$interval = max( 1000, (int) $group->get_meta( 'slider_interval', 3000 ) );
 
-				$output_html .= '<div class="adpresso-slider-wrapper">';
-				$output_html .= sprintf( '<div class="adpresso-slider-container" data-interval="%d">', $interval );
+				$output_html .= sprintf( '<div class="%s-slider-wrapper">', $css_prefix );
+				$output_html .= sprintf( '<div class="%s-slider-container" data-interval="%d">', $css_prefix, $interval );
 
 				foreach ( $selected_ads as $ad ) {
 					$inner       = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
-					$output_html .= '<div class="adpresso-slider-slide">' . $inner . '</div>';
+					$output_html .= '<div class="' . $css_prefix . '-slider-slide">' . $inner . '</div>';
 				}
 
 				$output_html .= '</div>'; // End container
 				$output_html .= '</div>'; // End wrapper
 
-				$this->enqueue_slider_assets();
+				$output_html .= $this->add_placement_asset( $context, 'group-slider', $this->get_slider_assets() );
 				break;
 			case 'default':
 			default:
 				// Default output as a sequence.
 				foreach ( $selected_ads as $ad ) {
 					$inner       = $render_label_html( $ad->get_id() ) . $this->render_single_ad( $ad, $context );
-					$output_html .= '<div class="adpresso-group-item">' . $inner . '</div>';
+					$output_html .= '<div class="' . $css_prefix . '-group-item">' . $inner . '</div>';
 				}
 				break;
 		}
@@ -302,49 +298,81 @@ class DefaultGroup {
 	}
 
 	/**
-	 * Adds the responsive inline styles and Vanilla JS for the slider mode.
+	 * Inline styles and Vanilla JS for the slider mode.
 	 *
-	 * @return void
+	 * @return string
 	 */
-	private function enqueue_slider_assets(): void {
-		$inline_css = '
+	private function get_slider_assets(): string {
+		$css_prefix = self::get_prefix();
+		$inline_css = str_replace( '.adpresso-', '.' . $css_prefix . '-', '
 			.adpresso-slider-wrapper { position: relative; width: 100%; overflow: hidden; }
 			.adpresso-slider-container { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
 			.adpresso-slider-container::-webkit-scrollbar { display: none; }
 			.adpresso-slider-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; justify-content: center; align-items: center; }
-		';
+		' );
 
-		wp_add_inline_style( 'adpresso-main-frontend', $inline_css );
-
+		// Printed once per request; the init guard keeps sliders inserted later from being started twice.
 		$inline_js = "
-			document.addEventListener('DOMContentLoaded', function() {
-				document.querySelectorAll('.adpresso-slider-container').forEach(function(slider) {
-					var intervalId;
-					var delay = parseInt(slider.getAttribute('data-interval') || 3000, 10);
+			(function() {
+				var init = function() {
+					document.querySelectorAll('." . $css_prefix . "-slider-container:not([data-" . $css_prefix . "-slider-init])').forEach(function(slider) {
+						slider.setAttribute('data-" . $css_prefix . "-slider-init', '1');
+						var intervalId;
+						var delay = parseInt(slider.getAttribute('data-interval') || 3000, 10);
 
-					var startAutoPlay = function() {
-						intervalId = setInterval(function() {
-							var maxScroll = slider.scrollWidth - slider.clientWidth;
-							if (slider.scrollLeft >= maxScroll - 10) {
-								slider.scrollTo({ left: 0, behavior: 'smooth' });
-							} else {
-								slider.scrollBy({ left: slider.clientWidth, behavior: 'smooth' });
-							}
-						}, delay);
-					};
+						var startAutoPlay = function() {
+							intervalId = setInterval(function() {
+								var maxScroll = slider.scrollWidth - slider.clientWidth;
+								if (slider.scrollLeft >= maxScroll - 10) {
+									slider.scrollTo({ left: 0, behavior: 'smooth' });
+								} else {
+									slider.scrollBy({ left: slider.clientWidth, behavior: 'smooth' });
+								}
+							}, delay);
+						};
 
-					var stopAutoPlay = function() { clearInterval(intervalId); };
-					slider.addEventListener('mouseenter', stopAutoPlay);
-					slider.addEventListener('mouseleave', startAutoPlay);
-					slider.addEventListener('touchstart', stopAutoPlay, {passive: true});
-					slider.addEventListener('touchend', startAutoPlay, {passive: true});
+						var stopAutoPlay = function() { clearInterval(intervalId); };
+						slider.addEventListener('mouseenter', stopAutoPlay);
+						slider.addEventListener('mouseleave', startAutoPlay);
+						slider.addEventListener('touchstart', stopAutoPlay, {passive: true});
+						slider.addEventListener('touchend', startAutoPlay, {passive: true});
 
-					startAutoPlay();
-				});
-			});
+						startAutoPlay();
+					});
+				};
+				if (document.readyState === 'loading') {
+					document.addEventListener('DOMContentLoaded', init);
+				} else {
+					init();
+				}
+			})();
 		";
 
-		wp_add_inline_script( 'adpresso-main-frontend', $inline_js );
+		return '<style>' . $inline_css . '</style><script>' . $inline_js . '</script>';
+	}
+
+	/**
+	 * Registers an inline asset with the placement being rendered, so it is only printed with that placement's
+	 * output (see Runtime::add_placement_asset()). Without a placement in the context it is returned for inline use.
+	 *
+	 * @param array  $context
+	 * @param string $asset_id
+	 * @param string $html
+	 *
+	 * @return string HTML to append to the group markup (empty when handed to the placement).
+	 */
+	private function add_placement_asset( array $context, string $asset_id, string $html ): string {
+		if ( '' === $html ) {
+			return '';
+		}
+
+		$placement = $context['placement'] ?? null;
+		if ( $placement instanceof \AdPresso\Entities\Placement ) {
+			\AdPresso\Runtime::add_placement_asset( $placement->get_asset_key(), $asset_id, $html );
+			return '';
+		}
+
+		return $html;
 	}
 
 	/**
@@ -364,25 +392,25 @@ class DefaultGroup {
 	}
 
 	/**
-	 * Adds the responsive inline styles for the grid mode.
+	 * The configurable frontend class prefix.
+	 *
+	 * @return string
+	 */
+	private static function get_prefix(): string {
+		return sanitize_html_class( Settings::get_setting( 'frontend_prefix', \AdPresso\Constants::DEFAULT_FRONTEND_PREFIX ) );
+	}
+
+	/**
+	 * Responsive inline styles for the grid mode, scoped to this group.
 	 *
 	 * @param Group $group
+	 *
+	 * @return string
 	 */
-	private function enqueue_grid_styles( Group $group ): void {
-		$min_width  = max( 0, (int) $group->get_meta( 'min_width', 0 ) );
-		$full_width = max( 0, (int) $group->get_meta( 'full_width', 0 ) );
+	private function get_grid_styles( Group $group ): string {
+		$inline_styles = $group->get_grid_css();
 
-		$inline_styles = '';
-		if ( $full_width > 0 ) {
-			$inline_styles .= '@media(max-width:' . $full_width . 'px){.adpresso-group-grid{grid-template-columns:1fr!important}}';
-		}
-		if ( $min_width > 0 ) {
-			// Make sure that the grid stays responsive even if min_width is larger than the column width.
-			$inline_styles .= '.adpresso-group-grid{grid-template-columns:repeat(auto-fit, minmax(' . $min_width . 'px, 1fr))!important}';
-		}
-
-		if ( ! empty( $inline_styles ) ) {
-			wp_add_inline_style( 'adpresso-main-frontend', safecss_filter_attr( $inline_styles ) );
-		}
+		// Integer values only - safecss_filter_attr() would strip the selector and @media rule.
+		return '' === $inline_styles ? '' : '<style>' . $inline_styles . '</style>';
 	}
 }

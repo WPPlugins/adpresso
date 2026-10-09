@@ -58,6 +58,23 @@ abstract class AbstractFieldRegistry {
 		);
 	}
 
+	/**
+	 * IDs of every base or type field that stores raw code (sanitize_type 'custom_code').
+	 *
+	 * @return string[]
+	 */
+	public function get_custom_code_field_ids(): array {
+		$fields = array_merge( $this->base_fields, ...array_values( $this->type_fields ) );
+		$ids    = [];
+		foreach ( $fields as $field ) {
+			if ( ( $field['sanitize_type'] ?? '' ) === 'custom_code' && ! empty( $field['id'] ) ) {
+				$ids[] = $field['id'];
+			}
+		}
+
+		return array_values( array_unique( $ids ) );
+	}
+
 	public function get_fields_for_type( ?string $type_id = null, bool $include_global = false ): array {
 		$fields = $include_global ? $this->base_fields : [];
 

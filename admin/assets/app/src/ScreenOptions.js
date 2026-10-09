@@ -12,7 +12,6 @@ const ScreenOptions = ( {allColumns, visibleColumns, setVisibleColumns, label = 
 	} );
 
 	const handleGroupChange = ( newValues ) => {
-		// Konvertiere zurück zu Boolean für die App ({ key: '1' } -> { key: true })
 		const booleanState = {};
 		allColumns.forEach( col => {
 			booleanState[col.key] = !!newValues[col.key];
@@ -20,8 +19,7 @@ const ScreenOptions = ( {allColumns, visibleColumns, setVisibleColumns, label = 
 		setVisibleColumns( booleanState );
 	};
 
-	// 3. Value Vorbereitung: visibleColumns ist { key: true }.
-	// CheckboxButtonGroupField erwartet { key: '1' }.
+
 	const fieldValue = {};
 	Object.keys( visibleColumns ).forEach( key => {
 		if ( visibleColumns[key] ) {
@@ -35,7 +33,6 @@ const ScreenOptions = ( {allColumns, visibleColumns, setVisibleColumns, label = 
 			popoverProps={{
 				placement: 'bottom-end',
 				className: 'adpresso-screen-options-popover'
-				// shift: true // Versucht es im Viewport zu halten (WordPress > 5.9)
 			}}
 			renderToggle={( {isOpen, onToggle} ) => (
 				<Button

@@ -70,15 +70,18 @@ class Registrar {
 		];
 
 		$args = [
-			'labels'       => $labels,
-			'public'       => false,
-			'show_ui'      => true,
-			'show_in_menu' => false,
-			'supports'     => [ 'title', 'author' ],
-			'hierarchical' => false,
-			'has_archive'  => false,
-			'query_var'    => false,
-			'rewrite'      => false,
+			'labels'          => $labels,
+			'public'          => false,
+			'show_ui'         => false,
+			'show_in_menu'    => false,
+			'supports'        => [ 'title', 'author' ],
+			'capability_type' => 'adpresso_ad',
+			'map_meta_cap'    => true,
+			'capabilities'    => adpresso_get_post_type_capabilities( 'ad' ),
+			'hierarchical'    => false,
+			'has_archive'     => false,
+			'query_var'       => false,
+			'rewrite'         => false,
 		];
 
 		register_post_type( Constants::POST_TYPE_AD, apply_filters( 'adpresso_post_type_ad_args', $args ) );

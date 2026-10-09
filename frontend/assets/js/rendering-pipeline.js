@@ -34,7 +34,7 @@
 	 * CoreRenderer Modul is responsible for rendering ads based on events.
 	 * The AdPlacementController will signal when placements are ready to render.
 	 *
-	 * @type {{init: CoreRenderer.init, handlePlacementReady: CoreRenderer.handlePlacementReady, handleRenderFallback: CoreRenderer.handleRenderFallback}}
+	 * @type {{init: CoreRenderer.init, handlePlacementReady: CoreRenderer.handlePlacementReady}}
 	 */
 	const CoreRenderer = {
 		init: function () {
@@ -46,8 +46,6 @@
 			}
 			// Listening to the event that signals that a placement is ready for render.
 			AdPresso.events.on( 'adpresso:placementReadyToRender', this.handlePlacementReady.bind( this ) );
-			// Listening to the event that signals, that a fallback should be rendered.
-			AdPresso.events.on( 'adpresso:renderFallback', this.handleRenderFallback.bind( this ) );
 		},
 
 		/**
@@ -63,10 +61,16 @@
 			if ( IS_DEBUG_MODE ) {
 				console.log( 'Placement Ready' );
 			}
-			const {placementId, controller, adsToRenderConfigs, placeholderElement, isRefresh = false} = event.detail;
+			const {placementId, controller, placeholderElement, isRefresh = false} = event.detail;
 			const config = controller.config; // Placement-Config
-			const itemConfig = controller.itemConfig;
+			// The item actually rendered (a fallback brings its own layout), else the placement's primary item.
+			const itemConfig = event.detail.itemConfig || controller.itemConfig;
 			const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
+			const isGrid = itemConfig && itemConfig.output_mode === 'grid';
+			// Grid shows at most columns x rows ads, like SSR (DefaultGroup); cut before any impression is counted.
+			const adsToRenderConfigs = isGrid && itemConfig.grid_limit > 0 && Array.isArray( event.detail.adsToRenderConfigs )
+				? event.detail.adsToRenderConfigs.slice( 0, itemConfig.grid_limit )
+				: event.detail.adsToRenderConfigs;
 
 			if ( !AdPresso.utils || typeof AdPresso.utils.renderAdNode !== 'function' ) {
 				if ( IS_DEBUG_MODE ) {
@@ -163,7 +167,7 @@
 			if ( isRefresh && !isPopup ) {
 				mainPlacementWrapper = document.querySelector( `[data-${prefix}-wrap="${config.public_id}"]` );
 				if ( mainPlacementWrapper ) {
-					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-grid, .${prefix}-mixed-label-wrap, .${prefix}-custom-code` );
+					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-group-grid, .${prefix}-mixed-label-wrap, .${prefix}-custom-code` );
 					oldContent.forEach( node => node.remove() );
 				}
 			} else {
@@ -173,7 +177,6 @@
 
 			config.ad_label_text = originalLabelText;
 
-			const isGrid = itemConfig && itemConfig.output_mode === 'grid';
 			let gridContainer = null;
 
 			if ( isGrid ) {
@@ -182,13 +185,16 @@
 				const groupId = itemConfig.id || 0;
 
 				gridContainer = AdPresso.utils.createElement( 'div', {
-					class:                         `${prefix}-grid`,
+					class:                         `${prefix}-group-grid ${prefix}-group-grid-${groupId}`, // Same markup as DefaultGroup (SSR).
 					style:                         `display:grid; grid-template-columns:repeat(${cols}, 1fr); gap:${gap}%;`,
 					[`data-${prefix}-collection`]: groupId
 				} );
 
-				if ( itemConfig.min_width ) {
-					gridContainer.style.gridTemplateColumns = `repeat(auto-fit, minmax(${itemConfig.min_width}px, 1fr))`;
+				// Same responsive rules as SSR (Group::get_grid_css()); a <style> child takes no grid cell and is replaced with the grid on refresh.
+				if ( itemConfig.grid_css ) {
+					const gridStyle = document.createElement( 'style' );
+					gridStyle.textContent = itemConfig.grid_css;
+					gridContainer.appendChild( gridStyle );
 				}
 
 				if ( mainPlacementWrapper ) {
@@ -205,8 +211,8 @@
 				// Give the context so the Utility can set the tracking attributes correctly.
 				const context = {
 					placementId: placementId,
-					groupId:     adConfig.groupId || itemConfig?.id || 0,
-					isRawOutput: !config.should_wrap,
+					groupId:     adConfig.groupId || ( itemConfig?.type === 'group' ? itemConfig.id : 0 ),
+					isRawOutput: config.raw_items ?? !config.should_wrap,
 					isInline:    !!config.is_inline_override
 				};
 
@@ -258,8 +264,12 @@
 						? (gridContainer || mainPlacementWrapper)
 						: (gridContainer || mainPlacementWrapper || fragment);
 
-					appendTarget.appendChild( finalNodeToAppend );
-					customAdCodeNodes.forEach( node => appendTarget.appendChild( node ) );
+					// Grid cells get the same item container as the SSR grid.
+					const cellTarget = gridContainer
+						? appendTarget.appendChild( AdPresso.utils.createElement( 'div', {class: `${prefix}-grid-item`} ) )
+						: appendTarget;
+					cellTarget.appendChild( finalNodeToAppend );
+					customAdCodeNodes.forEach( node => cellTarget.appendChild( node ) );
 
 					if ( isRefresh && !isPopup && mainPlacementWrapper ) {
 						// appendTarget is already live (mainPlacementWrapper was found via querySelector, not freshly created), so scripts can run right away.
@@ -281,10 +291,11 @@
 						rid:         rid
 					};
 
-					if ( isPopup ) {
-						pendingAdRenderedEvents.push( adRenderedEvent );
-					} else {
+					// Only a live wrapper (refresh) is on the page already; everything else waits for the insertion below.
+					if ( isRefresh && !isPopup && mainPlacementWrapper ) {
 						AdPresso.events.dispatch( 'adpresso:adRendered', adRenderedEvent );
+					} else {
+						pendingAdRenderedEvents.push( adRenderedEvent );
 					}
 					renderedCount ++;
 				}
@@ -318,6 +329,7 @@
 						controller:  controller,
 						fragment:    fragment,
 						isRefresh:   isRefresh,
+						renderedCount: renderedCount,
 						pendingAdRenderedEvents: pendingAdRenderedEvents
 					} );
 				} else if ( placeholderElement && placeholderElement.parentNode ) {
@@ -330,6 +342,7 @@
 							AdPresso.utils.executeInlineScripts( node );
 						}
 					} );
+					pendingAdRenderedEvents.forEach( adRenderedEvent => AdPresso.events.dispatch( 'adpresso:adRendered', adRenderedEvent ) );
 				}
 			}
 
@@ -340,29 +353,6 @@
 			// For popups, "fragment built" isn't "shown to the user".
 			if ( !isPopup ) {
 				controller.markAsRendered( renderedCount );
-			}
-		},
-
-		handleRenderFallback: function ( event ) {
-			const {placementId, controller, fallbackType, fallbackData, placeholderElement} = event.detail;
-			if ( !placeholderElement || !placeholderElement.parentNode ) {
-				return;
-			}
-
-			if ( IS_DEBUG_MODE ) {
-				console.log( `AdPresso CoreRenderer [P#${placementId}]: Rendering fallback type "${fallbackType}"`, fallbackData );
-			}
-
-			// TODO: Implement the specific logic for different fallback types here.
-			let fallbackContent = AdPresso.utils.createElement( 'div', {class: `adpresso-fallback adpresso-fallback-${fallbackType}`} );
-			fallbackContent.textContent = `Fallback: ${fallbackType}`;
-
-			placeholderElement.parentNode.replaceChild( fallbackContent, placeholderElement );
-			// Inform the controller that the fallback was rendered.
-			if ( controller && typeof controller.markAsRenderedFallback === 'function' ) {
-				controller.markAsRenderedFallback( fallbackType );
-			} else if ( controller && typeof controller.skipProcessing === 'function' ) {
-				controller.skipProcessing( `Rendered fallback: ${fallbackType}` );
 			}
 		}
 	};
@@ -381,12 +371,19 @@
 
 		CoreRenderer.init(); // Start the core renderer to listen for events.
 
-		const placeholders = document.querySelectorAll( PLACEHOLDER_SELECTOR );
-
-		if ( placeholders.length === 0 && IS_DEBUG_MODE ) {
+		if ( document.querySelectorAll( PLACEHOLDER_SELECTOR ).length === 0 && IS_DEBUG_MODE ) {
 			console.error( 'AdPresso Debug: No JS placeholders found for event-driven system.' );
 		}
-		placeholders.forEach( placeholder => {
+		initPlaceholders( document );
+	}
+
+	/**
+	 * Creates a controller for every placeholder below root - also for markup inserted after page load.
+	 *
+	 * @param {ParentNode} root
+	 */
+	function initPlaceholders( root ) {
+		root.querySelectorAll( PLACEHOLDER_SELECTOR ).forEach( placeholder => {
 			// Get the placements public ID.
 			const publicId = placeholder.getAttribute( `data-${prefix}-wrap` );
 
@@ -394,7 +391,11 @@
 				return;
 			}
 
-			const config = Object.values( getPlacementConfig() ).find( c => c.public_id === publicId );
+			// Markup rendered in another request (e.g. an AJAX-loaded stream) carries a different public_id - fall back to the placement ID.
+			const placementId = placeholder.getAttribute( `data-${prefix}-pl` );
+			const configs     = Object.values( getPlacementConfig() );
+			const config      = configs.find( c => c.public_id === publicId )
+				|| ( placementId && configs.find( c => String( c.id ) === placementId ) );
 
 			if ( config ) {
 				const controller = new AdPresso.AdPlacementController( placeholder, config );
@@ -414,6 +415,8 @@
 			}
 		} );
 	}
+
+	AdPresso.initPlaceholders = initPlaceholders;
 
 	// Make sure the DOM is ready before initializing.
 	if ( document.readyState === 'loading' ) {

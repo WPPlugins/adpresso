@@ -38,7 +38,7 @@ final class AdminNotices {
 			wp_send_json_error( [ 'message' => 'Security check failed.' ], 403 );
 		}
 
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'edit_ad' ) ) ) {
 			wp_send_json_error( [ 'message' => 'Permission denied.' ], 403 );
 		}
 

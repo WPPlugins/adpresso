@@ -1,4 +1,4 @@
-import {__} from '@wordpress/i18n';
+import {__, sprintf} from '@wordpress/i18n';
 import {useMemo} from '@wordpress/element';
 import {dateI18n} from '@wordpress/date';
 import '../../../../admin/assets/design/scss/_sortable_table_header.scss';
@@ -11,10 +11,9 @@ const {dateFormat} = window.adpressoAnalyticsData || {dateFormat: 'F j, Y'};
  * A small subcomponent that renders the comparing.
  */
 const CompareCell = ( {metricA, metricB, format} ) => {
-	// Berechne Delta (absolut) und Delta (prozentual)
 	const delta = metricA - metricB;
 	const deltaPercent = (metricB === 0)
-		? (metricA > 0 ? 100 : 0) // Division durch Null abfangen
+		? (metricA > 0 ? 100 : 0)
 		: ((metricA - metricB) / metricB) * 100;
 
 	return (
@@ -34,7 +33,6 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 
 	const showCol = ( key ) => visibleColumns[key] !== false;
 
-	// Um die ColSpan Berechnung dynamisch zu machen bei "No data"
 	const getVisibleColumnCount = () => {
 		let count = 1; // Erste Spalte ist immer da
 		if ( showCol( 'impressions' ) ) {
@@ -64,7 +62,7 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 			<th
 				scope="col"
 				className={`sortable ${isSorted ? 'sorted ' + sorting.order : ''}`}
-				// aria-sort={ariaSort}
+				aria-sort={ariaSort}
 				// onClick={() => onSort( {orderBy: columnKey, order: newOrder} )}
 				onClick={( e ) => {
 					e.preventDefault();
@@ -77,7 +75,7 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 				<button
 					type="button"
 					className={`adpresso-th__sort ${isSorted ? `is-sorted ${sorting.order}` : ''}`}
-					aria-label={isSorted ? (sorting.order === 'asc' ? 'Sort ascending' : 'Sort descending') : 'Sort'}
+					aria-label={sprintf( __( 'Sort by %s', 'adpresso' ), label )}
 				>
 						<span className="adpresso-th__chevrons">
 							<span className="chev up"></span>
@@ -121,7 +119,6 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 				rowId = row.placement_id;
 				content = row.name || '(No Title)';
 				// Define the action for the drilldown. Show ads filtered by this placement.
-				// Zeige Anzeigen, gefiltert nach diesem Placement
 				drilldownParams = {
 					viewMode: 'ads',
 					filters:  {placements: [rowId]}
@@ -169,7 +166,6 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 		}
 
 		const map = new Map();
-		// Bestimme den Schlüssel (date, ad_id, group_id, etc.)
 		const keyName = viewMode === 'date' ? 'date' : (viewMode.slice( 0, - 1 ) + '_id');
 
 		compareData.forEach( row => {

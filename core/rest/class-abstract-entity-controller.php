@@ -84,7 +84,7 @@ abstract class AbstractEntityController {
 			'groups'     => [ 'output_type' => Constants::META_PREFIX . 'output' ],
 		] ) );
 
-		// --- Sort Handler ---
+		// Sort Handler ---
 		$sort_map = apply_filters( 'adpresso_rest_sortable_columns_map', [
 			'id'            => 'ID',
 			'title'         => 'title',
@@ -157,7 +157,7 @@ abstract class AbstractEntityController {
 		] );
 	}
 
-	// --- Methods to be implemented by child classes ---
+	// Methods to be implemented by child classes ---
 	abstract public function get_items( WP_REST_Request $request ): WP_REST_Response|WP_Error;
 
 	abstract public function get_item( WP_REST_Request $request ): WP_REST_Response|WP_Error;

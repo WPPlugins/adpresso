@@ -273,7 +273,7 @@ p.description {
    Settings-Tabs (Nav-Bar)
    ========================================================================== */
 
-// --- 4. Tab Navigation (`.adpresso-tab-navigation`) ---
+// 4. Tab Navigation (`.adpresso-tab-navigation`) ---
 
 .adpresso-tab-navigation {
 	@include mixins.flex-center;
@@ -364,6 +364,23 @@ p.description {
 			text-align: center;
 			min-height: 2em;
 			line-height: 2em;
+		}
+
+		// Resets native button styles so the label looks like the former span.
+		.adpresso-tab-label--button {
+			appearance: none;
+			background: none;
+			border: 0;
+			margin: 0;
+			padding: 0;
+			font-family: inherit;
+			letter-spacing: inherit;
+			cursor: pointer;
+
+			&:focus-visible {
+				outline: 2px solid $color-text-active;
+				outline-offset: 4px;
+			}
 		}
 
 	}
@@ -484,6 +501,10 @@ p.description {
 			color: $color-text;
 			transition: transform 0.2s ease-in-out;
 			transform: rotate(0deg); // Close state
+
+			@media (prefers-reduced-motion: reduce) {
+				transition: none;
+			}
 		}
 
 		&.is-open::before {
@@ -893,3 +914,7 @@ button.adpresso-copy-masked-link {
 	cursor: pointer;
 }
 
+// Keeps keyboard-focused fields clear of the fixed save bar.
+html:has(.adpresso-tab-content p.submit) {
+	scroll-padding-bottom: 120px;
+}

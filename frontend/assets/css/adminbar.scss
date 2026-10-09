@@ -39,7 +39,6 @@
 	}
 
 	/* --- Top Level Menu Items (Highlight / Hide) --- */
-	/* FIX: Wir stellen sicher, dass die Links im Hauptmenü lesbar sind */
 	.adpresso-debug-highlight-button a.ab-item,
 	.adpresso-debug-toggle-placements-button a.ab-item {
 		color: red !important;
@@ -255,7 +254,6 @@
 		&.is-ssr { background-color: #0073aa; }
 		&.is-js { background-color: #ca4a1f; }
 
-		/* FIX: Manual Badges nicht mehr weiß auf weiß */
 		&.is-trigger { background-color: #555; }
 
 		&.is-privacy-blocked { background-color: var(--ap-color-error); }

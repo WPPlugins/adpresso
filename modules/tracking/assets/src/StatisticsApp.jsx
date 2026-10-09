@@ -142,7 +142,7 @@ const StatisticsApp = () => {
 	const chartPayload = {dateRange, filters, grouping, setChartData, setCompareData, setIsChartLoading, customStartDate, customEndDate, ...contextValue};
 	const tablePayload = {dateRange, viewMode, filters, grouping, sorting, setTableData, setCompareData, setIsTableLoading, customStartDate, customEndDate, ...contextValue};
 
-	// --- STICKY OBSERVER LOGIC ---
+	// STICKY OBSERVER LOGIC ---
 	const sentinelRef = useRef( null );
 	const filterBarRef = useRef( null );
 	const filtersRef = useRef( filters );
@@ -178,7 +178,7 @@ const StatisticsApp = () => {
 		{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' ), disabled: !isPro}
 	];
 
-	// 2. Initial State: Set everything to true.
+	// Initial State: Set everything to true.
 	const [visibleColumns, setVisibleColumns] = useState( {
 		impressions:    true,
 		impressions_av: false,
@@ -520,10 +520,12 @@ const StatisticsApp = () => {
 					screenOptionsLabel={__( 'Show table columns', 'adpresso' )}
 				/>
 				<h2 className="hidden">AdPresso</h2>
+				{/* Not an h1: WP moves admin notices after the first .wrap h1/h2. */}
+				<div className="screen-reader-text" role="heading" aria-level="1">{__( 'AdPresso Statistics', 'adpresso' )}</div>
 				<nav className="adpresso-tab-navigation adpresso-settings-nav">
 					<div className="adpresso-tab-item adpresso-settings-arrow">
-						<a href="/wp-admin/admin.php?page=adpresso">
-							<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor">
+						<a href="/wp-admin/admin.php?page=adpresso" aria-label={__( 'Back to settings', 'adpresso' )}>
+							<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" aria-hidden="true">
 								<path d="M16.5 3L6.5 13L16.5 23" strokeWidth="4" strokeLinecap="square" strokeLinejoin="miter"></path>
 							</svg>
 						</a>

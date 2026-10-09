@@ -4,7 +4,6 @@ namespace AdPresso\Core\Scheduling;
 
 use AdPresso\Entities\Ad;
 use AdPresso\Infrastructure\Util;
-use AdPresso\Pro\Plugin as ProPlugin;
 use DateTime;
 use DateTimeZone;
 use Exception;
@@ -41,7 +40,7 @@ class ScheduleValidator {
 		$tz         = wp_timezone();
 		// Weekday/hour-of-day scheduling is Pro-only
 		// A Free install must never enforce this, even if the meta still holds values from a lapsed Pro period.
-		$is_premium = Util::pro_class_available( ProPlugin::class );
+		$is_premium = Util::is_pro_active();
 
 		return [
 			'start_ts'   => $this->parse_schedule_timestamp( $ad->get_meta( 'start_date' ), $tz ),
@@ -92,7 +91,7 @@ class ScheduleValidator {
 			$tz  = wp_timezone();
 			$now = new DateTime( 'now', $tz );
 
-			// 1. date check
+			// date check
 			$start_date = $ad->get_meta( 'start_date' ); // expects Y-m-d H:i:s or Timestamp
 			$end_date   = $ad->get_meta( 'end_date' );
 
@@ -113,12 +112,12 @@ class ScheduleValidator {
 			return false;
 		}
 
-		// 2. + 3. Weekday and hour-of-day checks are Pro-only
-		if ( ! Util::pro_class_available( ProPlugin::class ) ) {
+		// Weekday and hour-of-day checks are Pro-only
+		if ( ! Util::is_pro_active() ) {
 			return true;
 		}
 
-		// 2. Weekday check.
+		// Weekday check.
 		$allowed_days = $ad->get_meta( 'schedule_days', [] );
 		// Wenn not set, we assume that all days are allowed.
 		if ( ! empty( $allowed_days ) && is_array( $allowed_days ) ) {
@@ -131,7 +130,7 @@ class ScheduleValidator {
 			}
 		}
 
-		// 3. Last check = Time check.
+		// Last check = Time check.
 		return $this->is_in_schedule_time( $ad, $now, $tz );
 	}
 
@@ -168,7 +167,7 @@ class ScheduleValidator {
 		}
 
 		// Weekday/hour-of-day restrictions are Pro-only
-		if ( ! Util::pro_class_available( ProPlugin::class ) ) {
+		if ( ! Util::is_pro_active() ) {
 			return false;
 		}
 
@@ -204,7 +203,7 @@ class ScheduleValidator {
 			return true; // "All day" is always true
 		}
 
-		// 2. Get the expected times (expected Format "H:i", e.g. "14:30")
+		// Get the expected times (expected Format "H:i", e.g. "14:30")
 		$start_str = $ad->get_meta( 'schedule_time_start' );
 		$end_str   = $ad->get_meta( 'schedule_time_end' );
 

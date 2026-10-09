@@ -53,28 +53,28 @@ class Admin_Menu {
 	 */
 	public function add_new_entity_links( $wp_admin_bar ): void {
 
-		if ( ! current_user_can( 'edit_posts' ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'edit_ad' ) ) ) {
 			return;
 		}
 
 		$ad_args = [
 			'id'     => 'new-adpresso-ad',
 			'title'  => __( 'Ad', 'adpresso' ),
-			'href'   => admin_url( 'post-new.php?post_type=adpresso_ad' ),
+			'href'   => admin_url( 'admin.php?page=adpresso-list-tables&tab=ads' ),
 			'parent' => 'new-content',
 		];
 
 		$group_args = [
 			'id'     => 'new-adpresso-group',
 			'title'  => __( 'Group', 'adpresso' ),
-			'href'   => admin_url( 'post-new.php?post_type=adpresso_group' ),
+			'href'   => admin_url( 'admin.php?page=adpresso-list-tables&tab=groups' ),
 			'parent' => 'new-content',
 		];
 
 		$placement_args = [
 			'id'     => 'new-adpresso-placement',
 			'title'  => __( 'Placement', 'adpresso' ),
-			'href'   => admin_url( 'post-new.php?post_type=adpresso_placement' ),
+			'href'   => admin_url( 'admin.php?page=adpresso-list-tables&tab=placements' ),
 			'parent' => 'new-content',
 		];
 

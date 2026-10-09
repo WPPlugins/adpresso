@@ -23,7 +23,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php require __DIR__ . '/../premium_label.php'; ?>
 	<?php endif; ?>
 </div>
-<textarea class="adpresso-input <?php echo $premium ? 'is-premium' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" rows="<?php echo esc_attr( $rows ); ?>" cols="<?php echo esc_attr( $columns ); ?>" <?php echo $disabled ? 'disabled' : ''; ?>><?php echo esc_textarea( $value ); ?></textarea>
+<textarea class="adpresso-input <?php echo $premium ? 'is-premium' : ''; ?>" id="<?php echo esc_attr( $id ); ?>" <?php echo ! empty( $desc ) ? 'aria-describedby="' . esc_attr( $id ) . '-desc"' : ''; ?> name="<?php echo esc_attr( $name ); ?>" placeholder="<?php echo esc_attr( $placeholder ); ?>" rows="<?php echo esc_attr( $rows ); ?>" cols="<?php echo esc_attr( $columns ); ?>" <?php echo $disabled ? 'disabled' : ''; ?>><?php echo esc_textarea( $value ); ?></textarea>
 <?php if ( $desc ) : ?>
-	<p class="description"><?php echo esc_html( $desc ); ?></p>
+	<p id="<?php echo esc_attr( $id ); ?>-desc" class="description"><?php echo esc_html( $desc ); ?></p>
 <?php endif; ?>

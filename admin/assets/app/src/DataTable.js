@@ -6,10 +6,10 @@
  * It maps over the `items` array to render a `TableRow` for each item,
  * displaying only the columns specified in the `columns` prop.
  */
-import {useState, useEffect, memo, useRef} from '@wordpress/element';
+import {useState, useEffect, memo, useRef, useMemo, useCallback} from '@wordpress/element';
 import {Spinner} from '@wordpress/components';
 import {dateI18n} from '@wordpress/date';
-import {__} from '@wordpress/i18n';
+import {__, sprintf} from '@wordpress/i18n';
 import FilterPopover from './FilterPopover';
 import Button from '../../design/components/Button';
 import Checkbox from '../../design/components/Checkbox';
@@ -200,7 +200,13 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 					return (
 						<>
 						<span className="adpresso-tooltip-wrapper">
-							<a href={item.edit_link} onClick={handleEditClick} className="adpresso-tooltip">
+							<a
+								href={item.edit_link}
+								onClick={handleEditClick}
+								className="adpresso-tooltip"
+								/* translators: 1: entity title, 2: entity type */
+								aria-label={sprintf( __( 'Edit %1$s (%2$s)', 'adpresso' ), item.title || __( '(No Title)', 'adpresso' ), value )}
+							>
 								<span
 									className="adpresso-type-image"
 									dangerouslySetInnerHTML={{__html: item.image}}
@@ -425,7 +431,12 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 		return (
 			<tr id={`post-${item.id}`}>
 				<td scope="row" className="check-column">
-					<Checkbox checked={isSelected} onChange={( isChecked ) => handleSelectRow( item.id, isChecked )}/>
+					<Checkbox
+						checked={isSelected}
+						onChange={( isChecked ) => handleSelectRow( item.id, isChecked )}
+						/* translators: %s: entity title */
+						aria-label={sprintf( __( 'Select %s', 'adpresso' ), item.title || __( '(No Title)', 'adpresso' ) )}
+					/>
 				</td>
 				{columns.map( col => (
 					<td key={col.key} className={`column-${col.key} ${activeSet.has( col.key ) ? 'is-filter-active' : ''}`}>
@@ -437,16 +448,18 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 	},
 
 	( prevProps, nextProps ) => {
-		const prevColKeys = prevProps.columns.map( c => c.key ).join( ',' );
-		const nextColKeys = nextProps.columns.map( c => c.key ).join( ',' );
+		const columnsEqual = prevProps.columns === nextProps.columns
+			|| prevProps.columns.map( c => c.key ).join( ',' ) === nextProps.columns.map( c => c.key ).join( ',' );
+		const activeColumnsEqual = prevProps.activeColumns === nextProps.activeColumns
+			|| JSON.stringify( prevProps.activeColumns ) === JSON.stringify( nextProps.activeColumns );
 
 		// Checks if the object reference has changed (e.g., after an edit)
 		return prevProps.item === nextProps.item &&
 			prevProps.isSelected === nextProps.isSelected &&
 			prevProps.currentTab === nextProps.currentTab &&
 			prevProps.isAllSelected === nextProps.isAllSelected &&
-			prevColKeys === nextColKeys &&
-			JSON.stringify( prevProps.activeColumns ) === JSON.stringify( nextProps.activeColumns );
+			columnsEqual &&
+			activeColumnsEqual;
 	}
 );
 
@@ -532,7 +545,7 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 				{isSelectingAll ? (
 					<Spinner/>
 				) : (
-					<Checkbox checked={isAllSelected} indeterminate={isIndeterminate} onChange={handleSelectAll}/>
+					<Checkbox checked={isAllSelected} indeterminate={isIndeterminate} onChange={handleSelectAll} aria-label={__( 'Select all', 'adpresso' )}/>
 				)}
 			</th>
 			{columns.map( col => {
@@ -557,6 +570,7 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 						key={col.key}
 						scope="col"
 						id={col.key}
+						aria-sort={isSorted ? (sortOrder === 'asc' ? 'ascending' : 'descending') : undefined}
 						className={`manage-column column-${col.key} adpresso-th ${isActiveFilter ? 'is-filter-active' : ''}`}
 					>
 						<div className="adpresso-th__inner">
@@ -594,8 +608,7 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 												clearFilter( col.key );
 											}
 										}}
-										role="button"
-										aria-label={isActiveFilter ? __( 'Clear filter', 'adpresso' ) : col.label}
+										aria-hidden="true"
 										title={isActiveFilter ? __( 'Clear filter', 'adpresso' ) : ''}
 									/>
 									<span className="adpresso-th__label">{col.label}</span>
@@ -612,7 +625,8 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 								<button
 									type="button"
 									className={`adpresso-th__sort ${isSorted ? `is-sorted ${sortOrder}` : ''}`}
-									aria-label={isSorted ? (sortOrder === 'asc' ? 'Sort ascending' : 'Sort descending') : 'Sort'}
+									/* translators: %s: column name */
+									aria-label={sprintf( __( 'Sort by %s', 'adpresso' ), col.label )}
 									onClick={( e ) => {
 										e.preventDefault();
 										onSort( col.key, newOrder );
@@ -661,11 +675,14 @@ const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, fi
 	}
 
 	const colSpan = (columns?.length || 0) + 1;
-	const activeFilterKeys = (columns || [])
-		.filter( c => !!filters[c.key] && (Array.isArray( filters[c.key] ) ? filters[c.key].length > 0 : String( filters[c.key] ).length > 0) )
-		.map( c => c.key );
+	const activeFilterKeys = useMemo(
+		() => (columns || [])
+			.filter( c => !!filters[c.key] && (Array.isArray( filters[c.key] ) ? filters[c.key].length > 0 : String( filters[c.key] ).length > 0) )
+			.map( c => c.key ),
+		[columns, filters]
+	);
 
-	const handleSelectRow = ( itemId, isChecked ) => {
+	const handleSelectRow = useCallback( ( itemId, isChecked ) => {
 		setSelectedItems( prev => {
 			const newSelection = new Set( prev );
 			if ( isChecked ) {
@@ -675,7 +692,7 @@ const DataTable = ( {items, isLoading, isReloading, columns, sorting, onSort, fi
 			}
 			return Array.from( newSelection );
 		} );
-	};
+	}, [] );
 
 	// Three-valued: 'none' / 'some' (indeterminate) / 'all' - based on the real
 	// total matching the current view, not just how many rows are loaded, so

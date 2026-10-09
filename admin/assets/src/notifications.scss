@@ -1,34 +1,30 @@
 @use '../../../admin/assets/design/scss/_variables' as *;
 
-// Definiere die Farben, falls Tokens nicht verfügbar sind
 $color-success: #00a32a;
 $color-warning: #dba617;
 $color-error: #d63638;
-$color-info: #007cba; // WP Blau
+$color-info: #007cba; // WP Blue
 
-// 1. Der Haupt-Container
 #adpresso-notifications-flyout {
 	position: fixed;
-	top: 50px; // Unterhalb der Admin-Bar
+	top: 50px;
 	right: 20px;
 	width: 350px;
-	z-index: 100001; // Muss über allem liegen
+	z-index: 100001;
 	display: flex;
 	flex-direction: column;
 }
 
-// 2. Das einzelne Notification-Item
 #adpresso-notifications-flyout .item {
 	background: #fff;
 	border-left-width: 4px;
 	border-left-style: solid;
 	box-shadow: 0 3px 5px rgba(0, 0, 0, 0.1);
 	margin-bottom: 10px;
-	position: relative; // Wichtig für die JS-Animation
-	right: 0; // Standard-Position
+	position: relative;
+	right: 0;
 }
 
-// 3. Die innere Struktur
 #adpresso-notifications-flyout .item-inner {
 	display: flex;
 	align-items: stretch;
@@ -46,7 +42,6 @@ $color-info: #007cba; // WP Blau
 	}
 }
 
-// 4. Der "Dismiss"-Button
 #adpresso-notifications-flyout .dismiss {
 	flex-shrink: 0;
 	cursor: pointer;
@@ -62,7 +57,6 @@ $color-info: #007cba; // WP Blau
 	}
 }
 
-// 5. Die Farb-Varianten (Typen)
 #adpresso-notifications-flyout .item-info {
 	border-left-color: $color-info;
 }
@@ -77,4 +71,9 @@ $color-info: #007cba; // WP Blau
 
 #adpresso-notifications-flyout .item-error {
 	border-left-color: $color-error;
+}
+
+// Focus target after dismissing a notice; the whole content area needs no ring.
+#wpbody-content[tabindex="-1"]:focus {
+	outline: none;
 }

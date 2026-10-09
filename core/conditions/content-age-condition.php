@@ -71,10 +71,7 @@ class Content_Age_Condition extends AbstractCondition {
 	/**
 	 * Wertet die Bedingung aus: Ist der angezeigte Inhalt älter/jünger als X Tage?
 	 *
-	 * Per docs (wpadpresso.com/docs/conditions/content-age): this checks the age
-	 * of the post/page the ad is being displayed on - not the age of the ad/
-	 * group/placement entity's own post - matching Post_Condition's and
-	 * Author_Condition's use of the currently queried object rather than $entity.
+	 * This checks the age of the post/page the ad is being displayed on - not the age of the ad/group/placement entity's own post
 	 *
 	 * @param string $operator 'older_than' oder 'younger_than'.
 	 * @param mixed  $value    Die Anzahl der Tage (sollte numerisch sein).

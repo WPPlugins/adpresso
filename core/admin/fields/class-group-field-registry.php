@@ -160,7 +160,7 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 				'id'            => 'random',
 				'type'          => 'checkbox',
 				'sanitize_type' => 'uint',
-				'default'       => 1,
+				'default'       => 0,
 				'label'         => __( 'Random order', 'adpresso' ),
 				'description'   => __( 'Chose between a random order based on weight instead of the order of the table.', 'adpresso' ),
 				'box'           => Group_Banner_Blindness_Box::class,

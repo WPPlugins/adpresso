@@ -36,11 +36,13 @@ class AdPipelineProcessor {
 	 * Main method: Fetches all processed Placements and prepares the final output structure.
 	 * Structure (SSR or JS-Config) for all valid placements.
 	 *
+	 * @param int[]|null $ids_override Passed straight through to PlacementRepository::get_all() - see its docblock.
+	 *
 	 * @return array Array [placement_id => ['output_mode'=>..., 'content'=>..., 'config'=>...]]
 	 */
-	public function process_context(): array {
+	public function process_context( ?array $ids_override = null ): array {
 		$output     = [];
-		$placements = $this->placement_repo->get_all( [ 'publish' ] );
+		$placements = $this->placement_repo->get_all( [ 'publish' ], true, false, $ids_override );
 
 		// The repository already bulk-primed the placement rows.
 		// Do the same for the posts the loop is about to resolve on its own: assigned Ads/Groups, group child ads, and the image attachments behind image ads.
@@ -54,7 +56,7 @@ class AdPipelineProcessor {
 				RuntimeDebugger::add_log_entry( $placement_id, [
 					'id'             => $placement_id,
 					'data'           => $placement,
-					'edit_url'       => admin_url( sprintf( 'admin.php?page=adpresso-list-tables&tab=placements&action=edit&entity_type=placements&entity_id=%s', $placement_id ) ),
+					'edit_url'       => Util::get_entity_edit_url( 'placements', $placement_id, 'placements' ),
 					'name'           => $placement->get_title(),
 					'type'           => $placement->get_type() ?? 'unknown',
 					'hook_fired'     => false,
@@ -202,23 +204,26 @@ class AdPipelineProcessor {
 		$placement_needs_js     = $placement->requires_frontend_logic;
 		$item_needs_js          = $is_item_valid && $item->requires_frontend_logic;
 		$needs_js               = $placement_needs_js || $item_needs_js;
+		if ( ! $needs_js ) {
+			$general_fallback = Util::get_placement_general_fallback_entity( $placement );
+			// SSR can't evaluate the fallback's browser-side conditions (device, schedule, ...).
+			$needs_js = $general_fallback && $general_fallback->requires_frontend_logic;
+		}
 		$needs_js_before_filter = $needs_js;
 
 		// Gather reasons, why an item is forced into the JS rendering path.
-		$js_reasons            = [];
-		$reasons_before_filter = [];
+		$js_reasons = [];
 		if ( RuntimeDebugger::is_active( 1 ) ) {
-			$js_reasons            = $this->_collect_js_reasons( $placement, $item, $is_item_valid );
-			$reasons_before_filter = array_keys( RuntimeDebugger::get_js_forcing_reasons() );
+			$js_reasons = self::collect_js_reasons( $placement, $item, $is_item_valid );
+			RuntimeDebugger::set_current_placement( $placement_id );
 		}
 
 		$needs_js = apply_filters( 'adpresso_requires_frontend_logic', $needs_js, $placement, $item );
 
 		if ( RuntimeDebugger::is_active( 1 ) ) {
-			$all_reasons = RuntimeDebugger::get_js_forcing_reasons();
-			foreach ( array_diff( array_keys( $all_reasons ), $reasons_before_filter ) as $new_key ) {
-				$js_reasons[] = $all_reasons[ $new_key ];
-			}
+			RuntimeDebugger::set_current_placement( null );
+			// Module reasons: from this filter, or noted earlier while the placement loaded (e.g. Lazy Loading).
+			$js_reasons = array_values( array_unique( array_merge( $js_reasons, RuntimeDebugger::get_placement_js_reasons( $placement_id ) ) ) );
 		}
 
 		RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Checking frontend logic needs: Placement needs JS? " . ( $placement_needs_js ? 'Yes' : 'No' ) . ' | Item needs JS? ' . ( $item_needs_js ? 'Yes' : 'No' ) );
@@ -269,17 +274,19 @@ class AdPipelineProcessor {
 				PerformanceOptimizer::add_preload_url( $config['item']['imageUrl'] );
 			}
 
-			// Privacy fallback (if the Privacy module is active) takes precedence over the general fallback.
-			$fallback_entity = Util::resolve_placement_fallback_entity( $placement );
-
-			if ( $fallback_entity ) {
-				$config['fallback_item']              = $fallback_entity->frontend_config_data;
-				$config['fallback_item']['type_slug'] = ( $fallback_entity instanceof Group ) ? 'group' : 'ad';
-
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Placement-specific Fallback Entity #{$fallback_entity->get_id()}" );
+			// General fallback: primary item produced nothing. Privacy fallback: consent rejected (placement-controller.js).
+			$general_fallback = Util::get_placement_general_fallback_entity( $placement );
+			$privacy_fallback = Util::get_placement_privacy_fallback_entity( $placement );
+			if ( $general_fallback ) {
+				$config['fallback_item'] = Util::get_fallback_frontend_config( $general_fallback );
+				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for General Fallback Entity #{$general_fallback->get_id()}" );
+			}
+			if ( $privacy_fallback ) {
+				$config['privacy_fallback_item'] = Util::get_fallback_frontend_config( $privacy_fallback );
+				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Privacy Fallback Entity #{$privacy_fallback->get_id()}" );
 			}
 
-			if ( ! $is_item_valid && empty( $config['fallback_item'] ) ) {
+			if ( ! $is_item_valid && empty( $config['fallback_item'] ) && empty( $config['privacy_fallback_item'] ) ) {
 				$reason                               = $item->skip_reason ?: 'Item invalid and no fallback.';
 				$placement->skip_reason               = $reason;
 				$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
@@ -296,11 +303,11 @@ class AdPipelineProcessor {
 
 			// Add Condition-JSON, if placement or item contain Frontend-Conditions
 			if ( ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json ) ) {
-				$config['placement_conditions_json'] = $placement->conditions_json;
+				$config['placement_conditions_json'] = $placement->get_frontend_conditions_json();
 				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added Placement Frontend Conditions JSON." );
 			}
 			if ( ConditionHelper::tree_contains_frontend_conditions( $item->conditions_json ) ) {
-				$config['item_conditions_json'] = $item->conditions_json;
+				$config['item_conditions_json'] = $item->get_frontend_conditions_json();
 				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added Item Frontend Conditions JSON." );
 			}
 
@@ -327,9 +334,10 @@ class AdPipelineProcessor {
 			$render_context    = [
 				'placement_id'     => $placement_id,
 				'placement'        => $placement,
-				'is_raw_output'    => ! $placement->should_wrap(),
+				'is_raw_output'    => $placement->outputs_raw_items(),
 				'is_inline_output' => $placement->is_inline_override,
 			];
+			$rendered_entity = $is_item_valid ? $item : null;
 			if ( $is_item_valid ) {
 				$inner_ssr_content = $item->render_ssr( $render_context );
 			}
@@ -344,6 +352,11 @@ class AdPipelineProcessor {
 
 				if ( ! $fallback_entity ) {
 					$fallback_entity = Util::get_global_fallback_entity( 'general_fallback', $is_item_valid ? $item->get_id() : 0 );
+					// Its browser-side conditions can't be checked here; the JS path handles it via globalFallbacks.
+					if ( $fallback_entity && $fallback_entity->requires_frontend_logic ) {
+						RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Global fallback #{$fallback_entity->get_id()} needs frontend logic, not rendered via SSR." );
+						$fallback_entity = null;
+					}
 				}
 
 				// render_ssr() only exists on Ad/Group, not the base Entity type
@@ -352,6 +365,7 @@ class AdPipelineProcessor {
 					$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
 
 					if ( ! empty( $inner_ssr_content ) ) {
+						$rendered_entity = $fallback_entity;
 						RuntimeDebugger::update_log_entry( $placement_id, [
 							'fallback_used' => true,
 							'fallback_id'   => $fallback_entity->get_id(),
@@ -361,8 +375,10 @@ class AdPipelineProcessor {
 			}
 
 			if ( ! empty( $inner_ssr_content ) ) {
-				$output_data['output_mode'] = 'ssr';
-				$output_data['content']     = $inner_ssr_content;
+				$output_data['output_mode']     = 'ssr';
+				$output_data['content']         = $inner_ssr_content;
+				// Lets a shortcode re-render it inline (see FrontendHooks::render_manual_placement()).
+				$output_data['rendered_entity'] = $rendered_entity;
 				if ( RuntimeDebugger::is_active( 1 ) ) {
 					$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
 					$snapshot['execution']['status']      = 'success';
@@ -409,7 +425,7 @@ class AdPipelineProcessor {
 	 *
 	 * @return string[]
 	 */
-	private function _collect_js_reasons( Placement $placement, $item, bool $is_item_valid ): array {
+	public static function collect_js_reasons( Placement $placement, $item, bool $is_item_valid ): array {
 		$reasons = [];
 
 		// Debug-only strings for the frontend admin bar - not translated on purpose.
@@ -446,7 +462,7 @@ class AdPipelineProcessor {
 					if ( ! $child_ad->requires_frontend_logic ) {
 						continue;
 					}
-					foreach ( $this->_collect_ad_js_reasons( $child_ad ) as $ad_reason ) {
+					foreach ( self::_collect_ad_js_reasons( $child_ad ) as $ad_reason ) {
 						$reasons[] = sprintf( 'Ad #%1$d "%2$s": %3$s', $child_ad->get_id(), $child_ad->get_title(), $ad_reason );
 					}
 				}
@@ -463,7 +479,7 @@ class AdPipelineProcessor {
 	 *
 	 * @return string[]
 	 */
-	private function _collect_ad_js_reasons( Ad $ad ): array {
+	private static function _collect_ad_js_reasons( Ad $ad ): array {
 		$reasons = [];
 
 		// Debug-only strings for the frontend admin bar - not translated on purpose.
@@ -529,7 +545,7 @@ class AdPipelineProcessor {
 			'offset'      => $rules['position_after'] - 1, // -1, since arrays are 0-based.
 		];
 
-		if ( ! adpresso_fs()->can_use_premium_code() ) {
+		if ( ! Util::is_pro_active() ) {
 			$repeat_config['enabled'] = false;
 			$repeat_config['limit']   = 1;
 		} else {

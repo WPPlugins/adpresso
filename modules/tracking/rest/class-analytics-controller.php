@@ -3,6 +3,7 @@
 namespace AdPresso\Modules\Tracking;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\Util;
 use WP_Error;
 use WP_Query;
 use WP_REST_Request;
@@ -205,7 +206,7 @@ class AnalyticsController {
                         WHEN SUM(stats.impressions) > 0 THEN (SUM(stats.clicks) / SUM(stats.impressions))
                         ELSE 0
                     END';
-		} elseif ( $orderby === 'viewability' && adpresso_fs()->can_use_premium_code() ) {
+		} elseif ( $orderby === 'viewability' && Util::is_pro_active() ) {
 			$orderby_sql = 'CASE
                         WHEN SUM(stats.impressions) > 0 THEN (SUM(stats.impressions_av) / SUM(stats.impressions))
                         ELSE 0
@@ -353,7 +354,7 @@ class AnalyticsController {
 			$row['impressions']    = $impressions;
 			$row['clicks']         = $clicks;
 			$row['ctr']            = ( $impressions > 0 ) ? ( $clicks / $impressions ) * 100 : 0;
-			if ( adpresso_fs()->can_use_premium_code() ) {
+			if ( Util::is_pro_active() ) {
 				$row['impressions_av'] = $impressions_av;
 				$row['viewability']    = ( $impressions > 0 && $impressions_av > 0 ) ? ( $impressions_av / $impressions ) * 100 : 0;
 			}

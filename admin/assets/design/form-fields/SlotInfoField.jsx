@@ -1,5 +1,6 @@
 import { useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { speak } from '@wordpress/a11y';
 import FieldControl from '../components/FieldControl';
 import Button from '../components/Button';
 
@@ -17,6 +18,7 @@ const SlotInfoField = ( { field, entityData } ) => {
 	const handleCopy = () => {
 		navigator.clipboard.writeText( snippet );
 		setCopied( true );
+		speak( __( 'Snippet copied to clipboard.', 'adpresso' ) );
 		setTimeout( () => setCopied( false ), 2000 );
 	};
 

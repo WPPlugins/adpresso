@@ -1,4 +1,5 @@
 import {DayPicker} from 'react-day-picker';
+import {__} from '@wordpress/i18n';
 import Button from '../../../../admin/assets/design/components/Button';
 import {format} from 'date-fns';
 import 'react-day-picker/dist/style.css';
@@ -56,7 +57,7 @@ const CalendarPopover = ( {currentSelection, onSelect, onApply} ) => {
 					onClick={onApply}
 					className="adpresso-btn adpresso-btn-action"
 				>
-					Apply
+					{__( 'Apply', 'adpresso' )}
 				</Button>
 			</div>
 		</div>

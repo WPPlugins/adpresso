@@ -196,10 +196,7 @@ class Content implements PlacementTypeInterface {
 			],
 		];
 
-		// Registered unconditionally, like every other Pro-gated field - never
-		// gated on a license check here (see Util::pro_class_available()'s
-		// docblock for why Free-tier code can't reliably tell whether pro/ is
-		// actually loaded). Pro's PremiumFieldUnlocker unlocks them for real.
+		// Register pro fields unconditionally
 		$fields = array_merge( $fields, [
 				[
 					'id'            => 'repeat_density',

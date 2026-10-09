@@ -19,7 +19,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 	const currentAdId = entityData.id;
 	const restUrl = 'adpresso/v1/';
 
-	// --- State Management ---
+	// State Management ---
 	const [groups, setGroups] = useState( [] );
 	const [placements, setPlacements] = useState( [] );
 	const [activeContext, setActiveContext] = useState( null );

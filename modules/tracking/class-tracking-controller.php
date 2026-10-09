@@ -39,8 +39,10 @@ class TrackingController {
 	public function register_routes(): void {
 		register_rest_route( $this->namespace, '/' . $this->rest_base, [
 			[
-				'methods'  => WP_REST_Server::CREATABLE,
-				'callback' => [ $this, 'handle_request' ],
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'handle_request' ],
+				// Public beacon endpoint; the same-host check lives in handle_request().
+				'permission_callback' => '__return_true',
 			],
 		] );
 	}

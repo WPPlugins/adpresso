@@ -42,9 +42,8 @@ class Registrar {
 				[
 					'methods'             => WP_REST_Server::ALLMETHODS,
 					'callback'            => [ $this, 'call_endpoint' ],
-					'permission_callback' => function ( WP_REST_Request $request ) {
-						$post_id = (int) $request['id'];
-						return current_user_can( 'edit_posts', $post_id );
+					'permission_callback' => function () {
+						return current_user_can( adpresso_get_capability( 'edit_group' ) );
 					},
 				],
 			]
@@ -76,10 +75,12 @@ class Registrar {
 		$args = [
 			'label'               => __( 'Groups', 'adpresso' ),
 			'public'              => false,
-			'show_ui'             => true,
+			'show_ui'             => false,
 			'show_in_menu'        => false,
 			'supports'            => [ 'title', 'author' ],
-			'capability_type'     => 'post',
+			'capability_type'     => 'adpresso_group',
+			'map_meta_cap'        => true,
+			'capabilities'        => adpresso_get_post_type_capabilities( 'group' ),
 			'hierarchical'        => false,
 			'has_archive'         => false,
 			'menu_position'       => null,

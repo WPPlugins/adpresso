@@ -34,11 +34,6 @@ class SettingsTab extends AbstractSettingsTab {
 	 */
 	public function get_sections(): array {
 
-		// Registered unconditionally (like every Pro-gated field) - never gated on
-		// a license check here, since Free-tier code can't reliably tell whether
-		// pro/ is actually loaded (see Util::pro_class_available()'s docblock).
-		// The fields inside stay locked via their own 'premium' => true until Pro's
-		// PremiumFieldUnlocker actually unlocks them.
 		$sections = [
 			'tracking_module_activation' => [
 				'title'       => __( 'Tracking Settings', 'adpresso' ),

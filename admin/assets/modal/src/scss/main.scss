@@ -50,6 +50,10 @@
 	box-shadow: none;
 	border-radius: 2em;
 	transition: width 400ms ease, height 400ms ease, margin 400ms ease, max-width 400ms ease;
+
+	@media (prefers-reduced-motion: reduce) {
+		transition: none;
+	}
 	color: $color-text-active;
 
 	&.mode-shortcode {
@@ -159,6 +163,10 @@
 				content: '\f140';
 				font-size: 1.5em;
 				transition: transform 0.2s ease-in-out;
+
+				@media (prefers-reduced-motion: reduce) {
+					transition: none;
+				}
 			}
 		}
 

@@ -57,24 +57,27 @@ class PlacementRepository {
 	/**
 	 * Get all Placements.
 	 *
-	 * @param string[] $post_status
-	 * @param bool     $process_data
-	 * @param bool     $only_ids
+	 * @param string[]   $post_status
+	 * @param bool       $process_data
+	 * @param bool       $only_ids
+	 * @param int[]|null $ids_override Skips the ID query entirely and uses this list instead.
 	 *
 	 * @return array Array of processed Placement objects.
 	 */
-	public function get_all( array $post_status = [ 'any' ], bool $process_data = true, bool $only_ids = false ): array {
+	public function get_all( array $post_status = [ 'any' ], bool $process_data = true, bool $only_ids = false, ?array $ids_override = null ): array {
 		if ( $process_data && $only_ids ) {
 			$process_data = false;
 		}
-		$posts = get_posts( [
-			'post_type'      => Constants::POST_TYPE_PLACEMENT,
-			'post_status'    => $post_status,
-			'posts_per_page' => -1,
-			'fields'         => 'ids',
-			'no_found_rows'  => true,
-			'cache_results'  => false,
-		] );
+		$posts = $ids_override ?? get_posts(
+			[
+				'post_type'      => Constants::POST_TYPE_PLACEMENT,
+				'post_status'    => $post_status,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'cache_results'  => false,
+			]
+		);
 
 		if ( empty( $posts ) ) {
 			return [];
@@ -152,7 +155,10 @@ class PlacementRepository {
 		foreach ( $placements as $placement ) {
 			if ( $placement instanceof Placement ) {
 				/* translators: %d is the ad id */
-				$options[] = [ 'value' => 'placement_' . $placement->get_id(), 'label' => $placement->get_title() ?: sprintf( __( 'Placement #%d', 'adpresso' ), $placement->get_id() ) ];
+				$options[] = [
+					'value' => 'placement_' . $placement->get_id(),
+					'label' => $placement->get_title() ?: sprintf( __( 'Placement #%d', 'adpresso' ), $placement->get_id() ),
+				];
 			}
 		}
 		return $options;
@@ -164,12 +170,14 @@ class PlacementRepository {
 	 * @return array
 	 */
 	public function get_all_basic(): array {
-		$placements = get_posts( [
-			'post_type'   => Constants::POST_TYPE_PLACEMENT,
-			'post_status' => 'publish',
-			'numberposts' => -1,
-			'fields'      => 'ids',
-		] );
+		$placements = get_posts(
+			[
+				'post_type'   => Constants::POST_TYPE_PLACEMENT,
+				'post_status' => 'publish',
+				'numberposts' => -1,
+				'fields'      => 'ids',
+			]
+		);
 		if ( empty( $placements ) ) {
 			return [];
 		}
@@ -198,21 +206,23 @@ class PlacementRepository {
 	 * @return Placement[] Array of Placement objects that match the specified types.
 	 */
 	public function get_by_type( string|array $types, bool $process_data = true ): array {
-		$query = new WP_Query( [
-			'post_type'      => Constants::POST_TYPE_PLACEMENT,
-			'post_status'    => 'publish',
-			'posts_per_page' => -1,
-			'fields'         => 'ids',
-			'no_found_rows'  => true,
-			'cache_results'  => false,
-			'meta_query'     => [
-				[
-					'key'     => Constants::META_PREFIX . 'placement_type',
-					'value'   => $types,
-					'compare' => 'IN',
+		$query = new WP_Query(
+			[
+				'post_type'      => Constants::POST_TYPE_PLACEMENT,
+				'post_status'    => 'publish',
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'cache_results'  => false,
+				'meta_query'     => [
+					[
+						'key'     => Constants::META_PREFIX . 'placement_type',
+						'value'   => $types,
+						'compare' => 'IN',
+					],
 				],
-			],
-		] );
+			]
+		);
 
 		if ( empty( $query->posts ) ) {
 			return [];
@@ -235,18 +245,22 @@ class PlacementRepository {
 	 * @return array
 	 */
 	public function get_by_using_item( int $item_id, string $type = 'ad', array $post_status = [ 'any' ], bool $process_data = true, bool $only_ids = false ): array {
-		$query = new WP_Query( [
-			'post_type'      => 'adpresso_placement',
-			'post_status'    => $post_status,
-			'posts_per_page' => -1,
-			'meta_query'     => [
-				[
-					'key'   => 'adpresso_placement_item_id',
-					'value' => (string) $item_id,
+		$query = new WP_Query(
+			[
+				'post_type'      => 'adpresso_placement',
+				'post_status'    => $post_status,
+				'posts_per_page' => -1,
+				'no_found_rows'  => true,
+				'cache_results'  => false,
+				'meta_query'     => [
+					[
+						'key'   => 'adpresso_placement_item_id',
+						'value' => (string) $item_id,
+					],
 				],
-			],
-			'fields'         => 'ids',
-		] );
+				'fields'         => 'ids',
+			]
+		);
 
 		$placement_ids = $query->posts;
 
@@ -265,6 +279,62 @@ class PlacementRepository {
 
 		// Removes null values from the array.
 		return array_filter( $placements );
+	}
+
+	/**
+	 * Bulk version of get_by_using_item() - one query for every item ID's placements instead of one query per item.
+	 *
+	 * @param int[]  $item_ids    The item (ad) IDs to look up.
+	 * @param string $type        Unused - kept for parity with get_by_using_item().
+	 * @param array  $post_status Placement post statuses to include.
+	 *
+	 * @return array<int, Placement[]> Item ID => the Placements that reference it.
+	 */
+	public function get_used_in_map( array $item_ids, string $type = 'ad', array $post_status = [ 'any' ] ): array {
+		$item_ids = array_values( array_unique( array_filter( $item_ids ) ) );
+		if ( empty( $item_ids ) ) {
+			return [];
+		}
+
+		$query = new WP_Query(
+			[
+				'post_type'      => Constants::POST_TYPE_PLACEMENT,
+				'post_status'    => $post_status,
+				'posts_per_page' => -1,
+				'no_found_rows'  => true,
+				'cache_results'  => false,
+				'fields'         => 'ids',
+				'meta_query'     => [
+					[
+						'key'     => Constants::META_PREFIX . 'placement_item_id',
+						'value'   => array_map( 'strval', $item_ids ),
+						'compare' => 'IN',
+					],
+				],
+			]
+		);
+
+		$placement_ids = $query->posts;
+		if ( empty( $placement_ids ) ) {
+			return [];
+		}
+
+		_prime_post_caches( $placement_ids, false, true );
+
+		$wanted = array_flip( $item_ids );
+		$map    = [];
+		foreach ( $placement_ids as $post_id ) {
+			$placement = $this->get( $post_id, false );
+			if ( ! $placement ) {
+				continue;
+			}
+			$item_id = absint( $placement->get_meta( 'placement_item_id', 0 ) );
+			if ( isset( $wanted[ $item_id ] ) ) {
+				$map[ $item_id ][] = $placement;
+			}
+		}
+
+		return $map;
 	}
 
 	/**

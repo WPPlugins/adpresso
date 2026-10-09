@@ -99,16 +99,16 @@ class AssignmentController {
 		$group_repository     = adpresso_get_group_repository();
 		$placement_repository = adpresso_get_placement_repository();
 
-		// 1. Get all available groups
+		// Get all available groups
 		$all_groups = $group_repository->get_all();
 
-		// 2. Get the IDs of groups this ad is assigned to
+		// Get the IDs of groups this ad is assigned to
 		$assigned_group_ids = [];
 		if ( $ad_id > 0 ) {
 			$assigned_group_ids = $group_repository->find_by_contained_ad( $ad_id, [], true );
 		}
 
-		// 3. Prepare the group array for the response, adding the 'is_assigned_to_ad' flag.
+		// Prepare the group array for the response, adding the 'is_assigned_to_ad' flag.
 		$groups_response = [];
 		foreach ( $all_groups as $group ) {
 			$groups_response[] = [
@@ -120,7 +120,7 @@ class AssignmentController {
 			];
 		}
 
-		// 4. Sort the groups: assigned groups first, then alphabetically by title
+		// Sort the groups: assigned groups first, then alphabetically by title
 		usort( $groups_response, function( $a, $b ) {
 			if ( $a['is_assigned_to_ad'] !== $b['is_assigned_to_ad'] ) {
 				return $b['is_assigned_to_ad'] <=> $a['is_assigned_to_ad']; // true (1) comes before false (0)
@@ -129,7 +129,7 @@ class AssignmentController {
 			return strcasecmp( $a['title'], $b['title'] ); // Secondary sort by title
 		} );
 
-		// 5. Get the placement IDs for the singular ad context
+		// Get the placement IDs for the singular ad context
 		$start                  = microtime( true );
 		$placements             = $placement_repository->get_all( [ 'any' ], false );
 		$assigned_placement_ids = [];

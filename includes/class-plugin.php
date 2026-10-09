@@ -5,6 +5,8 @@ namespace AdPresso;
 use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Admin\Admin_Menu;
 use AdPresso\Admin\AdminNotices;
+use AdPresso\Admin\AuthorGuard;
+use AdPresso\Admin\ClassicEditorRedirect;
 use AdPresso\Admin\UninstallWarning;
 use AdPresso\Admin\Ajax\DebugTokenAjaxHandler;
 use AdPresso\Admin\Ajax\GlobalGatesAjaxHandler;
@@ -57,6 +59,7 @@ use AdPresso\Fields\PlacementFieldRegistry;
 use AdPresso\Frontend\Adminbar_Handler;
 use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Frontend\Injector;
+use AdPresso\Pipeline\CacheGeneration;
 use AdPresso\Groups\GroupRepository;
 use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Groups\Registrar;
@@ -129,6 +132,7 @@ class Plugin {
 		add_action( 'wp', [ $this, 'gather_context' ], 0 );
 		$this->load_repositories();
 		$this->register_entities();
+		$this->hook( AuthorGuard::class );
 
 		// Load Module Manager first to guarantee that we can use all the hooks and filters.
 		require_once ADPRESSO_ABSPATH . 'modules/loader.php';
@@ -144,6 +148,8 @@ class Plugin {
 		}
 		// must run during REST requests too
 		$this->hook( MediaIntegration::class );
+		// Invalidates the pipeline snapshot cache.
+		$this->hook( CacheGeneration::class );
 		ModuleManager::register_all_ui();
 		$this->hook( AdInserterBlock::class );
 
@@ -176,6 +182,7 @@ class Plugin {
 	protected function load_admin_integration(): void {
 		// Admin functionality
 		$this->hook( Admin_Menu::class, true );
+		$this->hook( ClassicEditorRedirect::class );
 		$this->hook( Placement_Metaboxes_Orchestrator::class );
 		$this->hook( Group_Metaboxes_Orchestrator::class );
 		$this->hook( Ad_Metaboxes_Orchestrator::class );

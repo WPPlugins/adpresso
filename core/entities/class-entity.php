@@ -44,6 +44,9 @@ abstract class Entity {
 	/** @var string|null Raw JSON string of the conditions to evaluate. */
 	public ?string $conditions_json = null;
 
+	/** @var string|null The conditions for the browser, backend conditions already resolved (ConditionEvaluator::resolve_tree()). */
+	protected ?string $frontend_conditions_json = null;
+
 	protected bool $is_virtual = false;
 
 	protected array $virtual_data = [];
@@ -118,15 +121,6 @@ abstract class Entity {
 	 */
 	public function mark_as_rendered(): void {
 
-	}
-
-	/**
-	 * Returns the edit link of the placement.
-	 *
-	 * @return string
-	 */
-	public function get_edit_link(): string {
-		return sprintf( 'admin.php?page=adpresso-list-tables&tab=%s&action=edit&entity_type=%s&entity_id=%s', $this->get_id(), 'placements', 'placements' );
 	}
 
 	/**
@@ -315,6 +309,7 @@ abstract class Entity {
 		$this->skip_reason             = null;
 		$this->requires_frontend_logic = false;
 		$this->frontend_config_data    = [];
+		$this->frontend_conditions_json = null;
 
 		if ( ! $this->is_virtual && $this->post ) {
 			if ( $this->post->post_status !== 'publish' && ! is_preview() ) {
@@ -333,10 +328,27 @@ abstract class Entity {
 		$conditions_met = $evaluator->evaluate_tree( $this->conditions_json, $this->get_id() );
 		$conditions_met = apply_filters( 'adpresso_placement_backend_conditions_met', $conditions_met, $this, $context_info );
 		if ( ! $conditions_met ) {
+			// Read before resolve_tree(), which evaluates every leaf and would overwrite the reason.
 			$this->is_backend_valid  = false;
 			$this->skip_reason       = __( 'Backend conditions not met', 'adpresso' ) . ': ' . $evaluator->get_reason();
 			$this->backend_processed = true;
+			return;
 		}
+
+		// Only for an entity that can still show: the browser gets the tree with the backend results filled in.
+		$this->frontend_conditions_json = ConditionHelper::tree_contains_frontend_conditions( $this->conditions_json )
+			? $evaluator->resolve_tree( $this->conditions_json )
+			: null;
+	}
+
+	/**
+	 * The conditions tree to send to the browser: backend conditions replaced by their result,
+	 * so an OR with a frontend condition isn't always true there.
+	 *
+	 * @return string|null
+	 */
+	public function get_frontend_conditions_json(): ?string {
+		return $this->frontend_conditions_json ?? $this->conditions_json;
 	}
 
 	/**

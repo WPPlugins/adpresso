@@ -1,5 +1,6 @@
 import {useState, useEffect} from '@wordpress/element';
 import {__, _x} from '@wordpress/i18n';
+import {speak} from '@wordpress/a11y';
 import {Spinner} from '@wordpress/components';
 import PositioningField from '../../../design/form-fields/PositioningField';
 import Toggle from '../../../design/components/Toggle';
@@ -36,9 +37,9 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 		fetchData();
 	}, [editingEntityId, entityType, setModalTitle] );
 
-	// -------------------------------------------------------------------------
+	//----------------------------------------------------------------------
 	// Mock the field object from our PHP structure.
-	// -------------------------------------------------------------------------
+	//----------------------------------------------------------------------
 	const positioningFieldMock = {
 		id:                  'shortcode_alignment',
 		label:               __( 'Positioning & Layout', 'adpresso' ),
@@ -70,9 +71,7 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 		}
 	};
 
-	// -------------------------------------------------------------------------
-	// 2. Shortcode Live-Generation
-	// -------------------------------------------------------------------------
+	// Shortcode Live-Generation
 	let shortcode = `[adpresso_${typeSingular} id="${editingEntityId}"`;
 	if ( alignment !== 'none' ) {
 		shortcode += ` align="${alignment}"`;
@@ -85,6 +84,7 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 	const handleCopy = () => {
 		navigator.clipboard.writeText( shortcode );
 		setCopied( true );
+		speak( __( 'Shortcode copied to clipboard.', 'adpresso' ) );
 		setTimeout( () => setCopied( false ), 2000 );
 	};
 

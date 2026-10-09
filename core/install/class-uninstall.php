@@ -9,6 +9,7 @@
 namespace AdPresso\Installation;
 
 use AdPresso\Admin\MediaIntegration;
+use AdPresso\Pro\Installation\CapabilityManager;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -114,6 +115,11 @@ class Uninstall {
 		// This check applies regardless of either "keep" toggle below.
 		if ( $this->sibling_plugin_is_active() ) {
 			return;
+		}
+
+		// Role capabilities are not "data" - they go regardless of the toggles below.
+		if ( class_exists( CapabilityManager::class ) ) {
+			CapabilityManager::remove_capabilities();
 		}
 
 		// Independent toggles - a user can keep ad setup data but still want media cleaned up, or the other way round.

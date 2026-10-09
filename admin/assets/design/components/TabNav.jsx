@@ -1,4 +1,5 @@
 import React from 'react';
+import {__} from '@wordpress/i18n';
 import '../scss/_tab-nav.scss';
 
 /**
@@ -13,7 +14,7 @@ const TabNav = ({ options, value, onChange, className = '' }) => {
 		<div
 			className={`adpresso-tab-nav ${className}`}
 			role="tablist"
-			aria-label="View Selection"
+			aria-label={__( 'View Selection', 'adpresso' )}
 		>
 			{options.map((option) => {
 				const isActive = value === option.key;
@@ -24,7 +25,6 @@ const TabNav = ({ options, value, onChange, className = '' }) => {
 						type="button"
 						role="tab"
 						aria-selected={isActive}
-						aria-controls={`panel-${option.key}`} // Optional for A11y
 						id={`tab-${option.key}`}
 
 						className={`adpresso-tab-nav__item ${isActive ? 'is-active' : ''}`}

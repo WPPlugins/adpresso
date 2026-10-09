@@ -29,7 +29,7 @@ class ListTableViewScreen extends Screen {
 
 	/**
 	 * Get the order for the menu item.
-	 * We can place it right after the Dashboard.
+	 * We place it right after the Dashboard.
 	 */
 	public function get_order(): int {
 		return 20;
@@ -52,7 +52,7 @@ class ListTableViewScreen extends Screen {
 			null,
 			__( 'Ads, Groups & Placements', 'adpresso' ),
 			__( 'List View', 'adpresso' ),
-			'manage_options',
+			adpresso_get_capability( 'edit_ad' ),
 			$this->get_id(),
 			[ $this, 'render' ]
 		);
@@ -78,12 +78,6 @@ class ListTableViewScreen extends Screen {
 	 */
 	public function enqueue_assets( WP_Screen $current_screen = null ): void {
 		// We need the hook from add_submenu_page to check if we are on the correct page.
-		// A common pattern is to store the hook in a property when register_screen is called.
-		// For this example, we'll construct the expected hook suffix.
-		// 'toplevel_page_' is for main menu items, 'adpresso_' for sub-menu items.
-		// The actual hook is often 'admin_page_adpresso-list-tables'.
-		// A robust check is recommended.
-
 		if ( ! $current_screen ) {
 			return;
 		}
@@ -98,7 +92,7 @@ class ListTableViewScreen extends Screen {
 			return;
 		}
 
-		// 1. Get asset manifest from build process
+		// Get asset manifest from build process
 		$script_asset_path = ADPRESSO_ABSPATH . 'admin/assets/app/build/index.asset.php';
 		if ( ! file_exists( $script_asset_path ) ) {
 			wp_die( 'AdPresso React App Error: You need to run `npm run build`. Asset file not found.' );
@@ -110,7 +104,7 @@ class ListTableViewScreen extends Screen {
 		wp_enqueue_code_editor( [ 'type' => 'text/html' ] );
 		wp_enqueue_editor();
 
-		// 2. Enqueue the main React app script
+		// Enqueue the main React app script
 		$script_handle = 'adpresso-react-app';
 		wp_enqueue_script(
 			$script_handle,
@@ -125,7 +119,7 @@ class ListTableViewScreen extends Screen {
 			'adpresso'
 		);
 
-		// 3. Enqueue the app's CSS
+		// Enqueue the app's CSS
 		wp_enqueue_style(
 			$script_handle,
 			ADPRESSO_BASE_URL . 'admin/assets/app/build/index.css',
@@ -142,17 +136,17 @@ class ListTableViewScreen extends Screen {
 			//				'upgradeUrl' => function_exists('adpresso_fs') ? adpresso_fs()->get_upgrade_url() : 'https://wpadpresso.com/pricing',
 			'dateFormat'    => get_option( 'date_format' ),
 			'timeFormat'    => get_option( 'time_format' ),
-			'isPro'         => adpresso_fs()->can_use_premium_code(),
+			'isPro'         => Util::is_pro_active(),
 			'pricingUrl'    => adpresso_fs()->get_upgrade_url(),
 			'upgradeUrl'    => admin_url( 'admin.php?page=adpresso-pricing' ),
 			'homeUrl' => home_url(),
 			'docsUrlScriptLifecycle' => Constants::DOCS_URL_SCRIPT_LIFECYCLE,
 			'frontendPrefix' => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
 		];
-		if ( adpresso_fs()->can_use_premium_code() ) {
+		if ( Util::is_pro_active() ) {
 			$admin_data['linkbase'] = Settings::get_setting('linkbase', Constants::LINK_MASKING_LINKBASE);
 		}
-		// 4. Localize all necessary data for the React app
+		// Localize all necessary data for the React app
 		wp_localize_script(
 			$script_handle,
 			'adpressoAdminData',
@@ -517,9 +511,10 @@ class ListTableViewScreen extends Screen {
 		];
 
 		return [
-			'columns'      => apply_filters( 'adpresso_list_table_columns', $columns ),
-			'filters'      => apply_filters( 'adpresso_list_table_filters', $filters ),
-			'bulk_actions' => apply_filters( 'adpresso_list_table_bulk_actions', $bulk_actions ),
+			'columns'           => apply_filters( 'adpresso_list_table_columns', $columns ),
+			'filters'           => apply_filters( 'adpresso_list_table_filters', $filters ),
+			'bulk_actions'      => apply_filters( 'adpresso_list_table_bulk_actions', $bulk_actions ),
+			'clipboard_enabled' => defined( 'ADPRESSO_CLIPBOARD_TOOLS' ) && ADPRESSO_CLIPBOARD_TOOLS === true,
 		];
 	}
 }

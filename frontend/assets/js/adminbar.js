@@ -19,7 +19,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		return;
 	}
 
-	// --- Helper Functions ---
+	// Helper Functions ---
 	const el = ( tag, className = '', text = '' ) => {
 		const element = document.createElement( tag );
 		if ( className ) {
@@ -85,9 +85,10 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			lines.push( `   was not called on this page.` );
 		} else if ( exec.status === 'success' || status === 'rendered' ) {
 			lines.push( `✅ Status: Success (${exec.output_mode || 'SSR'})` );
-			if ( exec.output_mode === 'js' && exec.js_reasons && exec.js_reasons.length ) {
+			if ( exec.output_mode === 'js' ) {
 				lines.push( `🧩 Why JS?` );
-				exec.js_reasons.forEach( reason => lines.push( `   - ${reason}` ) );
+				const reasons = exec.js_reasons && exec.js_reasons.length ? exec.js_reasons : [ 'No specific reason recorded (forced by a custom filter or an unlisted source).' ];
+				reasons.forEach( reason => lines.push( `   - ${reason}` ) );
 			}
 		} else if ( status === 'fallback' ) {
 			lines.push( `⚠️ FALLBACK: Primary item failed. Using fallback.` );
@@ -168,13 +169,13 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		return null;
 	};
 
-	// --- Render Components ---
+	// Render Components ---
 	const renderHeader = ( entry, li ) => {
 		const header = el( 'div', 'adpresso-debug-header' );
 		const virtual = !entry.db_id;
 		const exec = entry.execution || {};
 
-		// 1. ID & Title
+		// ID & Title
 		if ( virtual ) {
 			header.append( el( 'span', 'adpresso-id', `#Virtual` ) );
 		} else {
@@ -182,7 +183,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			header.append( el( 'span', 'adpresso-title', entry.title || '(No Title)' ) );
 		}
 
-		// 2. Badges
+		// Badges
 		const hookFired = hasHookFired( entry );
 		const reasonBadge = getReasonBadgeData( exec.status, entry.payload?.skip_reason || exec.skip_reason, hookFired );
 		if ( reasonBadge ) {
@@ -214,8 +215,9 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			const mode = exec.output_mode.toUpperCase();
 			header.append( el( 'span', `adpresso-badge is-${exec.output_mode}`, mode ) );
 
-			if ( exec.output_mode === 'js' && exec.js_reasons && exec.js_reasons.length ) {
-				const reasonsTooltip = `Why JS?\n${exec.js_reasons.map( r => `- ${r}` ).join( '\n' )}`;
+			if ( exec.output_mode === 'js' ) {
+				const reasons = exec.js_reasons && exec.js_reasons.length ? exec.js_reasons : [ 'No specific reason recorded (forced by a custom filter or an unlisted source).' ];
+				const reasonsTooltip = `Why JS?\n${reasons.map( r => `- ${r}` ).join( '\n' )}`;
 				const reasonsIcon = icon( 'dashicons-info-outline', reasonsTooltip );
 				reasonsIcon.classList.add( 'adpresso-js-reasons-icon' );
 				header.append( reasonsIcon );
@@ -225,7 +227,6 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		// C. Trigger Badge (Shortcode/Block)
 		if ( exec.trigger && !['ssr', 'unknown'].includes( exec.trigger ) ) {
 			let triggerLabel = exec.trigger.replace( 'manual_', '' );
-			// Klasse is-trigger hinzugefügt für besseres Styling
 			header.append( el( 'span', `adpresso-badge is-trigger`, triggerLabel ) );
 		}
 
@@ -422,7 +423,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		}
 	};
 
-	// --- Execution ---
+	// Execution ---
 	const renderSearch = () => {
 		const debugMenuRoot = document.querySelector( '#wp-admin-bar-adpresso-debug' );
 		const parentList = debugMenuRoot ? debugMenuRoot.querySelector( '.ab-submenu' ) : null;
@@ -605,7 +606,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 			}
 		} );
 
-		// 2. Ad Status Updates (Validation, conditions, selection)
+		// Ad Status Updates (Validation, conditions, selection)
 		w.AdPresso.events.on( 'adpresso:debugAdStatusUpdate', ( e ) => {
 			const {placementId, adId, statusSuffix, reason} = e.detail;
 
@@ -679,7 +680,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	// Start Listening
 	initLiveListeners();
 
-	// --- Toggles ---
+	// Toggles ---
 	const highlightBtn = document.getElementById( 'wp-admin-bar-adpresso-debug-highlight-toggle' );
 	if ( highlightBtn ) {
 		highlightBtn.onclick = ( e ) => {
@@ -692,7 +693,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		};
 	}
 
-	// 2. Show Unused
+	// Show Unused
 	const toggleUnusedBtn = document.getElementById( 'wp-admin-bar-adpresso-debug-toggle-placements' );
 	const listContainer = document.getElementById( 'wp-admin-bar-adpresso-debug-default' );
 

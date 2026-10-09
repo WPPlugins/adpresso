@@ -2,6 +2,7 @@
 
 namespace AdPresso\Core\Tools\Importers;
 
+use AdPresso\Admin\AuthorGuard;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\ParamsHandler;
@@ -39,6 +40,9 @@ class AdvancedAdsImporter extends AbstractImporter {
 	 * @var array
 	 */
 	private array $placement_map = [];
+
+	/** @var int Entries whose A2 author outranked the importing user and were reassigned to them. */
+	private int $reassigned_count = 0;
 
 	public function get_id(): string {
 		return 'advanced_ads';
@@ -147,8 +151,9 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 	public function import(): array {
 		$this->ensure_advanced_ads_registered();
-		$this->session_key = $this->generate_session_key();
-		$this->id_map      = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
+		$this->session_key      = $this->generate_session_key();
+		$this->id_map           = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
+		$this->reassigned_count = 0;
 
 		$this->preload_id_map();
 
@@ -215,6 +220,22 @@ class AdvancedAdsImporter extends AbstractImporter {
 					'slug'    => 'import_settings_skipped',
 				];
 			}
+			if ( $this->reassigned_count > 0 ) {
+				$messages[] = [
+					'type'    => 'warning',
+					'message' => sprintf(
+						/* translators: %d is the number of imported entries */
+						_n(
+							'%d entry was assigned to you because its original author has more rights than you - its raw ad code stays filtered until such a user saves it again.',
+							'%d entries were assigned to you because their original authors have more rights than you - their raw ad code stays filtered until such a user saves them again.',
+							$this->reassigned_count,
+							'adpresso'
+						),
+						$this->reassigned_count
+					),
+					'slug'    => 'import_authors_reassigned',
+				];
+			}
 
 			return $messages;
 		}
@@ -226,6 +247,15 @@ class AdvancedAdsImporter extends AbstractImporter {
 				'slug'    => 'import_skipped_nothing_new',
 			]
 		];
+	}
+
+	private function author_for_import( int $original_author ): int {
+		if ( AuthorGuard::can_assign_to( $original_author ) ) {
+			return $original_author;
+		}
+		$this->reassigned_count++;
+
+		return get_current_user_id();
 	}
 
 	private function log_import_session( string $summary_message ): void {
@@ -266,7 +296,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 				'post_title'    => $post->post_title,
 				'post_content'  => $post->post_content,
 				'post_type'     => Constants::POST_TYPE_AD,
-				'post_author'   => $post->post_author,
+				'post_author'   => $this->author_for_import( (int) $post->post_author ),
 				'post_status'   => $keep_status ? $post->post_status : 'draft',
 				'post_date'     => $post->post_date,
 				'post_modified' => $post->post_modified,
@@ -637,12 +667,12 @@ class AdvancedAdsImporter extends AbstractImporter {
 					$ap_type = 'post_type';
 					break;
 
-				case 'postids': // FIX: Das ist der exakte A2 Slug für spezifische Seiten/Posts
+				case 'postids':
 					$ap_type = 'post';
 					break;
 
 				case 'device_width':
-				case 'loggedin': // Falls AdPresso dafür noch keine Condition hat
+				case 'loggedin':
 					continue 2;
 
 				default:
@@ -734,7 +764,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 					$grid_opt    = new ParamsHandler( $a2_options_raw['options']['grid'] ?? [] );
 					$refresh_opt = new ParamsHandler( $a2_options_raw['options']['refresh'] ?? [] );
 
-					// --- Type & Random Mapping ---
+					// Type & Random Mapping ---
 					$a2_type   = $opt->getString( 'type', 'default' );
 					$ap_output = 'default'; // Sequence in AdPresso
 					$ap_random = 1;
@@ -749,14 +779,14 @@ class AdvancedAdsImporter extends AbstractImporter {
 					update_post_meta( $new_group_id, Constants::META_PREFIX . 'output', $ap_output );
 					update_post_meta( $new_group_id, Constants::META_PREFIX . 'random', $ap_random );
 
-					// --- Visible Ads ---
+					// Visible Ads ---
 					$ad_count = $a2_options_raw['ad_count'] ?? 1;
 					if ( $ad_count === 'all' ) {
 						$ad_count = 999;
 					}
 					update_post_meta( $new_group_id, Constants::META_PREFIX . 'visible_ads', (int) $ad_count );
 
-					// --- Grid Settings ---
+					// Grid Settings ---
 					if ( isset( $a2_options_raw['options']['grid'] ) ) {
 						$columns = $grid_opt->getInt( 'columns' );
 						if ( $columns > 0 ) {
@@ -779,7 +809,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 						}
 					}
 
-					// --- Refresh Interval ---
+					// Refresh Interval ---
 					$refresh_interval = $refresh_opt->getInt( 'interval' );
 					if ( $refresh_interval > 0 ) {
 						update_post_meta( $new_group_id, Constants::META_PREFIX . 'refresh', 1 );
@@ -788,10 +818,10 @@ class AdvancedAdsImporter extends AbstractImporter {
 						update_post_meta( $new_group_id, Constants::META_PREFIX . 'refresh', 0 );
 					}
 
-					// --- Ad Weights assignments ---
+					// Ad Weights assignments ---
 					$ad_weights = $a2_options_raw['ad_weights'] ?? [];
 
-					// --- Second way: Check for ad group assignments in postmeta ---
+					// Second way: Check for ad group assignments in postmeta ---
 					if ( empty( $ad_weights ) ) {
 						$ad_weights_global = get_option( 'advads-ad-weights', [] );
 						if ( is_array( $ad_weights_global ) && isset( $ad_weights_global[ $term->term_id ] ) ) {
@@ -799,7 +829,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 						}
 					}
 
-					// --- Third way: Check for ads with the group ID in meta ---
+					// Third way: Check for ads with the group ID in meta ---
 					if ( empty( $ad_weights ) ) {
 						$ads_in_group = get_posts( [
 							'post_type'      => 'advanced_ads',
@@ -870,7 +900,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 				'post_title'    => $post->post_title,
 				'post_status'   => $keep_status ? $post->post_status : 'draft',
 				'post_type'     => Constants::POST_TYPE_PLACEMENT,
-				'post_author'   => $post->post_author,
+				'post_author'   => $this->author_for_import( (int) $post->post_author ),
 				'post_date'     => $post->post_date,
 				'post_modified' => $post->post_modified,
 			];
@@ -920,7 +950,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 						update_post_meta( $new_placement_id, Constants::META_PREFIX . 'conditions', wp_slash( $conditions_json ) );
 					}
 
-					// --- Layout & Margin ---
+					// Layout & Margin ---
 					$margins = $opt->getArray( 'margin', 'intval' );
 					$a2_pos  = $opt->getString( 'placement_position', 'none' );
 
@@ -1056,8 +1086,6 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 		// Activate Ads Logik (inkl. A2 PRO Post-Type Blockierung & Global Disable)
 		$disabled_ads    = $a2_gen->getArray( 'disabled-ads' );
-
-		// AdPresso erwartet zwingend ein assoziatives Array mit "1" oder "0"
 		$ap_activate_ads = [
 			'all_ads'           => '1',
 			'posts'             => '1',
@@ -1070,7 +1098,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 			'archive'           => '1',
 			'custom_post_types' => '1',
 			'feeds_api'         => '1',
-			'rss'               => '0', // AdPresso Default ist hier 0
+			'rss'               => '0',
 			'rest'              => '1',
 		];
 

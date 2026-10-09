@@ -1,7 +1,8 @@
-(function ( AdPresso ) {
+(function ( AdPresso, config ) {
 	'use strict';
 
 	const trackedImpressions = new Set();
+	const trackedAttr = `data-${config?.prefix || 'adpresso'}-tracked`;
 
 	function handleAdRendered( event ) {
 		const {adElement, adId, groupId, placementId} = event.detail;
@@ -12,14 +13,12 @@
 
 		const trackKey = `${placementId}-${adId}`;
 
-		if ( trackedImpressions.has( trackKey ) || adElement.hasAttribute('data-adpresso-tracked') ) {
+		if ( trackedImpressions.has( trackKey ) || adElement.hasAttribute( trackedAttr ) ) {
 			return;
 		}
 
 		trackedImpressions.add( trackKey );
-		adElement.setAttribute('data-adpresso-tracked', 'true');
-
-		console.log( 'AdPresso: Standard Impression counted for Ad', adId );
+		adElement.setAttribute( trackedAttr, 'true' );
 
 		AdPresso.tracking.pushEvent({
 			type: 'impression',
@@ -31,4 +30,4 @@
 
 	AdPresso.events.on( 'adpresso:adRendered', handleAdRendered );
 
-})( window.AdPresso );
+})( window.AdPresso, window.adpressoTrackingConfig );

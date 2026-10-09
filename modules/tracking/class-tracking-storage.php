@@ -32,7 +32,7 @@ class TrackingStorage {
 	 * Groups a batch of impression/click events and writes them with a single multi-row upsert
 	 *
 	 * @param array  $events        Raw event objects from the client.
-	 * @param bool   $is_premium    can_use_premium_code()
+	 * @param bool   $is_premium    Util::is_pro_active()
 	 * @param string $ip_hash_salt  Salt for the click log's IP hash.
 	 *
 	 * @return bool True on success (including "nothing to do"). False only when the primary stats upsert itself fails
@@ -73,9 +73,9 @@ class TrackingStorage {
 				continue;
 			}
 
-			$placement_id = absint( $event['placementId'] ?? 0 );
-			$group_id     = absint( $event['groupId'] ?? 0 );
-			$ad_id        = absint( $event['adId'] ?? 0 );
+			$placement_id = self::to_id( $event['placementId'] ?? 0 );
+			$group_id     = self::to_id( $event['groupId'] ?? 0 );
+			$ad_id        = self::to_id( $event['adId'] ?? 0 );
 
 			if ( 0 === $ad_id ) {
 				continue;
@@ -181,9 +181,9 @@ class TrackingStorage {
 			$table_name,
 			[
 				'timestamp_utc' => $timestamp_utc,
-				'placement_id'  => absint( $event['placementId'] ?? 0 ),
-				'group_id'      => absint( $event['groupId'] ?? 0 ),
-				'ad_id'         => absint( $event['adId'] ?? 0 ),
+				'placement_id'  => self::to_id( $event['placementId'] ?? 0 ),
+				'group_id'      => self::to_id( $event['groupId'] ?? 0 ),
+				'ad_id'         => self::to_id( $event['adId'] ?? 0 ),
 				'ip_hash'       => hash( 'sha256', $ip . $ip_hash_salt ),
 				'user_agent'    => $user_agent,
 				'target_url'    => $target_url,
@@ -192,6 +192,22 @@ class TrackingStorage {
 				'source'        => $source,
 			]
 		);
+	}
+
+	/**
+	 * Strict ID parsing: absint() would turn a virtual placement's uniqid ("6ab6e...") into 6
+	 * and credit the stats to an unrelated placement. Anything but plain digits counts as 0.
+	 *
+	 * @param mixed $value
+	 *
+	 * @return int
+	 */
+	private static function to_id( $value ): int {
+		if ( is_int( $value ) ) {
+			return max( 0, $value );
+		}
+
+		return is_string( $value ) && ctype_digit( $value ) ? (int) $value : 0;
 	}
 
 	/**

@@ -6,7 +6,6 @@ use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Fields\AdFieldRegistry;
 use AdPresso\Frontend\FrontendAttributes;
-use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Infrastructure\LinkHandler;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\ParamsHelper;
@@ -20,6 +19,15 @@ use AdPresso\Placements\PlacementTypeRegistry;
  * HTML ad type. Contains textarea, tinymce, and Gutenberg block editor.
  */
 class Html implements AdTypeInterface {
+
+	/** Config flag: htmlContent still has to be rendered (see render_pending_content()). */
+	public const RENDER_PENDING = 'render_pending';
+
+	/** @var array<int, true> Ads whose shortcodes are being run right now. */
+	private static array $rendering_shortcodes = [];
+
+	/** @var array<int, string> Rendered content per ad for shipped configs, once per request. */
+	private static array $rendered_for_config = [];
 
 	/**
 	 * Get the ID of the ad type.
@@ -83,33 +91,44 @@ class Html implements AdTypeInterface {
 	 * @return string HTML output.
 	 */
 	public function output( ?Ad $ad, array $context ): string {
-		if ( ! $ad ) {
+		if ( ! $ad || isset( self::$rendering_shortcodes[ (int) $ad->get_id() ] ) ) {
 			return '';
 		}
 
+		$processed_content = $this->render_content( $ad );
+		$custom_ad_code    = Util::get_custom_code( $ad, 'custom_ad_code' );
+
+		if ( ! empty( $context['is_raw_output'] ) ) {
+			// Same %link% resolution as the JS path (resolveLinkPlaceholders), just without the item container.
+			return apply_filters( 'adpresso.output.ad.wrapper', LinkHandler::resolve_placeholders( $ad, $processed_content, $context ) . $custom_ad_code, $this );
+		}
+
+		$item_attributes = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
+		$wrapped_content = LinkHandler::wrap( $ad, $processed_content, $item_attributes, ! empty( $context['is_inline_output'] ), $context );
+		$content         = $wrapped_content . $custom_ad_code;
+
+		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
+	}
+
+	/**
+	 * The ad content after kses, PHP, blocks and shortcodes. Shared by SSR (also raw output) and the JS/headless config.
+	 *
+	 * @param Ad $ad
+	 *
+	 * @return string
+	 */
+	protected function render_content( Ad $ad ): string {
 		$processed_content     = $ad->get_content();
-		$custom_ad_code        = (string) $ad->get_meta( 'custom_ad_code', '' );
 		$author_can_unfiltered = Util::can_author_unfiltered_html( $ad->get_post() );
 
 		if ( ! $author_can_unfiltered ) {
 			$processed_content = wp_kses_post( $processed_content );
-			$custom_ad_code    = wp_kses_post( $custom_ad_code );
 		}
-
-		if ( ! empty( $context['is_raw_output'] ) ) {
-			return apply_filters( 'adpresso.output.ad.wrapper', $processed_content . $custom_ad_code, $this );
-		}
-
-		// Fetch the item attributes.
-		$item_attributes = FrontendAttributes::get_standard_item_attributes( $ad, $this->get_id(), $context );
-		$enable_php      = (bool) $ad->get_meta( 'enable_php', false );
 
 		// PHP is enabled for this ad specifically and in general from the constant.
-		if ( $enable_php &&
-		     ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true )
-		) {
-			// Only allow PHP for authors that can use unfiltered HTML.
-			if ( $author_can_unfiltered ) {
+		if ( $this->php_enabled( $ad ) ) {
+			// Only for authors that can use unfiltered HTML and hold the PHP capability.
+			if ( $author_can_unfiltered && author_can( $ad->get_post(), adpresso_get_capability( 'allow_php_execution' ) ) ) {
 				ob_start();
 				// phpcs:ignore Squiz.PHP.Eval.Discouraged - Explicitly allowed from an admin for this ad.
 				eval( '?>' . $processed_content );
@@ -129,34 +148,94 @@ class Html implements AdTypeInterface {
 		// Process shortcodes.
 		$allow_shortcodes = apply_filters( 'adpresso_html_ad_allow_shortcodes', true, $ad );
 		if ( $allow_shortcodes ) {
-			$processed_content = $this->do_shortcode_safe( $processed_content );
+			$processed_content = $this->do_shortcode_safe( $processed_content, (int) $ad->get_id() );
 		}
 
-		$wrapped_content = LinkHandler::wrap( $ad, $processed_content, $item_attributes, ! empty( $context['is_inline_output'] ) );
-		$content         = $wrapped_content . $custom_ad_code;
-
-		return apply_filters( 'adpresso.output.ad.wrapper', $content, $this );
+		return $processed_content;
 	}
 
 	/**
-	 * Processes do_shortcode safe by removing the ad shortcodes temporarily to prevent unfinite loops.
+	 * Renders every pending HTML ad config (see get_frontend_config()) anywhere in $data. Call right before
+	 * a config leaves PHP (JS localize, headless API); each ad is rendered at most once per request.
+	 *
+	 * @param array $data
+	 *
+	 * @return array
+	 */
+	public static function render_pending_content( array $data ): array {
+		foreach ( $data as $key => $value ) {
+			if ( is_array( $value ) ) {
+				$data[ $key ] = self::render_pending_content( $value );
+			}
+		}
+
+		if ( empty( $data[ self::RENDER_PENDING ] ) ) {
+			return $data;
+		}
+		unset( $data[ self::RENDER_PENDING ] );
+
+		$ad_id = (int) ( $data['adId'] ?? 0 );
+		if ( ! isset( self::$rendered_for_config[ $ad_id ] ) ) {
+			$ad = $ad_id > 0 ? adpresso_get_ad( $ad_id, false ) : null;
+
+			self::$rendered_for_config[ $ad_id ] = $ad ? trim( ( new self() )->render_content( $ad ) ) : '';
+		}
+		$data['htmlContent'] = self::$rendered_for_config[ $ad_id ];
+
+		return $data;
+	}
+
+	/**
+	 * Forgets the per-request rendered content (Runtime::reset_request_state()).
+	 *
+	 * @return void
+	 */
+	public static function reset_rendered_content(): void {
+		self::$rendered_for_config = [];
+	}
+
+	/**
+	 * @param Ad $ad
+	 *
+	 * @return bool
+	 */
+	private function php_enabled( Ad $ad ): bool {
+		return (bool) $ad->get_meta( 'enable_php', false ) && defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true;
+	}
+
+	/**
+	 * Whether the content needs render_content() beyond kses: blocks, shortcodes or enabled PHP.
+	 *
+	 * @param Ad     $ad
+	 * @param string $content Raw content.
+	 *
+	 * @return bool
+	 */
+	private function needs_rendering( Ad $ad, string $content ): bool {
+		return str_contains( $content, '[' )
+			|| ( function_exists( 'has_blocks' ) && has_blocks( $content ) )
+			|| $this->php_enabled( $ad );
+	}
+
+	/**
+	 * Runs shortcodes; an ad that (indirectly) embeds itself renders empty at the inner level instead of looping forever.
 	 *
 	 * @param string $content
+	 * @param int    $ad_id
 	 *
 	 * @return string
 	 */
-	protected function do_shortcode_safe( string $content ): string {
-		remove_shortcode( 'adpresso-ad' );
-		remove_shortcode( 'adpresso-group' );
-		remove_shortcode( 'adpresso-placement' );
-
-		$content = do_shortcode( $content );
-
-		if ( class_exists( 'FrontendHooks' ) ) {
-			( new FrontendHooks() )->hooks();
+	protected function do_shortcode_safe( string $content, int $ad_id = 0 ): string {
+		if ( isset( self::$rendering_shortcodes[ $ad_id ] ) ) {
+			return '';
 		}
 
-		return $content;
+		self::$rendering_shortcodes[ $ad_id ] = true;
+		try {
+			return do_shortcode( $content );
+		} finally {
+			unset( self::$rendering_shortcodes[ $ad_id ] );
+		}
 	}
 
 	/**
@@ -169,21 +248,23 @@ class Html implements AdTypeInterface {
 	 */
 	public function get_frontend_config( Ad $ad ): array {
 		$content = trim( $ad->get_content() );
-
-		// If the site or the author is not allowed to have unfiltered HTML, we need to sanitize the inner content, regardless of how it was saved.
-		if ( ! Util::can_author_unfiltered_html( $ad->get_post() ) ) {
-			$content = wp_kses_post( $content );
-		}
+		$pending = $this->needs_rendering( $ad, $content );
 
 		$config = [
 			'type'        => $this->get_id(),
 			'adId'        => $ad->get_id(),
-			'htmlContent' => $content,
+			// Never the raw source (unprocessed shortcodes, PHP): filled by render_pending_content() once the config is shipped.
+			'htmlContent' => $pending ? '' : ( Util::can_author_unfiltered_html( $ad->get_post() ) ? $content : wp_kses_post( $content ) ),
 		];
+		if ( $pending ) {
+			// Not rendered here: this runs on every processBackendData(), also for SSR ads and in admin/REST contexts.
+			$config[ self::RENDER_PENDING ] = true;
+		}
 
 		// Hand handled URL replacement to the frontend.
 		$url = LinkHandler::get_final_url( $ad );
 		if ( ! empty( $url ) ) {
+			$config['redirectTracked'] = LinkHandler::is_redirect_tracked( $ad, $url );
 			if ( str_contains( $content, '%link%' ) ) {
 				$config['linkUrl'] = esc_url( $url );
 				if ( str_contains( $content, '%link_attributes%' ) ) {
@@ -194,7 +275,6 @@ class Html implements AdTypeInterface {
 				$config['wrapLinkUrl']    = esc_url( $url );
 				$config['wrapLinkTarget'] = LinkHandler::get_target( $ad );
 				$config['wrapLinkRel']    = LinkHandler::get_rel( $ad );
-				$config['redirectTracked'] = LinkHandler::is_redirect_tracked( $ad, $url );
 			}
 		}
 
@@ -225,8 +305,8 @@ class Html implements AdTypeInterface {
 		];
 
 
-		// Add a field to enable the eval gate in output(). Only show the toggle, when the host has opted in via the constant.
-		if ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true ) {
+		// Add a field to enable the eval gate in output(). Only when the host opted in via the constant and the user may execute PHP.
+		if ( defined( 'ADPRESSO_ALLOW_PHP_EVAL' ) && ADPRESSO_ALLOW_PHP_EVAL === true && current_user_can( adpresso_get_capability( 'allow_php_execution' ) ) ) {
 
 			$fields[] = [
 				'id'            => 'enable_php',

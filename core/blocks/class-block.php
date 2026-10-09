@@ -92,9 +92,9 @@ class AdInserterBlock {
 			'groups'           => adpresso_get_group_repository()->get_groups_for_select(),
 			'manualPlacements' => $this->get_manual_placements_for_select(),
 			'editLinks'        => [
-				'ad'        => admin_url( 'post.php?post=%ID%&action=edit' ),
-				'group'     => admin_url( 'post.php?post=%ID%&action=edit' ),
-				'placement' => admin_url( 'post.php?post=%ID%&action=edit' ),
+				'ad'        => admin_url( 'admin.php?page=adpresso-list-tables&tab=ads&action=edit&entity_type=ads&entity_id=%ID%' ),
+				'group'     => admin_url( 'admin.php?page=adpresso-list-tables&tab=groups&action=edit&entity_type=groups&entity_id=%ID%' ),
+				'placement' => admin_url( 'admin.php?page=adpresso-list-tables&tab=placements&action=edit&entity_type=placements&entity_id=%ID%' ),
 			],
 			'i18n'             => [
 				'blockTitle'         => __( 'AdPresso', 'adpresso' ),

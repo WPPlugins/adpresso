@@ -9,11 +9,8 @@ use AdPresso\Tools\ImportRollback;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Surfaces migration/import diagnostics in the Admin Bar: whether the
- * Advanced Ads shortcode takeover actually owns [the_ad] or silently backed
- * off because another plugin already registered it, how many legacy IDs are
- * mapped, and the most recent import log entry - none of which is visible
- * anywhere else today.
+ * Surfaces migration/import diagnostics in the Admin Bar
+ * Whether the Advanced Ads shortcode takeover actually owns [the_ad] or silently backed off
  */
 class Migration_Debug {
 
@@ -25,10 +22,7 @@ class Migration_Debug {
 			return;
 		}
 
-		// RuntimeDebugger::is_active(3) is only true for a valid support token
-		// while debug_mode is actually saved as '3' - a token left over from an
-		// earlier session doesn't grant anything once the setting has moved on.
-		if ( ! current_user_can( 'manage_options' ) && ! RuntimeDebugger::is_active( 3 ) ) {
+		if ( ! current_user_can( adpresso_get_capability( 'manage_settings' ) ) && ! RuntimeDebugger::is_active( 3 ) ) {
 			return;
 		}
 
@@ -54,9 +48,7 @@ class Migration_Debug {
 	}
 
 	/**
-	 * Reports whether AdPresso's legacy-shortcode takeover actually owns
-	 * [the_ad], is inactive because another plugin claimed it first, or hasn't
-	 * run yet.
+	 * Reports whether AdPresso's legacy-shortcode takeover actually owns [the_ad].
 	 *
 	 * @return void
 	 */
@@ -94,8 +86,7 @@ class Migration_Debug {
 	}
 
 	/**
-	 * Reports how many legacy Advanced Ads IDs are currently mapped to an
-	 * AdPresso entity, per entity type.
+	 * Reports how many legacy Advanced Ads IDs are currently mapped to an AdPresso entity, per entity type.
 	 *
 	 * @return void
 	 */

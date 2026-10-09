@@ -16,8 +16,8 @@ use WP_Query;
 class GroupRepository {
 
 	/** @var array<int, Group|null> Request cache for group instances */
-	private static array $request_cache     = [];
-	private ?array       $groups_for_select = null;
+	private static array $request_cache = [];
+	private ?array $groups_for_select   = null;
 
 	/**
 	 * Gets a group instance by its ID.
@@ -51,20 +51,24 @@ class GroupRepository {
 	/**
 	 * Gets all groups.
 	 *
+	 * @param int[]|null $ids_override Fetch exactly these IDs instead of querying by $post_status
+	 *
 	 * @return Group[] Array of Group objects, processed and cached.
 	 */
-	public function get_all( $post_status = [ 'publish', 'draft' ], bool $process_data = true, bool $only_ids = false ): array {
+	public function get_all( $post_status = [ 'publish', 'draft' ], bool $process_data = true, bool $only_ids = false, ?array $ids_override = null ): array {
 		if ( $process_data && $only_ids ) {
 			$process_data = false;
 		}
-		$posts = get_posts( [
-			'post_type'      => Constants::POST_TYPE_GROUP,
-			'post_status'    => $post_status,
-			'posts_per_page' => -1,
-			'fields'         => 'ids',
-			'no_found_rows'  => true,
-			'cache_results'  => false,
-		] );
+		$posts = $ids_override ?? get_posts(
+			[
+				'post_type'      => Constants::POST_TYPE_GROUP,
+				'post_status'    => $post_status,
+				'posts_per_page' => -1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
+				'cache_results'  => false,
+			]
+		);
 
 		if ( empty( $posts ) ) {
 			return [];
@@ -97,7 +101,10 @@ class GroupRepository {
 		foreach ( $groups as $group ) {
 			if ( $group instanceof Group ) {
 				/* translators: %d is the group id. */
-				$options[] = [ 'value' => $group->get_id(), 'label' => $group->get_title() ?: sprintf( __( 'Group #%d', 'adpresso' ), $group->get_id() ) ];
+				$options[] = [
+					'value' => $group->get_id(),
+					'label' => $group->get_title() ?: sprintf( __( 'Group #%d', 'adpresso' ), $group->get_id() ),
+				];
 			}
 		}
 
@@ -336,6 +343,74 @@ class GroupRepository {
 		$cache[ $cache_key ] = $found_groups;
 
 		return $found_groups;
+	}
+
+	/**
+	 * Bulk version of find_by_contained_ad().
+	 *
+	 * @param int[] $ad_ids      The ad IDs to look up.
+	 * @param array $post_status Group post statuses to include.
+	 *
+	 * @return array<int, Group[]> Ad ID => the Groups that contain it.
+	 */
+	public function find_containing_ads_map( array $ad_ids, array $post_status = [ 'publish', 'draft' ] ): array {
+		$ad_ids = array_values( array_unique( array_filter( $ad_ids ) ) );
+		if ( empty( $ad_ids ) ) {
+			return [];
+		}
+
+		$meta_key   = Constants::META_PREFIX . 'ads_with_weights';
+		$query_args = [
+			'post_type'      => Constants::POST_TYPE_GROUP,
+			'post_status'    => $post_status,
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+			'no_found_rows'  => true,
+			'cache_results'  => false,
+			'meta_query'     => [
+				[
+					'key'     => $meta_key,
+					'compare' => 'EXISTS',
+				],
+			],
+		];
+
+		$query     = new WP_Query( $query_args );
+		$group_ids = $query->posts;
+
+		if ( empty( $group_ids ) ) {
+			return [];
+		}
+
+		update_meta_cache( 'post', $group_ids );
+
+		$wanted = array_flip( $ad_ids );
+		$map    = [];
+
+		foreach ( $group_ids as $group_id ) {
+			$meta_value = get_post_meta( $group_id, $meta_key, true );
+			if ( empty( $meta_value ) ) {
+				continue;
+			}
+
+			$ad_data = is_array( $meta_value ) ? $meta_value : maybe_unserialize( $meta_value );
+			if ( ! is_array( $ad_data ) ) {
+				continue;
+			}
+
+			$group_object = null;
+			foreach ( array_intersect_key( $ad_data, $wanted ) as $ad_id => $weight ) {
+				if ( null === $group_object ) {
+					$group_object = $this->get( $group_id, false );
+					if ( ! $group_object instanceof Group ) {
+						break;
+					}
+				}
+				$map[ $ad_id ][] = $group_object;
+			}
+		}
+
+		return $map;
 	}
 
 	/**

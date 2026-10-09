@@ -7,7 +7,7 @@
  *
  */
 
-import {useState, useEffect, useRef, useCallback} from '@wordpress/element';
+import {useState, useEffect, useRef, useCallback, useMemo} from '@wordpress/element';
 import {addQueryArgs, getQueryArgs} from '@wordpress/url';
 import {__, sprintf} from '@wordpress/i18n';
 import {Spinner} from '@wordpress/components';
@@ -41,6 +41,20 @@ const {restUrl, initialCounts, uiConfig, logoUrl} = {
 
 const allColumnsConfig = uiConfig.columns || {};
 const bulkActionsConfig = uiConfig.bulk_actions || {};
+const clipboardEnabled = !!uiConfig.clipboard_enabled;
+
+/**
+ * A minimal shape check for a pasted clipboard payload before it's ever sent
+ * to the server - must look like something JSONExporter actually produced.
+ *
+ * @param {*} data
+ * @return {boolean}
+ */
+const isAdpressoClipboardPayload = ( data ) => {
+	return !!data && typeof data === 'object'
+		&& !!data.meta && !!data.meta.version
+		&& ( Array.isArray( data.ads ) || Array.isArray( data.groups ) || Array.isArray( data.placements ) );
+};
 
 const getInitialVisibleColumns = ( tab ) => {
 	const columns = allColumnsConfig[tab] || [];
@@ -591,8 +605,11 @@ function App() {
 		window.adpressoAdmin.navigableIds = items.map( item => item.id );
 	}, [items] );
 
-	const activeTableColumns = (allColumnsConfig[currentTab] || []).filter(
-		col => visibleColumns[col.key]
+	// Memoized so TableRow's memo comparator can bail out via a cheap reference check instead of re-deriving
+	// and re-stringifying it on every unrelated App re-render.
+	const activeTableColumns = useMemo(
+		() => (allColumnsConfig[currentTab] || []).filter( col => visibleColumns[col.key] ),
+		[currentTab, visibleColumns]
 	);
 
 	const handleTrashItems = ( idsToTrash ) => {
@@ -797,6 +814,126 @@ function App() {
 		} )();
 	}, [items, pagination.totalItems, currentTab, buildListQueryParams] );
 
+	/**
+	 * Ctrl/Cmd+C on the list table: copies the selected rows (plus whatever they depend on
+	 */
+	const handleClipboardCopy = useCallback( () => {
+		if ( selectedItems.length === 0 ) {
+			return;
+		}
+
+		wp.apiFetch( {
+			path:   `/adpresso/v1/${currentTab}/bulk-export-clipboard`,
+			method: 'POST',
+			data:   {ids: selectedItems}
+		} )
+		  .then( ( payload ) => {
+			  return navigator.clipboard.writeText( JSON.stringify( payload ) ).then( () => payload );
+		  } )
+		  .then( ( payload ) => {
+			  if ( !window.AdPresso?.notifications ) {
+				  return;
+			  }
+			  const parts = [];
+			  if ( payload.placements?.length ) {
+				  parts.push( sprintf( __( '%d Placements', 'adpresso' ), payload.placements.length ) );
+			  }
+			  if ( payload.ads?.length ) {
+				  parts.push( sprintf( __( '%d Ads', 'adpresso' ), payload.ads.length ) );
+			  }
+			  if ( payload.groups?.length ) {
+				  parts.push( sprintf( __( '%d Groups', 'adpresso' ), payload.groups.length ) );
+			  }
+			  window.AdPresso.notifications.addSuccess(
+				  parts.length
+					  ? sprintf( __( 'Copied: %s', 'adpresso' ), parts.join( ' + ' ) )
+					  : __( 'Copied to clipboard.', 'adpresso' )
+			  );
+		  } )
+		  .catch( ( error ) => {
+			  console.error( 'AdPresso: clipboard copy failed.', error );
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addError( error.message || __( 'Could not copy to clipboard.', 'adpresso' ) );
+			  }
+		  } );
+	}, [selectedItems, currentTab] );
+
+	/**
+	 * Ctrl/Cmd+V on the list table: reads the OS clipboard.
+	 * Verifies it looks like an AdPresso export before ever sending it to the server.
+	 */
+	const handleClipboardPaste = useCallback( () => {
+		navigator.clipboard.readText()
+		  .then( ( text ) => {
+			  let payload;
+			  try {
+				  payload = JSON.parse( text );
+			  } catch ( e ) {
+				  throw new Error( __( 'Clipboard does not contain valid AdPresso JSON.', 'adpresso' ) );
+			  }
+
+			  if ( !isAdpressoClipboardPayload( payload ) ) {
+				  throw new Error( __( 'Clipboard does not contain a valid AdPresso export.', 'adpresso' ) );
+			  }
+
+			  setIsReloading( true );
+
+			  return wp.apiFetch( {
+				  path:   `/adpresso/v1/${currentTab}/bulk-import-clipboard`,
+				  method: 'POST',
+				  data:   {payload}
+			  } );
+		  } )
+		  .then( ( result ) => {
+			  if ( !result ) {
+				  return;
+			  }
+			  clearApiCache();
+			  refreshCounts();
+			  triggerReload();
+
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addSuccess( result.summary || __( 'Import successful.', 'adpresso' ) );
+			  }
+		  } )
+		  .catch( ( error ) => {
+			  console.error( 'AdPresso: clipboard paste failed.', error );
+			  if ( window.AdPresso?.notifications ) {
+				  window.AdPresso.notifications.addError( error.message || __( 'Could not paste from clipboard.', 'adpresso' ) );
+			  }
+		  } )
+		  .finally( () => setIsReloading( false ) );
+	}, [currentTab, refreshCounts, triggerReload] );
+
+	// Dev-only clipboard copy/paste (ADPRESSO_CLIPBOARD_TOOLS) - ignores the
+	// shortcut while focus is in a text field so normal copy/paste there
+	// (search box, column filters, ...) keeps working.
+	useEffect( () => {
+		if ( !clipboardEnabled ) {
+			return;
+		}
+
+		const handleKeyDown = ( event ) => {
+			if ( !( event.ctrlKey || event.metaKey ) || ( event.key !== 'c' && event.key !== 'v' ) ) {
+				return;
+			}
+
+			const active = document.activeElement;
+			if ( active && ( active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable ) ) {
+				return;
+			}
+
+			if ( event.key === 'c' ) {
+				handleClipboardCopy();
+			} else {
+				handleClipboardPaste();
+			}
+		};
+
+		window.addEventListener( 'keydown', handleKeyDown );
+		return () => window.removeEventListener( 'keydown', handleKeyDown );
+	}, [handleClipboardCopy, handleClipboardPaste] );
+
 	// Render the app
 	return (
 		<div className="adpresso-app-container">
@@ -810,6 +947,11 @@ function App() {
 				settingsUrl={settingsUrl}
 			/>
 			<h2 className="hidden">AdPresso</h2>
+			{/* Not an h1: WP moves admin notices after the first .wrap h1/h2. */}
+			<div className="screen-reader-text" role="heading" aria-level="1">
+				{/* translators: %s: Ads, Groups or Placements */}
+				{sprintf( __( 'AdPresso: %s', 'adpresso' ), {ads: __( 'Ads', 'adpresso' ), groups: __( 'Groups', 'adpresso' ), placements: __( 'Placements', 'adpresso' )}[currentTab] || '' )}
+			</div>
 			<TabNavigation currentTab={currentTab} setCurrentTab={handleTabChange} handleSwitchToTrash={handleSwitchToTrash} counts={counts}/>
 			{isTrashView && (
 				<TrashBanner

@@ -20,12 +20,12 @@
             'dev_requirement' => false,
         ),
         'freemius/wordpress-sdk' => array(
-            'pretty_version' => '2.13.4',
-            'version' => '2.13.4.0',
+            'pretty_version' => '2.13.5',
+            'version' => '2.13.5.0',
             'type' => 'library',
             'install_path' => __DIR__ . '/../freemius/wordpress-sdk',
             'aliases' => array(),
-            'reference' => 'fa43eb92ae9dffa0d9f5ae11b5a1739bd7222308',
+            'reference' => null,
             'dev_requirement' => false,
         ),
         'jaybizzle/crawler-detect' => array(

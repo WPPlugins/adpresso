@@ -10,6 +10,7 @@ use AdPresso\Entities\Placement;
 use AdPresso\Factories\PlacementFactory;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Notifications\NotificationManager;
+use AdPresso\Pipeline\AdPipelineProcessor;
 use AdPresso\Runtime;
 use AdPresso\RuntimeDebugger;
 
@@ -19,13 +20,6 @@ defined( 'ABSPATH' ) || exit;
  * Registers all public (frontend) hook, like shortcodes
  */
 class FrontendHooks {
-
-	/**
-	 * Gathers the JS configurations for virtual placements
-	 * from shortcodes and blocks that are rendered at runtime.
-	 * @var array
-	 */
-	private static array $virtual_js_configs = [];
 
 	/**
 	 * True once a shortcode/block placement has produced non-empty output on this request
@@ -47,8 +41,6 @@ class FrontendHooks {
 	public function hooks(): void {
 		add_shortcode( 'adpresso_ad', [ $this, 'render_ad_shortcode' ] );
 		add_shortcode( 'adpresso_group', [ $this, 'render_group_shortcode' ] );
-		add_action( 'wp_footer', [ $this, 'localize_virtual_configs' ], 20 );
-		add_action( 'admin_footer', [ $this, 'localize_virtual_configs' ], 20 );
 	}
 
 	/**
@@ -187,20 +179,22 @@ class FrontendHooks {
 			$item          = $placement->get_item();
 			$is_item_valid = ( $item instanceof Ad || $item instanceof Group ) && $item->can_be_displayed();
 
+			RuntimeDebugger::set_current_placement( $placement_id );
 			$requires_frontend_logic = apply_filters( 'adpresso_requires_frontend_logic', $placement->requires_frontend_logic || ( $is_item_valid && $item->requires_frontend_logic ), $placement, $item );
+			RuntimeDebugger::set_current_placement( null );
 
 			if ( $requires_frontend_logic ) {
 				$output                               = $placement->get_placeholder_html();
 				$snapshot['execution']['output_mode'] = 'js';
-				self::ensure_render_engine_loaded();
+				$snapshot['execution']['js_reasons']  = self::collect_js_reasons( $placement, $item, $is_item_valid, $placement_id );
 
-				// We need to make sure, that virtual config is available here.
-				// get_uid() returns the literal string '0' for every physical (post-backed) placement
-				$uid                                       = $placement->get_id() ?: $placement->get_uid();
-				$config                                    = $placement->frontend_config_data;
-				$config['uid']                             = $uid;
-				$config['item']                            = $is_item_valid ? $item->frontend_config_data : null;
-				FrontendHooks::$virtual_js_configs[ $uid ] = $config;
+				// get_uid() returns the literal string '0' for every physical (post-backed) placement.
+				$uid             = $placement->get_id() ?: $placement->get_uid();
+				$config          = $placement->frontend_config_data;
+				$config['uid']   = $uid;
+				// Placement::processBackendData() already added the consent flag to its copy of the item config.
+				$config['item']  = $is_item_valid ? ( $placement->frontend_config_data['item'] ?? $item->frontend_config_data ) : null;
+				Runtime::add_virtual_placement_config( $uid, $config );
 
 				// A valid item shipped here still needs to tell Ad_Rendered_Tracker it was rendered
 				if ( $is_item_valid ) {
@@ -222,13 +216,13 @@ class FrontendHooks {
 			}
 
 			$output = match ( $placement_data['output_mode'] ) {
-				'ssr' => $placement->render_with_wrapper( $placement_data['content'] ),
+				'ssr' => $placement->render_with_wrapper( self::get_ssr_content( $placement, $placement_data ) ),
 				'js' => $placement->get_placeholder_html(),
 				default => '',
 			};
 
 			if ( ( $placement_data['output_mode'] ?? '' ) === 'js' ) {
-				self::ensure_render_engine_loaded();
+				Assets::enqueue_render_chain();
 			}
 		}
 
@@ -238,6 +232,53 @@ class FrontendHooks {
 		self::$has_rendered_output = self::$has_rendered_output || $output !== '';
 
 		return $output;
+	}
+
+	/**
+	 * The processor pre-renders placements before any shortcode attributes are known.
+	 * An inline="true" shortcode re-renders the same entity inline, so a block-level <div> doesn't end up inside the <span> wrapper.
+	 *
+	 * @param Placement $placement
+	 * @param array     $placement_data Processor result for this placement.
+	 *
+	 * @return string
+	 */
+	private static function get_ssr_content( Placement $placement, array $placement_data ): string {
+		$content = (string) $placement_data['content'];
+		$entity  = $placement_data['rendered_entity'] ?? null;
+
+		if ( ! $placement->is_inline_override || ! ( $entity instanceof Ad || $entity instanceof Group ) ) {
+			return $content;
+		}
+
+		$inline_content = $entity->render_ssr( [
+			'placement_id'     => $placement->get_id(),
+			'placement'        => $placement,
+			'is_raw_output'    => $placement->outputs_raw_items(),
+			'is_inline_output' => true,
+		] );
+
+		return $inline_content ?: $content;
+	}
+
+	/**
+	 * "Why JS?" reasons for the debug bar, for placements rendered outside the pipeline processor.
+	 *
+	 * @param Placement       $placement
+	 * @param mixed           $item
+	 * @param bool            $is_item_valid
+	 * @param int|string|null $placement_key Key the placement's module reasons were noted under.
+	 *
+	 * @return string[]
+	 */
+	private static function collect_js_reasons( Placement $placement, $item, bool $is_item_valid, $placement_key ): array {
+		if ( ! RuntimeDebugger::is_active( 1 ) || ! ( $item instanceof Ad || $item instanceof Group ) ) {
+			return [];
+		}
+
+		$reasons = AdPipelineProcessor::collect_js_reasons( $placement, $item, $is_item_valid );
+
+		return array_values( array_unique( array_merge( $reasons, RuntimeDebugger::get_placement_js_reasons( $placement_key ) ) ) );
 	}
 
 	/**
@@ -266,9 +307,10 @@ class FrontendHooks {
 		$placement->frontend_config_data['uid'] = $uid;
 
 		$context    = [
-			'placement_id'  => $placement->get_id(),
+			// A virtual placement has no real ID (get_id() returns its uniqid); 0 = shown without a placement.
+			'placement_id'  => 0,
 			'placement' => $placement,
-			'is_raw_output' => ! $placement->should_wrap(),
+			'is_raw_output' => $placement->outputs_raw_items(),
 			'is_inline_output' => $placement->is_inline_override,
 		];
 
@@ -279,13 +321,14 @@ class FrontendHooks {
 
 		$output = '';
 		if ( $entity->is_backend_valid ) {
+			RuntimeDebugger::set_current_placement( $uid );
 			$requires_frontend_logic = apply_filters( 'adpresso_requires_frontend_logic', $entity->requires_frontend_logic, $placement, $entity );
+			RuntimeDebugger::set_current_placement( null );
 
 			if ( $requires_frontend_logic ) {
-				$output = $placement->get_placeholder_html();
-				self::ensure_render_engine_loaded();
-				// We need to make sure that virtual config is available here.
-				FrontendHooks::$virtual_js_configs[ $uid ] = $placement->frontend_config_data;
+				$js_reasons = self::collect_js_reasons( $placement, $entity, true, $uid );
+				$output     = $placement->get_placeholder_html();
+				Runtime::add_virtual_placement_config( $uid, $placement->frontend_config_data );
 				$entity->mark_as_rendered();
 			} else {
 				$renderer    = PlacementRenderer::get_instance();
@@ -294,7 +337,8 @@ class FrontendHooks {
 					if ( ! $type_object || ! method_exists( $type_object, 'output' ) ) {
 						throw new \RuntimeException( sprintf( 'Type "%s" is not registered.', $entity->get_type() ) );
 					}
-					$inner_content = $type_object->output( $entity, $context );
+					// Same entry point as the pipeline processor: render_ssr() adds the group context and display-once filtering.
+					$inner_content = (string) $entity->render_ssr( $context );
 					$output        = $renderer->render( $placement, $inner_content );
 
 					if ( ! empty( $inner_content ) ) {
@@ -311,6 +355,9 @@ class FrontendHooks {
 		$snapshot['execution']['trigger']     = $trigger . '_virtual';
 		$snapshot['execution']['output_mode'] = ( $requires_frontend_logic ?? $entity->requires_frontend_logic ) ? 'js' : 'ssr';
 		$snapshot['execution']['hook_fired']  = true;
+		if ( ! empty( $js_reasons ) ) {
+			$snapshot['execution']['js_reasons'] = $js_reasons;
+		}
 
 		RuntimeDebugger::add_log_entry( $uid, $snapshot );
 		RuntimeDebugger::mark_output_triggered( $uid );
@@ -318,44 +365,6 @@ class FrontendHooks {
 		self::$has_rendered_output = self::$has_rendered_output || $output !== '';
 
 		return $output;
-	}
-
-	/**
-	 * Sends the gathered virtual configs to the global JS object.
-	 *
-	 * @return void
-	 */
-	public function localize_virtual_configs(): void {
-		if ( empty( self::$virtual_js_configs ) ) {
-			return;
-		}
-
-		?>
-		<script type="text/javascript" id="adpresso-virtual-configs">
-			window.adpressoData = window.adpressoData || {};
-			window.adpressoData.placementConfig = window.adpressoData.placementConfig || {};
-
-			<?php
-			// Merge the virtual configs with the existing ones.
-			foreach ( self::$virtual_js_configs as $placement_id => $config ) {
-				// Don't override existing configs.
-				if ( ! isset( $config['id'] ) ) {
-					$config['id'] = $placement_id;
-				}
-				echo 'window.adpressoData.placementConfig["' . esc_js( $placement_id ) . '"] = ' . wp_json_encode( $config ) . ';' . "\n";
-			}
-			?>
-		</script>
-		<?php
-	}
-
-	/**
-	 * Ensures the frontend rendering engine is enqueued for a block- or shortcode-inserted placement that renders in JS mode.
-	 *
-	 */
-	private static function ensure_render_engine_loaded(): void {
-		Assets::enqueue_render_chain();
-		Assets::enqueue_pro_render_extras();
 	}
 
 	/**

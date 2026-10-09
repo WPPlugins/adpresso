@@ -132,7 +132,7 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 			[
 				'id'            => 'custom_classes',
 				'type'          => 'text',
-				'sanitize_type' => 'html_class',
+				'sanitize_type' => 'html_classes',
 				'label'         => __( 'Custom HTML Classes', 'adpresso' ),
 				'placeholder'   => __( 'e.g., "placement-123"', 'adpresso' ),
 				'box'           => Layout_Box::class,

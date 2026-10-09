@@ -8,6 +8,7 @@ use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -73,32 +74,35 @@ class FrontendAttributes {
 			"data-{$prefix}-rid"  => $render_instance_id,
 		];
 
-		$tracking_globally = (bool) Settings::get_setting( 'enable_module_tracking', false );
-		// TODO: get sense-full value
-		$tracking_ad = $ad->get_meta( 'tracking_enabled', true );
-
-		if ( $tracking_globally && $tracking_ad ) {
+		if ( self::is_item_tracked( $ad ) ) {
 			// 't' signalizes that the ad should be tracked.
 			$attrs["data-{$prefix}-t"] = '1';
 
-			if ( ! empty( $context ) ) {
-				foreach ( $context as $key => $value ) {
-					if ( ! is_scalar( $value ) ) {
-						continue;
-					}
-					// Translate keys in neutral ones.
-					$safe_key = match ( $key ) {
-						'placement_id' => 'w-ctx', // Wrapper Context
-						'group_id' => 'c-ctx', // Collection Context
-						default => sanitize_key( $key ),
-					};
-
-					$attrs["data-{$prefix}-{$safe_key}"] = $value ?? 0;
+			// Only the tracking context, under neutral names; other render-context keys (is_raw_output, ...) stay internal.
+			$context_attrs = [
+				'placement_id' => 'w-ctx', // Wrapper Context
+				'group_id'     => 'c-ctx', // Collection Context
+			];
+			foreach ( $context_attrs as $key => $safe_key ) {
+				if ( isset( $context[ $key ] ) && is_scalar( $context[ $key ] ) ) {
+					$attrs["data-{$prefix}-{$safe_key}"] = $context[ $key ];
 				}
 			}
 		}
 
 		return self::render_attributes( $attrs );
+	}
+
+	/**
+	 * Whether an ad carries the tracking flag. Shared by the SSR attributes and the JS config (Ad::processBackendData()),
+	 * so both rendering paths decide the same way.
+	 *
+	 * @param Entity $ad
+	 *
+	 * @return bool
+	 */
+	public static function is_item_tracked( Entity $ad ): bool {
+		return (bool) Settings::get_setting( 'enable_module_tracking', false ) && (bool) $ad->get_meta( 'tracking_enabled', true );
 	}
 
 	/**
@@ -132,14 +136,20 @@ class FrontendAttributes {
 			}
 		}
 
-		// Add In-Content injection rules
-		if ( $placement->get_type() === 'content' ) {
-			$attrs["data-{$prefix}-tgt"] = $placement->get_meta( 'position_element', 'p' );
-			$attrs["data-{$prefix}-nth"] = max( 1, absint( $placement->get_meta( 'position_after', 1 ) ) );
-			$attrs["data-{$prefix}-mth"] = $placement->get_meta( 'position_method', 'after' );
-		}
-
 		return self::render_attributes( $attrs );
+	}
+
+	/**
+	 * Joins CSS declaration lists, e.g. an author's inline CSS without a trailing ";" and the alignment styles.
+	 *
+	 * @param string|null ...$parts
+	 *
+	 * @return string
+	 */
+	public static function combine_css( ?string ...$parts ): string {
+		$parts = array_filter( array_map( static fn( ?string $part ): string => rtrim( trim( (string) $part ), '; ' ), $parts ) );
+
+		return $parts ? implode( '; ', $parts ) . ';' : '';
 	}
 
 	/**
@@ -177,7 +187,7 @@ class FrontendAttributes {
 
 		// CSS Classes
 		$type_class     = sprintf( '%s-type-%s', $prefix, sanitize_html_class( $type_id ) );
-		$custom_classes = sanitize_html_class( $ad->get_meta( 'custom_classes', '' ) );
+		$custom_classes = Util::sanitize_html_classes( (string) $ad->get_meta( 'custom_classes', '' ) );
 
 		$css_classes = sprintf(
 			'%1$s-item %2$s %1$s-i-%3$d %4$s',
@@ -193,7 +203,7 @@ class FrontendAttributes {
 		// Styles, layout and alignment
 		$inline_css      = safecss_filter_attr( $ad->get_meta( 'inline_css', '' ) );
 		$alignment       = safecss_filter_attr( $ad->get_layout_styles_string() );
-		$style           = trim( $inline_css . $alignment );
+		$style           = self::combine_css( $inline_css, $alignment );
 		$data_attributes = self::for_item( $ad, $context );
 
 		$attributes = [];

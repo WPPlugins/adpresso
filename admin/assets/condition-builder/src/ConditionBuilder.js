@@ -1,5 +1,5 @@
 /**
- * AdPresso - Condition Builder Component (Mailchimp-Style)
+ * Condition Builder Component (Mailchimp-Style)
  */
 
 import './scss/main.scss';
@@ -119,6 +119,7 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 					options={typeOptions}
 					selected={selectedTypeOption}
 					variantClass="adpresso-color-accent-invert"
+					ariaLabel={__( 'Condition type', 'adpresso' )}
 					setSelected={( newOption ) => {
 						if ( !newOption ) {
 							return;
@@ -137,6 +138,7 @@ const ConditionRow = ( {condition, availableConditions, onUpdate, onRemove} ) =>
 					selected={selectedOperator}
 					setSelected={( newOperator ) => handleUpdate( 'operator', newOperator ? newOperator.value : '' )}
 					variantClass="adpresso-color-accent-invert"
+					ariaLabel={__( 'Operator', 'adpresso' )}
 				/>
 			</div>
 			<div className="adpresso-condition-part adpresso-condition-value">
@@ -245,7 +247,7 @@ const ConditionBuilder = ( {value, onChange, availableConditions} ) => {
 			<div className="adpresso-condition-builder-header">
 				<ButtonGroup
 					options={connectorOptions}
-					value={outerConnector} // Gib direkt den String 'AND' oder 'OR' weiter
+					value={outerConnector}
 					onChange={handleOuterConnectorChange}
 				/>
 				<span>{__( 'of these groups must be true:', 'adpresso' )}</span>

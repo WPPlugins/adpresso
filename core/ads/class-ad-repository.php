@@ -53,17 +53,20 @@ class AdRepository {
 	/**
 	 * Get all published ads. If ad is not cached yet, it will be processed and cached.
 	 *
-	 * @param string[] $post_status
-	 * @param bool     $process_data
-	 * @param bool     $only_ids
+	 * @param string[]   $post_status
+	 * @param bool       $process_data
+	 * @param bool       $only_ids
+	 * @param int[]|null $ids_override Fetch exactly these IDs instead of querying by
+	 *                                 $post_status - used by the clipboard exporter
+	 *                                 to scope a selection instead of "all ads".
 	 *
 	 * @return Ad[]
 	 */
-	public function get_all( array $post_status = [ 'publish', 'draft' ], bool $process_data = true, bool $only_ids = false ): array {
+	public function get_all( array $post_status = [ 'publish', 'draft' ], bool $process_data = true, bool $only_ids = false, ?array $ids_override = null ): array {
 		if ( $process_data && $only_ids ) {
 			$process_data = false;
 		}
-		$posts = get_posts( [
+		$posts = $ids_override ?? get_posts( [
 			'post_type'      => Constants::POST_TYPE_AD,
 			'post_status'    => $post_status,
 			'posts_per_page' => -1,

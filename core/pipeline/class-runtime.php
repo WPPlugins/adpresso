@@ -3,11 +3,14 @@
 namespace AdPresso;
 
 use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
+use AdPresso\Ads\Types\Html;
+use AdPresso\Core\Assets;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Pipeline\AdPipelineProcessor;
+use AdPresso\Pipeline\SnapshotCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,11 +31,26 @@ class Runtime {
 	/** @var bool True if the label CSS has already been added. */
 	public static bool $label_css_added = false;
 
+	/** @var array<string, array<string, string>> Inline assets per placement key, printed with the placement's output. */
+	private static array $placement_assets = [];
+
+	/** @var array<string, true> Asset IDs already printed this request. */
+	private static array $printed_assets = [];
+
 	/**
 	 * @var bool True if there are placements that require JS output.
 	 * This is determined after the processor has run.
 	 */
 	private static bool $has_js_placements = false;
+
+	/** @var array<string,array> Configs from block/shortcode-rendered (virtual) placements resolved this request. */
+	private static array $virtual_placement_configs = [];
+
+	/** @var bool True once a virtual/manual placement has signalled it needs the JS render chain. */
+	private static bool $virtual_render_chain_required = false;
+
+	/** @var bool True once localize_frontend_data() has run - later registrations would be silently dropped. */
+	private static bool $frontend_data_localized = false;
 
 	/**
 	 * Initialises the hooks for central processing and localisation.
@@ -41,7 +59,7 @@ class Runtime {
 	 */
 	public static function hooks(): void {
 		add_action( 'wp', [ self::class, 'maybe_execute_processor' ], 5 );
-		add_action( 'wp_footer', [ self::class, 'localize_frontend_data' ], 18 );
+		add_action( 'wp_footer', [ self::class, 'localize_frontend_data' ], 19 );
 		add_filter( 'adpresso_requires_frontend_logic', [ self::class, 'force_js_for_role_restriction' ], 10, 3 );
 		add_filter( 'adpresso_global_gates_active', [ self::class, 'role_restriction_adds_global_gate' ] );
 		add_filter( 'adpresso_global_gate_blocks_visitor', [ self::class, 'role_restriction_blocks_visitor' ] );
@@ -60,16 +78,82 @@ class Runtime {
 	}
 
 	/**
+	 * Whether the JS render chain is needed - real placements OR any virtual (block/shortcode) placement that resolved to JS mode this request.
+	 */
+	public static function render_chain_required(): bool {
+		return self::$has_js_placements || self::$virtual_render_chain_required;
+	}
+
+	/**
+	 * Registers a block/shortcode-rendered (virtual) placement's frontend config.
+	 */
+	public static function add_virtual_placement_config( string $key, array $config ): void {
+		if ( self::$frontend_data_localized ) {
+			RuntimeDebugger::add_server_error_log_entry(
+				"AdPresso Runtime: Virtual placement config for '{$key}' registered after localize_frontend_data() already ran - it will not reach the frontend."
+			);
+		}
+
+		self::$virtual_placement_configs[ $key ] = $config;
+		self::$virtual_render_chain_required     = true;
+
+		Assets::enqueue_render_chain();
+
+		do_action( 'adpresso_virtual_placement_resolved' );
+	}
+
+	/**
 	 * Resets every piece of per-request pipeline state.
 	 *
 	 * @return void
 	 */
 	public static function reset_request_state(): void {
-		self::$processed_data     = null;
-		self::$processor_executed = false;
-		self::$has_js_placements  = false;
-		self::$label_css_added    = false;
-		self::$global_checks      = null;
+		self::$processed_data                = null;
+		self::$processor_executed            = false;
+		self::$has_js_placements             = false;
+		self::$virtual_placement_configs     = [];
+		self::$virtual_render_chain_required = false;
+		self::$frontend_data_localized       = false;
+		self::$label_css_added               = false;
+		self::$global_checks                 = null;
+		self::$placement_assets              = [];
+		self::$printed_assets                = [];
+		Html::reset_rendered_content();
+	}
+
+	/**
+	 * Registers an inline asset (<style>/<script>) that belongs to a placement's output. The processor pre-renders
+	 * every placement, so assets enqueued at render time would also reach pages that never print the placement.
+	 *
+	 * @param string $placement_key Placement::get_asset_key().
+	 * @param string $asset_id      Printed at most once per request.
+	 * @param string $html
+	 *
+	 * @return void
+	 */
+	public static function add_placement_asset( string $placement_key, string $asset_id, string $html ): void {
+		self::$placement_assets[ $placement_key ][ $asset_id ] = $html;
+	}
+
+	/**
+	 * Returns (and consumes) the not-yet-printed assets of a placement that is being output.
+	 *
+	 * @param string $placement_key
+	 *
+	 * @return string
+	 */
+	public static function take_placement_assets( string $placement_key ): string {
+		$html = '';
+		foreach ( self::$placement_assets[ $placement_key ] ?? [] as $asset_id => $asset_html ) {
+			if ( isset( self::$printed_assets[ $asset_id ] ) ) {
+				continue;
+			}
+			self::$printed_assets[ $asset_id ] = true;
+			$html                             .= $asset_html;
+		}
+		unset( self::$placement_assets[ $placement_key ] );
+
+		return $html;
 	}
 
 	/**
@@ -294,8 +378,13 @@ class Runtime {
 				}
 			}
 		} else {
+			$placement_ids = SnapshotCache::get();
+			if ( $placement_ids === null && SnapshotCache::is_available() ) {
+				$placement_ids = SnapshotCache::build_and_store();
+			}
+
 			$processor            = new AdPipelineProcessor();
-			self::$processed_data = $processor->process_context();
+			self::$processed_data = $processor->process_context( $placement_ids );
 
 			// Check whether JS placements are present after processing.
 			foreach ( self::$processed_data ?? [] as $data ) {
@@ -331,11 +420,20 @@ class Runtime {
 	}
 
 	/**
-	 * Whether ads are globally disabled for the current request (settings-group
-	 * checks in check_global_settings(), including the per-page/post toggle).
-	 * Shortcode/block/manual-placement rendering doesn't go through
-	 * AdPipelineProcessor, so it must consult this explicitly instead of relying
-	 * on an empty get_processed_data() the way placement-type rendering does.
+	 * Same as get_processed_data(), plus virtual (block/shortcode) placement configs.
+	 */
+	public static function get_processed_data_including_virtual(): array {
+		$data = self::get_processed_data();
+
+		foreach ( self::$virtual_placement_configs as $key => $config ) {
+			$data[ $key ] = [ 'output_mode' => 'js', 'config' => $config ];
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Whether ads are globally disabled for the current request.
 	 */
 	public static function is_globally_disabled(): bool {
 		if ( ! self::$processor_executed ) {
@@ -362,10 +460,11 @@ class Runtime {
 	public static function localize_frontend_data(): void {
 		// Guarantee that the processor has run before localizing data.
 		self::maybe_execute_processor();
+		self::$frontend_data_localized = true;
 
 		$general_fallback      = Util::get_global_fallback_entity();
 		$general_fallback_data = $general_fallback ? [
-			'config' => $general_fallback->frontend_config_data,
+			'config' => Util::get_fallback_frontend_config( $general_fallback ),
 			'type'   => ( $general_fallback instanceof Group ) ? 'group' : 'ad',
 		] : null;
 		$localize_data = [
@@ -381,21 +480,25 @@ class Runtime {
 			])
 		];
 
-		if ( Util::pro_class_available( Pro\Pipeline\Ad_Rendered_Tracker::class ) ) {
+		if ( Util::is_pro_active() ) {
 			$localize_data['serverRenderedAds'] = Pro\Pipeline\Ad_Rendered_Tracker::get()->get_rendered_ad_ids();
 		}
 
-		// Collect config data for all JS placements
-		if ( self::$has_js_placements ) {
-			$frontend_configs = [];
-			foreach ( self::$processed_data ?? [] as $placement_id => $data ) {
-				if ( isset( $data['output_mode'] ) && $data['output_mode'] === 'js' && ! empty( $data['config'] ) ) {
-					$frontend_configs[ $placement_id ] = $data['config'];
-				}
+		// Collect config data for all JS placements - real ones plus virtual (block/shortcode)
+		$frontend_configs = [];
+		foreach ( self::$processed_data ?? [] as $placement_id => $data ) {
+			if ( isset( $data['output_mode'] ) && $data['output_mode'] === 'js' && ! empty( $data['config'] ) ) {
+				$frontend_configs[ $placement_id ] = $data['config'];
 			}
-			if ( ! empty( $frontend_configs ) ) {
-				$localize_data['placementConfig'] = $frontend_configs;
+		}
+		foreach ( self::$virtual_placement_configs as $key => $config ) {
+			if ( ! isset( $config['id'] ) ) {
+				$config['id'] = $key;
 			}
+			$frontend_configs[ $key ] = $config;
+		}
+		if ( ! empty( $frontend_configs ) ) {
+			$localize_data['placementConfig'] = $frontend_configs;
 		}
 
 		/**
@@ -405,6 +508,9 @@ class Runtime {
 		 * @param array $localize_data The data to be localized for JavaScript.
 		 */
 		$localize_data = apply_filters( 'adpresso_data_for_js', array_replace( $localize_data, RuntimeDebugger::get_js_data() ) );
+
+		// Only now, as the configs are actually shipped: shortcodes/blocks/PHP of JS-path HTML ads.
+		$localize_data = Html::render_pending_content( $localize_data );
 
 		if ( ! empty( $localize_data ) && ! empty( $localize_data['placementConfig'] ) ) {
 			$localize_data['placementConfig'] = array_reduce(

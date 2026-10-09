@@ -157,16 +157,7 @@ class PlacementTypeRegistry {
 			[]
 		);
 
-		// A locked teaser is only shown for a Pro placement type that isn't
-		// ALREADY genuinely registered - never gated on
-		// adpresso_fs()->can_use_premium_code() directly. Freemius can report a
-		// site as licensed for Premium even when the /pro/ file bundle was never
-		// actually delivered (see Util::pro_class_available()'s docblock); with
-		// the old license-only check, that desync made every Pro placement type
-		// vanish from the type selector entirely (no real entry AND no teaser).
-		// Keying off real registration instead means Pro types still show as a
-		// locked upsell whenever they're not actually available, whatever the
-		// license state claims - and never duplicate a genuinely registered one.
+		// A locked teaser is only shown for a Pro placement type that isn't genuinely registered.
 		foreach ( $this->get_pro_types() as $id => $teaser ) {
 			if ( ! isset( $available_types[ $id ] ) ) {
 				$available_types[ $id ] = $teaser;

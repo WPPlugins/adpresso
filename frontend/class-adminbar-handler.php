@@ -19,7 +19,7 @@ class Adminbar_Handler {
 	public function hooks(): void {
 		if ( ! is_admin() && is_admin_bar_showing() ) {
 			// RuntimeDebugger::is_active(3) is only true for a valid support token.
-			if ( current_user_can( 'manage_options' ) || RuntimeDebugger::is_active( 3 ) ) {
+			if ( current_user_can( adpresso_get_capability( 'view_debug' ) ) || RuntimeDebugger::is_active( 3 ) ) {
 				add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 				add_action( 'admin_bar_menu', [ $this, 'add_admin_bar_menu' ], 100 );
 			}
