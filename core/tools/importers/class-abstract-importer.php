@@ -100,13 +100,17 @@ abstract class AbstractImporter {
 	public function rollback( string $session_key ): bool {
 		global $wpdb;
 
-		// Find all post-IDs associated with this import session
+		// Find all post-IDs associated with this import session - only AdPresso entities, like ImportRollback.
 		$meta_key           = Constants::META_PREFIX . 'import_session_key';
 		$post_ids_to_delete = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
+				"SELECT pm.post_id FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+				WHERE pm.meta_key = %s AND pm.meta_value = %s AND p.post_type IN (%s, %s, %s)",
 				$meta_key,
-				$session_key
+				$session_key,
+				Constants::POST_TYPE_AD,
+				Constants::POST_TYPE_GROUP,
+				Constants::POST_TYPE_PLACEMENT
 			)
 		);
 

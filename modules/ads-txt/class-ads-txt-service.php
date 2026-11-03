@@ -2,6 +2,7 @@
 
 namespace AdPresso\Modules\AdsTxt;
 
+use AdPresso\Constants;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Modules\ModuleManager;
@@ -130,7 +131,9 @@ class AdsTxtService {
 	 */
 	public static function maybe_output_ads_txt(): void {
 		// When ads.txt is not requested, we bail out early.
-		if ( trim( Params::server()->getString( 'REQUEST_URI' ), '/' ) !== 'ads.txt' ) {
+		// Ignore the query string, e.g. /ads.txt?ver=2 from crawlers or cache busters.
+		$path = explode( '?', Params::server()->getString( 'REQUEST_URI' ), 2 )[0];
+		if ( trim( $path, '/' ) !== 'ads.txt' ) {
 			return;
 		}
 
@@ -139,15 +142,17 @@ class AdsTxtService {
 			return;
 		}
 
-		$source = Settings::get_setting( 'ads_txt_source', '' );
+		// No stored source = the field's default. Older versions only rendered the source field
+		// after the module was saved once, so switching it on stored no source and /ads.txt stayed 404.
+		$source = Settings::get_setting( 'ads_txt_source', '' ) ?: 'virtual';
 
 		switch ( $source ) {
 			case 'virtual':
-				$generator = new VirtualAdsTxtGenerator();
-				$content   = $generator->generate();
+				$content = self::get_virtual_ads_txt();
 
 				header( 'Content-Type: text/plain; charset=utf-8' );
-				echo esc_html( apply_filters( 'adpresso/ads_txt/content', $content ) );
+				header( 'X-Content-Type-Options: nosniff' );
+				echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- text/plain + nosniff; HTML escaping would corrupt the records.
 				exit;
 
 			case 'external':
@@ -167,6 +172,19 @@ class AdsTxtService {
 				// The physical ads.txt file is expected to be handled by the server directly. We don't do anything here.
 				break;
 		}
+	}
+
+	/**
+	 * The virtual ads.txt body as served: generated + filtered, control bytes stripped.
+	 *
+	 * @return string
+	 */
+	public static function get_virtual_ads_txt(): string {
+		$content = ( new VirtualAdsTxtGenerator() )->generate();
+		$content = (string) apply_filters( 'adpresso/ads_txt/content', $content );
+
+		// Keep tab and LF only; CR (e.g. CRLF from a filter) and other control bytes are dropped.
+		return (string) preg_replace( '/[\x00-\x08\x0B-\x1F\x7F]/', '', $content );
 	}
 
 	/**
@@ -201,10 +219,12 @@ class AdsTxtService {
 			wp_send_json_error( [ 'message' => __( 'Backup failed.', 'adpresso' ) ] );
 		}
 
-		// Switch to virtual ads.txt mode after backup
-		$settings                   = Settings::get_setting( self::OPTION_NAME, [] );
+		// Switch to virtual ads.txt mode after backup, keeping the other ads.txt settings.
+		$option_name                = Constants::OPTION_PREFIX . self::OPTION_NAME;
+		$settings                   = get_option( $option_name, [] );
+		$settings                   = is_array( $settings ) ? $settings : [];
 		$settings['ads_txt_source'] = 'virtual';
-		update_option( self::OPTION_NAME, $settings );
+		update_option( $option_name, $settings );
 
 		wp_send_json_success( [
 			/* translators: %s is the name of the backup file. */

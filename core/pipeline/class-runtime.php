@@ -52,6 +52,9 @@ class Runtime {
 	/** @var bool True once localize_frontend_data() has run - later registrations would be silently dropped. */
 	private static bool $frontend_data_localized = false;
 
+	/** @var array<string, true> Config keys (placement ID or uid) already printed inside a placeholder. */
+	private static array $inlined_config_keys = [];
+
 	/**
 	 * Initialises the hooks for central processing and localisation.
 	 * Should be called once the plugin starts.
@@ -63,6 +66,9 @@ class Runtime {
 		add_filter( 'adpresso_requires_frontend_logic', [ self::class, 'force_js_for_role_restriction' ], 10, 3 );
 		add_filter( 'adpresso_global_gates_active', [ self::class, 'role_restriction_adds_global_gate' ] );
 		add_filter( 'adpresso_global_gate_blocks_visitor', [ self::class, 'role_restriction_blocks_visitor' ] );
+		// Ajax Load More renders its templates in admin-ajax, where 'wp' never fires.
+		add_action( 'wp_ajax_alm_get_posts', [ self::class, 'ensure_fragment_pipeline' ], 1, 0 );
+		add_action( 'wp_ajax_nopriv_alm_get_posts', [ self::class, 'ensure_fragment_pipeline' ], 1, 0 );
 
 		// RuntimeDebugger::hooks() already gates itself
 		RuntimeDebugger::hooks();
@@ -114,6 +120,7 @@ class Runtime {
 		self::$virtual_placement_configs     = [];
 		self::$virtual_render_chain_required = false;
 		self::$frontend_data_localized       = false;
+		self::$inlined_config_keys           = [];
 		self::$label_css_added               = false;
 		self::$global_checks                 = null;
 		self::$placement_assets              = [];
@@ -174,36 +181,9 @@ class Runtime {
 			if ( isset( $activate_ads['all_ads'] ) && $activate_ads['all_ads'] !== '1' ) {
 				$disabled       = true;
 				$disable_reason = __( 'All frontend ads globally disabled via settings.', 'adpresso' );
-			} elseif ( ( $activate_ads['404'] ?? '0' ) !== '1' && Plugin::get()->context['is_404'] ?? false ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled on 404 pages via settings.', 'adpresso' );
-			} elseif ( ( $activate_ads['rss'] ?? '0' ) !== '1' && is_feed() ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled in RSS feeds via settings.', 'adpresso' );
-			} elseif ( ( $activate_ads['rest'] ?? '1' ) !== '1' && Util::is_rest_request() ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled for REST API requests via settings.', 'adpresso' );
-			} elseif ( $is_cpt && ( ( $activate_ads['custom_post_types'] ?? '1' ) !== '1' || self::is_current_post_type_disabled( $activate_ads ) ) ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled for the current post type via settings.', 'adpresso' );
-			} elseif ( ( $activate_ads['home'] ?? '1' ) !== '1' && Plugin::get()->context['is_front_page'] ?? false ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled on the front page', 'adpresso' );
-			} elseif ( ( $activate_ads['search'] ?? '1' ) !== '1' && Plugin::get()->context['is_search'] ?? false ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled on search pages', 'adpresso' );
-			} elseif ( ( $activate_ads['archive'] ?? '1' ) !== '1' && Plugin::get()->context['is_archive'] ?? false ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled on archive pages', 'adpresso' );
-			} elseif ( ( $activate_ads['posts'] ?? '1' ) !== '1' && Plugin::get()->context['is_post'] ?? false ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled on posts', 'adpresso' );
-			} elseif ( ( $activate_ads['pages'] ?? '1' ) !== '1' && Plugin::get()->context['is_page'] ?? false ) {
-				$disabled       = true;
-				$disable_reason = __( 'Ads disabled on pages', 'adpresso' );
-////		} elseif ( self::is_ip_disabled( $settings['disable_for_ips_list'] ?? '' ) ) {
-////			$disabled  = true;
-////			$disable_reason = __( 'Ads disabled for the current IP address via settings.', 'adpresso' );
+			} else {
+				$disable_reason = self::get_page_type_disable_reason( $activate_ads, $is_cpt );
+				$disabled       = $disable_reason !== '';
 			}
 		}
 
@@ -230,6 +210,56 @@ class Runtime {
 	}
 
 	/**
+	 * The "Activate Ads" toggle for the current page type, '' when ads may run. The page type decides alone,
+	 * and "Other Pages" / "Feeds & API" are parent switches: off, their children count as off.
+	 *
+	 * @param array $activate_ads Saved toggles, key => '1'|'0'.
+	 * @param bool  $is_cpt       Whether the current page belongs to a custom post type.
+	 *
+	 * @return string
+	 */
+	private static function get_page_type_disable_reason( array $activate_ads, bool $is_cpt ): string {
+		$context = Plugin::get()->context;
+		$on      = static fn( string $key, string $default = '1' ): bool => ( $activate_ads[ $key ] ?? $default ) === '1';
+		$other   = $on( 'pages' );
+		$feeds   = $on( 'feeds_api' );
+
+		if ( ! empty( $context['is_404'] ) ) {
+			return $other && $on( '404', '0' ) ? '' : __( 'Ads disabled on 404 pages via settings.', 'adpresso' );
+		}
+		if ( is_feed() ) {
+			return $feeds && $on( 'rss', '0' ) ? '' : __( 'Ads disabled in RSS feeds via settings.', 'adpresso' );
+		}
+		if ( Util::is_rest_request() && ! ( $feeds && $on( 'rest' ) ) ) {
+			return __( 'Ads disabled for REST API requests via settings.', 'adpresso' );
+		}
+		if ( $is_cpt && ( ! $on( 'custom_post_types' ) || self::is_current_post_type_disabled( $activate_ads ) ) ) {
+			return __( 'Ads disabled for the current post type via settings.', 'adpresso' );
+		}
+		if ( ! empty( $context['is_front_page'] ) ) {
+			return $other && $on( 'home' ) ? '' : __( 'Ads disabled on the front page', 'adpresso' );
+		}
+		if ( ! empty( $context['is_search'] ) ) {
+			return $other && $on( 'search' ) ? '' : __( 'Ads disabled on search pages', 'adpresso' );
+		}
+		// The blog page (posts page, not the front page) is a post list like the archives.
+		if ( ! empty( $context['is_archive'] ) || ! empty( $context['is_home'] ) ) {
+			return $other && $on( 'archive' ) ? '' : __( 'Ads disabled on archive pages', 'adpresso' );
+		}
+		if ( ! empty( $context['is_attachment'] ) ) {
+			return $other && $on( 'media' ) ? '' : __( 'Ads disabled on media pages', 'adpresso' );
+		}
+		if ( ! empty( $context['is_post'] ) && ! $on( 'posts' ) ) {
+			return __( 'Ads disabled on posts', 'adpresso' );
+		}
+		if ( ! empty( $context['is_page'] ) && ! $on( 'static' ) ) {
+			return __( 'Ads disabled on pages', 'adpresso' );
+		}
+
+		return '';
+	}
+
+	/**
 	 * Whether the "Show ads for specific user roles" setting is currently configured.
 	 *
 	 * @return bool
@@ -246,6 +276,7 @@ class Runtime {
 			// Malformed/unexpected value - treat as restricted.
 			return true;
 		}
+		$enabled_roles = Util::get_checked_keys( $enabled_roles );
 
 		sort( $all_roles );
 		$normalized_enabled = $enabled_roles;
@@ -310,6 +341,7 @@ class Runtime {
 		if ( ! is_array( $enabled_roles ) ) {
 			return false;
 		}
+		$enabled_roles = Util::get_checked_keys( $enabled_roles );
 
 		$current_user_roles = wp_get_current_user()->roles;
 
@@ -433,12 +465,115 @@ class Runtime {
 	}
 
 	/**
+	 * The JS config a placement's placeholder carries: the processor's, else the one registered for a manual/virtual placement.
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return array|null
+	 */
+	public static function get_js_config( Placement $placement ): ?array {
+		$data = self::$processed_data[ $placement->get_id() ] ?? null;
+		if ( $data && ( $data['output_mode'] ?? '' ) === 'js' && ! empty( $data['config'] ) ) {
+			return $data['config'];
+		}
+
+		foreach ( self::get_config_keys( $placement ) as $key ) {
+			if ( isset( self::$virtual_placement_configs[ $key ] ) ) {
+				return self::$virtual_placement_configs[ $key ];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Notes that the placement's config is printed inside its placeholder, so adpressoData can leave it out.
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return void
+	 */
+	public static function mark_config_inlined( Placement $placement ): void {
+		foreach ( self::get_config_keys( $placement ) as $key ) {
+			self::$inlined_config_keys[ $key ] = true;
+		}
+	}
+
+	/**
+	 * Keys a placement's config is stored under: its ID (physical, also virtual uniqid) and its uid.
+	 *
+	 * @param Placement $placement
+	 *
+	 * @return string[]
+	 */
+	private static function get_config_keys( Placement $placement ): array {
+		return array_values( array_filter(
+			array_unique( [ (string) $placement->get_id(), $placement->get_uid() ] ),
+			static fn( string $key ) => $key !== '' && $key !== '0'
+		) );
+	}
+
+	/**
+	 * Whether a config goes into adpressoData even though its placeholder carries it: Custom Position and
+	 * Post List placements are injected by custom-position.js, which reads them from there.
+	 *
+	 * @param string $key
+	 * @param array  $config
+	 *
+	 * @return bool
+	 */
+	private static function ships_globally( string $key, array $config ): bool {
+		if ( ! isset( self::$inlined_config_keys[ $key ] ) ) {
+			return true;
+		}
+
+		return ! empty( $config['injection_rules']['is_custom_position'] )
+			|| in_array( $config['placement_type'] ?? '', [ 'post_lists', 'custom_position' ], true );
+	}
+
+	/**
+	 * Runs the pipeline for a request that renders part of a page without a page view of its own
+	 * (admin-ajax streams, where 'wp' never fires), with that request's context.
+	 *
+	 * @return void
+	 */
+	public static function ensure_fragment_pipeline(): void {
+		if ( self::$processor_executed ) {
+			return;
+		}
+
+		Plugin::get()->gather_context();
+		self::maybe_execute_processor();
+	}
+
+	/**
+	 * Whether this page may receive content after load (infinite scroll, AJAX streams) that brings its own
+	 * placements, so the client scripts must be there even if the page itself renders none in the browser.
+	 *
+	 * @return bool
+	 */
+	public static function dynamic_content_support(): bool {
+		/**
+		 * Loads AdPresso's client scripts on every page, for ads in content loaded after page load.
+		 *
+		 * @param bool $supported Default false; integrations (BuddyPress, Jetpack Infinite Scroll) turn it on.
+		 */
+		return (bool) apply_filters( 'adpresso_dynamic_content_support', false );
+	}
+
+	/**
 	 * Whether ads are globally disabled for the current request.
 	 */
 	public static function is_globally_disabled(): bool {
 		if ( ! self::$processor_executed ) {
 			if ( ! did_action( 'wp' ) ) {
-				return false;
+				// REST and AJAX never fire 'wp': check the settings without running the processor.
+				if ( ! Util::is_rest_request() && ! wp_doing_ajax() ) {
+					return false;
+				}
+				self::$global_checks ??= self::check_global_settings();
+
+				return self::$global_checks['is_globally_disabled'];
 			}
 			self::maybe_execute_processor(); // Emergency-Call
 		}
@@ -464,7 +599,7 @@ class Runtime {
 
 		$general_fallback      = Util::get_global_fallback_entity();
 		$general_fallback_data = $general_fallback ? [
-			'config' => Util::get_fallback_frontend_config( $general_fallback ),
+			'config' => Util::get_fallback_frontend_config( $general_fallback, null, true ),
 			'type'   => ( $general_fallback instanceof Group ) ? 'group' : 'ad',
 		] : null;
 		$localize_data = [
@@ -481,17 +616,20 @@ class Runtime {
 		];
 
 		if ( Util::is_pro_active() ) {
-			$localize_data['serverRenderedAds'] = Pro\Pipeline\Ad_Rendered_Tracker::get()->get_rendered_ad_ids();
+			$localize_data['serverRenderedAds'] = Pro\Pipeline\Ad_Rendered_Tracker::get()->get_server_rendered_ad_ids();
 		}
 
 		// Collect config data for all JS placements - real ones plus virtual (block/shortcode)
 		$frontend_configs = [];
 		foreach ( self::$processed_data ?? [] as $placement_id => $data ) {
-			if ( isset( $data['output_mode'] ) && $data['output_mode'] === 'js' && ! empty( $data['config'] ) ) {
+			if ( isset( $data['output_mode'] ) && $data['output_mode'] === 'js' && ! empty( $data['config'] ) && self::ships_globally( (string) $placement_id, $data['config'] ) ) {
 				$frontend_configs[ $placement_id ] = $data['config'];
 			}
 		}
 		foreach ( self::$virtual_placement_configs as $key => $config ) {
+			if ( ! self::ships_globally( (string) $key, $config ) ) {
+				continue;
+			}
 			if ( ! isset( $config['id'] ) ) {
 				$config['id'] = $key;
 			}

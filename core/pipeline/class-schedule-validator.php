@@ -45,7 +45,7 @@ class ScheduleValidator {
 		return [
 			'start_ts'   => $this->parse_schedule_timestamp( $ad->get_meta( 'start_date' ), $tz ),
 			'end_ts'     => $this->parse_schedule_timestamp( $ad->get_meta( 'end_date' ), $tz ),
-			'days'       => $is_premium ? $ad->get_meta( 'schedule_days', [] ) : [],
+			'days'       => $is_premium ? Util::get_checked_keys( $ad->get_meta( 'schedule_days', [] ) ) : [],
 			'time_mode'  => $is_premium ? $ad->get_meta( 'schedule_time_mode', 'all_day' ) : 'all_day',
 			'time_start' => $is_premium ? $ad->get_meta( 'schedule_time_start', '' ) : '',
 			'time_end'   => $is_premium ? $ad->get_meta( 'schedule_time_end', '' ) : '',
@@ -118,7 +118,7 @@ class ScheduleValidator {
 		}
 
 		// Weekday check.
-		$allowed_days = $ad->get_meta( 'schedule_days', [] );
+		$allowed_days = Util::get_checked_keys( $ad->get_meta( 'schedule_days', [] ) );
 		// Wenn not set, we assume that all days are allowed.
 		if ( ! empty( $allowed_days ) && is_array( $allowed_days ) ) {
 			// Map the day format to our internal format.
@@ -144,7 +144,7 @@ class ScheduleValidator {
 	public function is_scheduling_enabled( Ad $ad ): bool {
 		$has_legacy_schedule = ! empty( $ad->get_meta( 'start_date', '' ) )
 			|| ! empty( $ad->get_meta( 'end_date', '' ) )
-			|| ! empty( $ad->get_meta( 'schedule_days', [] ) )
+			|| ! empty( Util::get_checked_keys( $ad->get_meta( 'schedule_days', [] ) ) )
 			|| $ad->get_meta( 'schedule_time_mode', 'all_day' ) === 'scheduled';
 
 		return (bool) $ad->get_meta( 'scheduling_enabled', $has_legacy_schedule ? '1' : '' );
@@ -171,7 +171,7 @@ class ScheduleValidator {
 			return false;
 		}
 
-		$allowed_days = $ad->get_meta( 'schedule_days', [] );
+		$allowed_days = Util::get_checked_keys( $ad->get_meta( 'schedule_days', [] ) );
 		if ( ! empty( $allowed_days ) && is_array( $allowed_days ) ) {
 			return true;
 		}

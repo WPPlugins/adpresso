@@ -232,6 +232,7 @@ class RuntimeDebugger {
 					'visible_ads' => (int) $item->get_meta( 'visible_ads', 1 ),
 					'output'      => $item->get_meta( 'output', 'default' ),
 					'random'      => (bool) $item->get_meta( 'random', false ),
+					'static_refresh' => $item->has_static_refresh(),
 				];
 			}
 

@@ -311,8 +311,9 @@ class ImportExportManager {
 				set_transient( 'adpresso_import_messages', [ [ 'type' => 'error', 'message' => __( 'Selected importer not found or inactive.', 'adpresso' ) ] ], 60 );
 			}
 
-			// Redirect to the same page to prevent form re-submission.
-			wp_safe_redirect( admin_url( 'admin.php?page=adpresso-tools' ) );
+			// Redirect back to the importer's own tab to prevent form re-submission.
+			$tab = $importer && $importer->is_migration() ? '&tab=migration' : '';
+			wp_safe_redirect( admin_url( 'admin.php?page=adpresso-tools' . $tab ) );
 			exit;
 		}
 	}

@@ -88,10 +88,12 @@ class Ad extends Entity {
 
 	/**
 	 * Notifies listeners (Pro's Ad_Rendered_Tracker) that the ad was rendered.
+	 *
+	 * @param bool $client_side True when only its JS config was shipped - the browser decides whether it shows.
 	 */
-	public function mark_as_rendered(): void {
+	public function mark_as_rendered( bool $client_side = false ): void {
 		if ( $this->get_meta( 'display_only_once', false ) ) {
-			do_action( 'adpresso_ad_rendered', $this->get_id() );
+			do_action( 'adpresso_ad_rendered', $this->get_id(), $client_side );
 		}
 	}
 
@@ -187,7 +189,7 @@ class Ad extends Entity {
 		if ( ! isset( $meta['scheduling_enabled'] ) ) {
 			$has_legacy_schedule = ! empty( $meta['start_date'] )
 				|| ! empty( $meta['end_date'] )
-				|| ! empty( $meta['schedule_days'] )
+				|| ! empty( Util::get_checked_keys( $meta['schedule_days'] ?? [] ) )
 				|| ( $meta['schedule_time_mode'] ?? 'all_day' ) === 'scheduled';
 
 			if ( $has_legacy_schedule ) {

@@ -132,7 +132,8 @@ class FrontendAttributes {
 			$width  = (int) ( $placement->frontend_config_data['item']['width'] ?? 0 );
 			$height = (int) ( $placement->frontend_config_data['item']['height'] ?? 0 );
 			if ( $width > 0 && $height > 0 ) {
-				$attrs['style'] = sprintf( 'display:block;width:100%%;max-width:%dpx;aspect-ratio:%d / %d;', $width, $width, $height );
+				// display:block would print the script's JSON as text: hide it so only the reserved box remains.
+				$attrs['style'] = sprintf( 'display:block;width:100%%;max-width:%dpx;aspect-ratio:%d / %d;font-size:0;line-height:0;color:transparent;overflow:hidden;', $width, $width, $height );
 			}
 		}
 

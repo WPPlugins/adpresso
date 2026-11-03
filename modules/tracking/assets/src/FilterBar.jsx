@@ -5,10 +5,11 @@ import ButtonGroup from '../../../../admin/assets/design/components/ButtonGroup'
 import MetricToggles from './MetricToggles';
 import Button from '../../../../admin/assets/design/components/Button';
 import DatePresetPicker from './DatePresetPicker';
+import {getPresetRangeValue} from './dateRanges';
 import Select from '../../../../admin/assets/design/components/Select';
 import StarIcon from '../../../../admin/assets/design/icons/StarIcon';
 
-const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeChange, filterOptions, currentFilters, onFiltersChange, currentGrouping, onGroupingChange, visibleMetrics, onMetricsChange, proComponents, onSaveView, isDefaultView} ) => {
+const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeChange, filterOptions, currentFilters, onFiltersChange, currentGrouping, onGroupingChange, visibleMetrics, onMetricsChange, proComponents = [], compareMode = null, onCompareModeChange, onSaveView, isDefaultView} ) => {
 
 	const groupingOptions = [
 		{value: 'day', label: __( 'Day', 'adpresso' )},
@@ -21,6 +22,11 @@ const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeCha
 		? 'custom'
 		: currentRange;
 
+	// A preset shows its own days in the date fields, not an empty placeholder.
+	const pickerValue = typeof currentRange === 'string' && currentRange !== 'custom'
+		? getPresetRangeValue( currentRange )
+		: currentRange;
+
 	const isCustom = currentRange === 'custom';
 	const selectedGroupingOption = groupingOptions.find( opt => opt.value === currentGrouping ) || groupingOptions[0];
 
@@ -31,7 +37,7 @@ const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeCha
 				onChange={onRangeChange}
 			/>
 			<DateRangePicker
-				value={currentRange}
+				value={pickerValue}
 				onChange={onRangeChange}
 			/>
 			<Select
@@ -39,6 +45,15 @@ const FilterBar = ( {currentRange, onRangeChange, currentViewMode, onViewModeCha
 				selected={selectedGroupingOption}
 				setSelected={( option ) => onGroupingChange( option ? option.value : 'day' )}
 			/>
+			{/* Components added via the adpresso.analytics.filterBarComponents filter. */}
+			{proComponents.map( ( Component, index ) => (
+				<Component
+					key={index}
+					compareMode={compareMode}
+					onCompareModeChange={onCompareModeChange}
+					currentRange={currentRange}
+				/>
+			) )}
 			<Button
 				icon={<StarIcon filled={isDefaultView} />}
 				variant="secondary"

@@ -25,10 +25,11 @@ if ( ! str_ends_with( $name, '[]' ) ) {
 	$name .= '[]';
 }
 
-if ( is_array( $value ) && ! empty( $value ) ) {
-	$current_values = $value;
-} elseif ( is_array( $default ) ) {
-	$current_values = $default;
+// A saved empty list means "nothing checked", not "use the default". Legacy flags objects are read as their checked keys.
+if ( is_array( $value ) ) {
+	$current_values = Util::get_checked_keys( $value );
+} elseif ( is_array( $default ?? null ) ) {
+	$current_values = Util::get_checked_keys( $default );
 } else {
 	$current_values = [];
 }
@@ -44,11 +45,13 @@ if ( is_array( $value ) && ! empty( $value ) ) {
 	</label>
 
 	<div class="adpresso-checkbox-group-buttons">
+		<?php // Posts the key as '' (sanitized to []) when every box is unchecked; must precede the checkboxes. ?>
+		<input type="hidden" name="<?php echo esc_attr( substr( $name, 0, -2 ) ); ?>" value="">
 		<?php foreach ( $options as $opt_key => $opt_label ) : ?>
 			<?php
 			$option_key  = is_array( $opt_label ) ? $opt_label['key'] : $opt_key;
 			$option_text = is_array( $opt_label ) ? $opt_label['label'] : $opt_label;
-			$is_checked  = in_array( $option_key, $current_values, true );
+			$is_checked  = in_array( (string) $option_key, $current_values, true );
 			$input_id    = $id . '_' . sanitize_key( $option_key );
 			?>
 

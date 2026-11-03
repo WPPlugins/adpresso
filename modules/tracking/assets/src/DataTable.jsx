@@ -1,57 +1,54 @@
 import {__, sprintf} from '@wordpress/i18n';
 import {useMemo} from '@wordpress/element';
-import {dateI18n} from '@wordpress/date';
 import '../../../../admin/assets/design/scss/_sortable_table_header.scss';
+import {buildCompareLookup, computeDelta, getRowKey} from './compareMath';
+import {formatBucketLabel} from './dateLabels';
 
 const formatNumber = ( num ) => new Intl.NumberFormat( 'default' ).format( Math.round( num ) );
 const formatPercent = ( num ) => `${num.toFixed( 2 )}%`;
-const {dateFormat} = window.adpressoAnalyticsData || {dateFormat: 'F j, Y'};
+/* translators: %s: difference between two rates, in percentage points. */
+const formatPoints = ( num ) => sprintf( __( '%s pp', 'adpresso' ), num.toFixed( 2 ) );
+const {dateFormat = 'F j, Y', rowLimit = 500} = window.adpressoAnalyticsData || {};
+
+// Single source for header and cell order.
+const METRIC_COLUMNS = [
+	{key: 'impressions', label: __( 'Impressions', 'adpresso' ), format: formatNumber, formatDelta: formatNumber},
+	{key: 'clicks', label: __( 'Clicks', 'adpresso' ), format: formatNumber, formatDelta: formatNumber},
+	{key: 'ctr', label: __( 'CTR (%)', 'adpresso' ), format: formatPercent, formatDelta: formatPoints},
+	{key: 'viewability', label: __( 'Active View Rate (%)', 'adpresso' ), format: formatPercent, formatDelta: formatPoints, pro: true},
+	{key: 'impressions_av', label: __( 'Active View Impressions', 'adpresso' ), format: formatNumber, formatDelta: formatNumber, pro: true}
+];
 
 /**
- * A small subcomponent that renders the comparing.
+ * A metric with its comparison value and the change (absolute, and in % when the comparison value isn't 0).
  */
-const CompareCell = ( {metricA, metricB, format} ) => {
-	const delta = metricA - metricB;
-	const deltaPercent = (metricB === 0)
-		? (metricA > 0 ? 100 : 0)
-		: ((metricA - metricB) / metricB) * 100;
+export const CompareCell = ( {current, previous, format, formatDelta = format} ) => {
+	const {delta, percent} = computeDelta( current, previous );
+	const trend = delta > 0 ? 'is-positive' : (delta < 0 ? 'is-negative' : 'is-neutral');
+	const sign = delta > 0 ? '+' : '';
 
 	return (
 		<div className="adpresso-compare-cell">
-			<span className="adpresso-compare-cell__current">{format( metricA )}</span>
+			<span className="adpresso-compare-cell__current">{format( current )}</span>
 			<span className="adpresso-compare-cell__previous">
-                {format( metricB )}
-				<span className={`adpresso-compare-cell__delta ${delta > 0 ? 'is-positive' : 'is-negative'}`}>
-                    ({delta > 0 ? '+' : ''}{formatNumber( delta )}, {deltaPercent.toFixed( 1 )}%)
-                </span>
-            </span>
+				<span className="screen-reader-text">{__( 'Comparison period:', 'adpresso' )} </span>
+				{format( previous )}
+				<span className={`adpresso-compare-cell__delta ${trend}`}>
+					({sign}{formatDelta( delta )}{percent !== null && `, ${sign}${percent.toFixed( 1 )}%`})
+				</span>
+			</span>
 		</div>
 	);
 };
 
-const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = null, onDrilldown, visibleColumns = {}} ) => {
+const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = null, onDrilldown, visibleColumns = {}, grouping = 'day'} ) => {
+	const formatDate = ( date ) => formatBucketLabel( date, grouping, dateFormat );
 
 	const showCol = ( key ) => visibleColumns[key] !== false;
+	const columns = METRIC_COLUMNS.filter( col => (!col.pro || isPro) && showCol( col.key ) );
+	const hasCompare = Array.isArray( compareData );
 
-	const getVisibleColumnCount = () => {
-		let count = 1; // Erste Spalte ist immer da
-		if ( showCol( 'impressions' ) ) {
-			count ++;
-		}
-		if ( isPro && showCol( 'impressions_av' ) ) {
-			count ++;
-		}
-		if ( showCol( 'clicks' ) ) {
-			count ++;
-		}
-		if ( showCol( 'ctr' ) ) {
-			count ++;
-		}
-		if ( isPro && showCol( 'viewability' ) ) {
-			count ++;
-		}
-		return count;
-	};
+	const getVisibleColumnCount = () => 1 + columns.length;
 
 	const SortableHeader = ( {label, columnKey} ) => {
 		const isSorted = sorting.orderBy === columnKey;
@@ -105,11 +102,12 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 		let rowId = 0;
 		switch ( viewMode ) {
 			case 'ads':
-				content = row.name || '(No Title)';
+				content = row.name || __( '(No Title)', 'adpresso' );
 				break;
 			case 'groups':
 				rowId = row.group_id;
-				content = row.name || '(No Title)';
+				// ID 0: ads delivered outside a group.
+				content = Number( rowId ) === 0 ? __( 'Without group', 'adpresso' ) : ( row.name || __( '(No Title)', 'adpresso' ) );
 				drilldownParams = {
 					viewMode: 'ads',
 					filters:  {groups: [rowId]}
@@ -117,7 +115,8 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 				break;
 			case 'placements':
 				rowId = row.placement_id;
-				content = row.name || '(No Title)';
+				// ID 0: ads delivered without a placement (shortcode, block, widget).
+				content = Number( rowId ) === 0 ? __( 'Without placement', 'adpresso' ) : ( row.name || __( '(No Title)', 'adpresso' ) );
 				// Define the action for the drilldown. Show ads filtered by this placement.
 				drilldownParams = {
 					viewMode: 'ads',
@@ -126,14 +125,7 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 				break;
 			case 'date':
 			default:
-				if ( row.date ) {
-					try {
-						return dateI18n( dateFormat, `${row.date}T12:00:00` );
-					} catch ( e ) {
-						return row.date;
-					}
-				}
-				return '-';
+				return formatDate( row.date );
 		}
 
 		if ( false && drilldownParams ) {
@@ -160,19 +152,10 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 		);
 	};
 
-	const compareMap = useMemo( () => {
-		if ( !compareData ) {
-			return new Map();
-		}
-
-		const map = new Map();
-		const keyName = viewMode === 'date' ? 'date' : (viewMode.slice( 0, - 1 ) + '_id');
-
-		compareData.forEach( row => {
-			map.set( row[keyName], row );
-		} );
-		return map;
-	}, [compareData, viewMode] );
+	const compareMap = useMemo(
+		() => buildCompareLookup( tableData, compareData, viewMode ),
+		[tableData, compareData, viewMode]
+	);
 
 	return (
 		<table className="wp-list-table table-view-list adpresso-data-table">
@@ -183,11 +166,7 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 				) : (
 					<SortableHeader label={getFirstColumnHeader()} columnKey="name"/>
 				)}
-				{showCol( 'impressions' ) && <SortableHeader label={__( 'Impressions', 'adpresso' )} columnKey="impressions"/>}
-				{showCol( 'clicks' ) && <SortableHeader label={__( 'Clicks', 'adpresso' )} columnKey="clicks"/>}
-				{showCol( 'ctr' ) && <SortableHeader label={__( 'CTR (%)', 'adpresso' )} columnKey="ctr"/>}
-				{isPro && showCol( 'viewability' ) && <SortableHeader label={__( 'Active View Rate (%)', 'adpresso' )} columnKey="viewability"/>}
-				{isPro && showCol( 'impressions_av' ) && <SortableHeader label={__( 'Active View Impressions', 'adpresso' )} columnKey="impressions_av"/>}
+				{columns.map( col => <SortableHeader key={col.key} label={col.label} columnKey={col.key}/> )}
 			</tr>
 			</thead>
 			<tbody>
@@ -199,52 +178,45 @@ const DataTable = ( {tableData, isPro, viewMode, sorting, onSort, compareData = 
 				</tr>
 			)}
 			{tableData.map( ( row, index ) => {
-				const keyName = viewMode === 'date' ? 'date' : (viewMode.slice( 0, - 1 ) + '_id');
-				const rowKey = row[keyName];
-
-				const compareRow = compareMap.get( rowKey ) || {};
-
-				const metricsA = {
-					impressions:    row.impressions || 0,
-					impressions_av: row.impressions_av || 0,
-					clicks:         row.clicks || 0,
-					ctr:            row.ctr || 0,
-					viewability:    row.viewability || 0
-				};
-				const metricsB = {
-					impressions:    compareRow.impressions || 0,
-					impressions_av: compareRow.impressions_av || 0,
-					clicks:         compareRow.clicks || 0,
-					ctr:            compareRow.ctr || 0,
-					viewability:    compareRow.viewability || 0
-				};
+				const rowKey = row[getRowKey( viewMode )];
+				const lookupKey = viewMode === 'date' ? rowKey : String( rowKey );
+				// Date rows past the end of a shorter compare range have no counterpart; entities without one had 0.
+				const compareRow = hasCompare
+					? (compareMap.get( lookupKey ) || (viewMode === 'date' ? null : {}))
+					: null;
 
 				return (
 					<tr key={rowKey || index}>
-						<td>{renderFirstColumn( row )}</td>
-						{compareData ? (
-							// COMPARE VIEW
-							<>
-								{showCol( 'impressions' ) && <td><CompareCell metricA={metricsA.impressions} metricB={metricsB.impressions} format={formatNumber}/></td>}
-								{showCol( 'impressions_av' ) && <td><CompareCell metricA={metricsA.impressions_av} metricB={metricsB.impressions_av} format={formatNumber}/></td>}
-								{showCol( 'clicks' ) && <td><CompareCell metricA={metricsA.clicks} metricB={metricsB.clicks} format={formatNumber}/></td>}
-								{showCol( 'ctr' ) && <td><CompareCell metricA={metricsA.ctr} metricB={metricsB.ctr} format={formatPercent}/></td>}
-								{showCol( 'viewability' ) && <td><CompareCell metricA={metricsA.viewability} metricB={metricsB.viewability} format={formatPercent}/></td>}
-							</>
-						) : (
-							// STANDARD VIEW (Free)
-							<>
-								{showCol( 'impressions' ) && <td>{formatNumber( metricsA.impressions )}</td>}
-								{showCol( 'impressions_av' ) && <td>{formatNumber( metricsA.impressions_av )}</td>}
-								{showCol( 'clicks' ) && <td>{formatNumber( metricsA.clicks )}</td>}
-								{showCol( 'ctr' ) && <td>{formatPercent( metricsA.ctr )}</td>}
-								{showCol( 'viewability' ) && <td>{formatPercent( metricsA.viewability )}</td>}
-							</>
-						)}
+						<td>
+							{renderFirstColumn( row )}
+							{compareRow && compareRow.date && (
+								<span className="adpresso-compare-cell__previous">
+									{/* translators: %s: the date of the comparison period. */}
+									{sprintf( __( 'vs. %s', 'adpresso' ), formatDate( compareRow.date ) )}
+								</span>
+							)}
+						</td>
+						{columns.map( col => (
+							<td key={col.key}>
+								{compareRow
+									? <CompareCell current={row[col.key] || 0} previous={compareRow[col.key] || 0} format={col.format} formatDelta={col.formatDelta}/>
+									: col.format( row[col.key] || 0 )}
+							</td>
+						) )}
 					</tr>
 				);
 			} )}
 			</tbody>
+			{viewMode !== 'date' && tableData.length >= rowLimit && (
+				<tfoot>
+				<tr>
+					<td colSpan={getVisibleColumnCount()} className="adpresso-data-table__limit-notice">
+						{/* translators: %d: maximum number of rows shown in the statistics table. */}
+						{sprintf( __( 'Showing the first %d entries for the current sorting. Use the filters to narrow down the list.', 'adpresso' ), rowLimit )}
+					</td>
+				</tr>
+				</tfoot>
+			)}
 		</table>
 	);
 };

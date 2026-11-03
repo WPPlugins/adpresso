@@ -4,7 +4,6 @@ namespace AdPresso;
 
 use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Admin\Admin_Menu;
-use AdPresso\Admin\AdminNotices;
 use AdPresso\Admin\AuthorGuard;
 use AdPresso\Admin\ClassicEditorRedirect;
 use AdPresso\Admin\UninstallWarning;
@@ -143,7 +142,9 @@ class Plugin {
 
 		if ( is_admin() ) {
 			$this->load_admin_integration();
-		} else {
+		}
+		// admin-ajax renders frontend fragments too (streams, "load more"): shortcodes and role gates must exist there.
+		if ( ! is_admin() || wp_doing_ajax() ) {
 			$this->load_frontend_integrations();
 		}
 		// must run during REST requests too
@@ -188,7 +189,6 @@ class Plugin {
 		$this->hook( Ad_Metaboxes_Orchestrator::class );
 		$this->hook( PageAdSettings::class );
 		$this->hook( ImportExportManager::class, true );
-		$this->hook( AdminNotices::class );
 		$this->hook( UninstallWarning::class );
 		$this->hook( NotificationManager::class );
 		$this->hook( Premium_Availability_Debug::class );
@@ -412,7 +412,8 @@ class Plugin {
 	public function gather_context(): void {
 		global $wp_query;
 
-		if ( is_admin() ) {
+		// admin-ajax.php counts as admin, but renders frontend fragments (activity streams, "load more").
+		if ( is_admin() && ! wp_doing_ajax() ) {
 			return;
 		}
 

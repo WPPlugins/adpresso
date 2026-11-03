@@ -32,18 +32,22 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 	 * @param bool $disabled
 	 * @param bool $section_premium
 	 * @param string|bool $link
+	 * @param bool        $locked Below a locked premium toggle.
 	 *
 	 * @return void
 	 */
-	function adpresso_render_toggle_tree( $items, $parent_name, $current_values, int $depth = 0, bool $premium = false, bool $disabled = false, bool $section_premium = false, string|bool $link = false ): void {
+	function adpresso_render_toggle_tree( $items, $parent_name, $current_values, int $depth = 0, bool $premium = false, bool $disabled = false, bool $section_premium = false, string|bool $link = false, bool $locked = false ): void {
 		foreach ( $items as $key => $item ) {
 			$item_label       = $item['label'];
 			$has_children     = ! empty( $item['children'] );
 			$item_is_premium  = $premium || ! empty( $item['premium'] );
 			$item_is_disabled = $disabled || ! empty( $item['disabled'] );
+			$item_is_locked   = $locked || $item_is_premium;
 
 			// Detect the value. default is 1/true, when not set.
-			$is_checked = isset( $current_values[ $key ] ) ? (bool) $current_values[ $key ] : ( $item['default'] ?? true );
+			$stored_value = isset( $current_values[ $key ] ) ? (bool) $current_values[ $key ] : (bool) ( $item['default'] ?? true );
+			// A locked premium toggle (and its children) shows off but keeps its stored value.
+			$is_checked = $stored_value && ! $item_is_locked;
 
 			// Input Name: e.g. adpresso_settings[display][pages]
 			$input_name = $parent_name . '[' . $key . ']';
@@ -65,7 +69,9 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 				<div class="adpresso-toggle-wrapper adpresso-mini-toggle <?php echo ! empty( $item['highlighted'] ) ? 'adpresso-highlighted' : ''; ?>">
 					<div class="adpresso-toggle-control">
 						<label for="<?php echo esc_attr( $input_id ); ?>" class="adpresso-toggle-switch">
-							<?php if ( ! $item_is_disabled ) : ?>
+							<?php if ( $item_is_locked && ! $item_is_disabled ) : ?>
+								<input type="hidden" name="<?php echo esc_attr( $input_name ); ?>" value="<?php echo $stored_value ? '1' : '0'; ?>">
+							<?php elseif ( ! $item_is_disabled ) : ?>
 								<input type="hidden" name="<?php echo esc_attr( $input_name ); ?>" value="0">
 							<?php endif; ?>
 							<input
@@ -76,7 +82,7 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 								class="adpresso-toggle-input adpresso-hierarchy-parent"
 								aria-labelledby="<?php echo esc_attr( $input_id ); ?>-label"
 								<?php checked( $is_checked ); ?>
-								<?php disabled( $disabled ); ?>
+								<?php disabled( $disabled || $item_is_locked ); ?>
 								<?php if ( $has_children ) {
 									echo 'data-has-children="true"';
 								} ?>
@@ -105,7 +111,7 @@ if ( ! function_exists( 'adpresso_render_toggle_tree' ) ) {
 
 				<?php if ( $has_children ) : ?>
 					<div class="adpresso-hierarchy-children" data-parent-id="<?php echo esc_attr( $input_id ); ?>">
-						<?php adpresso_render_toggle_tree( $item['children'], $parent_name, $current_values, $depth + 1, false, $item_is_disabled ); ?>
+						<?php adpresso_render_toggle_tree( $item['children'], $parent_name, $current_values, $depth + 1, false, $item_is_disabled, false, false, $item_is_locked ); ?>
 					</div>
 				<?php endif; ?>
 			</div>

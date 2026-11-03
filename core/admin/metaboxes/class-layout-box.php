@@ -129,51 +129,55 @@ class Layout_Box extends AbstractMetaboxHandler {
 		}
 		$is_saving = true;
 
-		$current_post_type = get_post_type( $post_id );
-		$layout_settings   = get_post_meta( $post_id, self::META_KEY_LAYOUT, true );
+		// Release the guard even if saving throws.
+		try {
+			$current_post_type = get_post_type( $post_id );
+			$layout_settings   = get_post_meta( $post_id, self::META_KEY_LAYOUT, true );
 
-		if ( ! is_array( $layout_settings ) ) {
-			$layout_settings = [];
-		}
-
-		// Fetch the layout data array unsanitized from the Param class, so we can validate the known structure below.
-		$data = $params_handler->getUnsanitized( 'layout_settings', [] );
-
-		// Save spacings for ads and placements.
-		if ( in_array( $current_post_type, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT ] ) ) {
-			$margins                   = $data['margin'] ?? [];
-			$margin_handler            = new ParamsHandler( $margins );
-			$layout_settings['margin'] = [
-				'top'    => $margin_handler->getId( 'top' ),
-				'right'  => $margin_handler->getId( 'right' ),
-				'bottom' => $margin_handler->getId( 'bottom' ),
-				'left'   => $margin_handler->getId( 'left' ),
-			];
-		}
-
-		// Save positioning for placements only.
-		if ( $current_post_type === Constants::POST_TYPE_PLACEMENT ) {
-			$data_handler      = new ParamsHandler( $data );
-			$position          = $data_handler->getKey( 'position', 'none' );
-			$allowed_positions = array_keys( $this->get_positioning_options_config()['default']['options'] ?? [] );
-			$allowed_positions = array_merge( $allowed_positions, array_keys( $this->get_positioning_options_config()['float']['options'] ?? [] ) );
-			$allowed_positions = array_merge( $allowed_positions, array_keys( $this->get_positioning_options_config()['block']['options'] ?? [] ) );
-
-			if ( in_array( $position, array_unique( $allowed_positions ), true ) ) {
-				$layout_settings['position'] = $position;
-			} else {
-				$layout_settings['position'] = 'none';
+			if ( ! is_array( $layout_settings ) ) {
+				$layout_settings = [];
 			}
+
+			// Fetch the layout data array unsanitized from the Param class, so we can validate the known structure below.
+			$data = $params_handler->getUnsanitized( 'layout_settings', [] );
+			$data = is_array( $data ) ? $data : [];
+
+			// Save spacings for ads and placements.
+			if ( in_array( $current_post_type, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_PLACEMENT ] ) ) {
+				$margins                   = is_array( $data['margin'] ?? null ) ? $data['margin'] : [];
+				$margin_handler            = new ParamsHandler( $margins );
+				$layout_settings['margin'] = [
+					'top'    => $margin_handler->getId( 'top' ),
+					'right'  => $margin_handler->getId( 'right' ),
+					'bottom' => $margin_handler->getId( 'bottom' ),
+					'left'   => $margin_handler->getId( 'left' ),
+				];
+			}
+
+			// Save positioning for placements only.
+			if ( $current_post_type === Constants::POST_TYPE_PLACEMENT ) {
+				$data_handler      = new ParamsHandler( $data );
+				$position          = $data_handler->getKey( 'position', 'none' );
+				$allowed_positions = array_keys( $this->get_positioning_options_config()['default']['options'] ?? [] );
+				$allowed_positions = array_merge( $allowed_positions, array_keys( $this->get_positioning_options_config()['float']['options'] ?? [] ) );
+				$allowed_positions = array_merge( $allowed_positions, array_keys( $this->get_positioning_options_config()['block']['options'] ?? [] ) );
+
+				if ( in_array( $position, array_unique( $allowed_positions ), true ) ) {
+					$layout_settings['position'] = $position;
+				} else {
+					$layout_settings['position'] = 'none';
+				}
+			}
+
+			if ( ! empty( $layout_settings ) ) {
+				update_post_meta( $post_id, self::META_KEY_LAYOUT, $layout_settings );
+			} else {
+				delete_post_meta( $post_id, self::META_KEY_LAYOUT );
+			}
+
+			parent::save( $post_id, $params_handler );
+		} finally {
+			$is_saving = false;
 		}
-
-		if ( ! empty( $layout_settings ) ) {
-			update_post_meta( $post_id, self::META_KEY_LAYOUT, $layout_settings );
-		} else {
-			delete_post_meta( $post_id, self::META_KEY_LAYOUT );
-		}
-
-		parent::save( $post_id, $params_handler );
-
-		$is_saving = false;
 	}
 }

@@ -173,7 +173,7 @@ class ParentPageCondition extends AbstractCondition {
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
 		// Get the current post.
 		$current_post = null;
-		if ( Plugin::get()->context['is_singular'] || Plugin::get()->context['is_page'] ) {
+		if ( ( Plugin::get()->context['is_singular'] ?? false ) || ( Plugin::get()->context['is_page'] ?? false ) ) {
 			$current_post = get_queried_object();
 		}
 
@@ -181,7 +181,7 @@ class ParentPageCondition extends AbstractCondition {
 		$current_post_parent_id = 0; // Standard: Top-Level
 		if ( $current_post instanceof WP_Post ) {
 			$current_post_parent_id = $current_post->post_parent;
-		} elseif ( ! Plugin::get()->context['is_singular'] && ! Plugin::get()->context['is_page'] ) {
+		} elseif ( ! ( Plugin::get()->context['is_singular'] ?? false ) && ! ( Plugin::get()->context['is_page'] ?? false ) ) {
 			// If we are not on a single page,
 			// the condition can only be met if ‘0’ (No Parent)
 			// has not been selected and the operator is ‘is_not’.

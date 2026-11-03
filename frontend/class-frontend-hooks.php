@@ -184,25 +184,35 @@ class FrontendHooks {
 			RuntimeDebugger::set_current_placement( null );
 
 			if ( $requires_frontend_logic ) {
-				$output                               = $placement->get_placeholder_html();
 				$snapshot['execution']['output_mode'] = 'js';
 				$snapshot['execution']['js_reasons']  = self::collect_js_reasons( $placement, $item, $is_item_valid, $placement_id );
 
-				// get_uid() returns the literal string '0' for every physical (post-backed) placement.
-				$uid             = $placement->get_id() ?: $placement->get_uid();
-				$config          = $placement->frontend_config_data;
-				$config['uid']   = $uid;
-				// Placement::processBackendData() already added the consent flag to its copy of the item config.
-				$config['item']  = $is_item_valid ? ( $placement->frontend_config_data['item'] ?? $item->frontend_config_data ) : null;
-				Runtime::add_virtual_placement_config( $uid, $config );
+				// Same config as a pipeline placement, fallbacks and adpresso_placement_js_config included.
+				$placement->processBackendData(); // No-op once processed; fills frontend_config_data.
+				$config = AdPipelineProcessor::build_js_config( $placement, $item instanceof Entity ? $item : null, $is_item_valid );
+				if ( $config === null ) {
+					$output                               = '';
+					$snapshot['execution']['status']      = 'skipped';
+					$snapshot['execution']['skip_reason'] = $item instanceof Entity && $item->skip_reason ? $item->skip_reason : __( 'Item invalid and no fallback.', 'adpresso' );
+				} else {
+					// get_uid() returns the literal string '0' for every physical (post-backed) placement.
+					$uid           = $placement->get_id() ?: $placement->get_uid();
+					$config['uid'] = $uid;
+					Runtime::add_virtual_placement_config( $uid, $config );
+					$output = $placement->get_placeholder_html( $config );
 
-				// A valid item shipped here still needs to tell Ad_Rendered_Tracker it was rendered
-				if ( $is_item_valid ) {
-					$item->mark_as_rendered();
+					// A valid item shipped here still needs to tell Ad_Rendered_Tracker it was rendered
+					if ( $is_item_valid ) {
+						$item->mark_as_rendered( true );
+					}
 				}
 			} else {
-				$renderer                             = PlacementRenderer::get_instance();
-				$output                               = $renderer->render( $placement, '' );
+				// Not processed (REST, AJAX): render like the pipeline would, fallbacks included.
+				$content = AdPipelineProcessor::render_ssr_with_fallback( $placement, $item, $is_item_valid )['content'];
+				$output  = $content !== '' ? PlacementRenderer::get_instance()->render( $placement, $content ) : '';
+				if ( $output !== '' && $is_item_valid ) {
+					$item->mark_as_rendered( false );
+				}
 				$snapshot['execution']['output_mode'] = 'fallback';
 			}
 		} else {
@@ -327,9 +337,9 @@ class FrontendHooks {
 
 			if ( $requires_frontend_logic ) {
 				$js_reasons = self::collect_js_reasons( $placement, $entity, true, $uid );
-				$output     = $placement->get_placeholder_html();
 				Runtime::add_virtual_placement_config( $uid, $placement->frontend_config_data );
-				$entity->mark_as_rendered();
+				$output     = $placement->get_placeholder_html( $placement->frontend_config_data );
+				$entity->mark_as_rendered( true );
 			} else {
 				$renderer    = PlacementRenderer::get_instance();
 				$type_object = $entity->get_type_object();

@@ -45,8 +45,10 @@ require $adpresso_wp_load;
 require_once ABSPATH . WPINC . '/kses.php';
 require __DIR__ . '/modules/tracking/class-tracking-storage.php';
 
-// Note: TrackingStorage's crawler check (Jaybizzle\CrawlerDetect\CrawlerDetect) silently no-ops here
 use AdPresso\Modules\Tracking\TrackingStorage;
+
+// No autoloader under SHORTINIT: load CrawlerDetect directly, so crawlers are filtered here too.
+TrackingStorage::load_crawler_detect( __DIR__ . '/' );
 
 unset( $adpresso_wp_load, $adpresso_dir, $adpresso_i, $adpresso_candidate, $adpresso_parent );
 
@@ -56,6 +58,14 @@ if ( ! $adpresso_enabled ) {
 	http_response_code( 404 );
 	exit;
 }
+
+// "Local" tracking off: accept and drop, like the REST route (StatsManager::record_batch()).
+$adpresso_tracking_settings = get_option( 'adpresso_settings_tracking', [] );
+if ( ! TrackingStorage::is_local_tracking_enabled( is_array( $adpresso_tracking_settings ) ? ( $adpresso_tracking_settings['activate_tracking'] ?? [] ) : [] ) ) {
+	http_response_code( 204 );
+	exit;
+}
+unset( $adpresso_tracking_settings );
 
 nocache_headers();
 header( 'X-Content-Type-Options: nosniff' );
@@ -124,6 +134,7 @@ function adpresso_fast_track_ip_hash_salt(): string {
 // see class-tracking-admin.php, which keeps this option in sync on every normal frontend page load.
 $adpresso_is_premium = '1' === get_option( 'adpresso_track_premium', '0' );
 
+// The site-timezone stats day comes from current_time(), which SHORTINIT loads (functions.php + options).
 $adpresso_success = TrackingStorage::record_batch( $adpresso_events, $adpresso_is_premium, adpresso_fast_track_ip_hash_salt() );
 
 if ( ! $adpresso_success ) {

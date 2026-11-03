@@ -21,7 +21,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$is_checked = (bool) $value;
+// A locked premium toggle shows off: Free must not look like the feature is running.
+$is_checked = (bool) $value && ! $premium;
 ?>
 <div class="adpresso-field-wrapper adpresso-toggle-wrapper <?php echo $highlighted ? 'adpresso-highlighted' : ''; ?> <?php echo $premium ? 'is-premium' : ''; ?> <?php echo $disabled ? 'is-disabled' : ''; ?>">
 	<div class="adpresso-toggle-control">

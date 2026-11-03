@@ -2,7 +2,9 @@
 
 namespace AdPresso\Modules\Tracking;
 
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
+use AdPresso\Modules\ModuleManager;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,6 +35,11 @@ class StatsManager {
 	 * @return bool True bei Erfolg.
 	 */
 	public function record_batch( array $events ): bool {
+		// Module or "Local" off: nothing goes into AdPresso's own statistics (REST, redirect and headless clicks alike).
+		if ( ! ModuleManager::is_active( 'tracking' ) || ! TrackingStorage::is_local_tracking_enabled( Settings::get_setting( 'activate_tracking', [] ) ) ) {
+			return true;
+		}
+
 		return TrackingStorage::record_batch(
 			$events,
 			Util::is_pro_active(),

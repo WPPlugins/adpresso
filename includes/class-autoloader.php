@@ -124,7 +124,7 @@ class Autoloader {
 	 *
 	 * @return void
 	 */
-	protected function missing_autoloader(): void {
+	public function missing_autoloader(): void {
 		?>
 		<div class="notice notice-error">
 			<p>

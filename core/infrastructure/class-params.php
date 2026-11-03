@@ -715,11 +715,20 @@ class ParamsHelper {
 					return 'sanitize_text_field';
 				} )(),
 			};
-			$sanitized_value = $handler->getArray( $id, $sanitizer );
+			if ( ( $field['type'] ?? '' ) === 'checkbox_button_group' ) {
+				// The edit modal may post a flags object, the classic form posts a key list; always store the key list.
+				$keys            = Util::get_checked_keys( $handler->getArray( $id, static fn( $value ) => $value ) );
+				$sanitized_value = array_values( array_filter( array_map( $sanitizer, $keys ), static fn( $key ) => '' !== $key ) );
+			} else {
+				$sanitized_value = $handler->getArray( $id, $sanitizer );
+			}
 		} else {
 			$sanitized_value = match ( $sanitize_type ) {
 				// For UI-only compound/virtual fields whose actual sub-values are saved separately
 				'none' => null,
+				// Plain text; a textarea field keeps its line breaks.
+				'string', 'text' => ( $field['type'] ?? '' ) === 'textarea' ? self::get_textarea( $handler, $id ) : $handler->getString( $id ),
+				'textarea' => self::get_textarea( $handler, $id ),
 				'id', 'uint' => $handler->getId( $id ),
 				'int' => $handler->getInt( $id ),
 				'bool' => $handler->getBool( $id ),
@@ -747,5 +756,19 @@ class ParamsHelper {
 		}
 
 		return $sanitized_value;
+	}
+
+	/**
+	 * Multi-line plain text (sanitize_textarea_field keeps line breaks).
+	 *
+	 * @param ParamsHandler $handler Request params.
+	 * @param string        $id      Field ID.
+	 *
+	 * @return string
+	 */
+	private static function get_textarea( ParamsHandler $handler, string $id ): string {
+		$value = $handler->getUnsanitized( $id, '' );
+
+		return is_scalar( $value ) ? sanitize_textarea_field( (string) $value ) : '';
 	}
 }

@@ -30,7 +30,8 @@ class VirtualAdsTxtGenerator {
 		$custom_lines = Settings::get_setting( 'ads_txt_custom_lines', '' );
 
 		if ( ! empty( $custom_lines ) ) {
-			$custom_lines = explode( "\n", str_replace( "\r", '', $custom_lines ) );
+			// CRLF, LF and CR-only line breaks all separate records.
+			$custom_lines = preg_split( '/\r\n|\r|\n/', (string) $custom_lines );
 			$custom_lines = array_map( 'trim', $custom_lines );
 			$custom_lines = array_filter( $custom_lines );
 

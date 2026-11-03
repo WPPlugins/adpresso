@@ -1,5 +1,6 @@
 import {__} from '@wordpress/i18n';
 import {Fragment} from '@wordpress/element';
+import {getCheckedKeys} from '../../../design/utils/checkedKeys';
 
 const outputFragments = ( summaryParts ) => {
 	return summaryParts.map( ( part, index ) => (
@@ -450,11 +451,12 @@ const getSchedulingFrequencySummary = ( section, allMetaData, entityData, i18n )
 				);
 			}
 
-			if ( schedule_days && Object.keys( schedule_days ).length > 0 && Object.keys( schedule_days ).length < 7 ) {
+			const scheduleDays = getCheckedKeys( schedule_days );
+			if ( scheduleDays.length > 0 && scheduleDays.length < 7 ) {
 				scheduleParts.push(
 					<span key="week_days" className="is-set">
 						{__( 'Runs on', 'adpresso' )}{' '}
-						{Object.values( schedule_days )
+						{scheduleDays
 						       .map( ( day ) => day ? day.charAt( 0 ).toUpperCase() + day.slice( 1 ) : '' )
 						       .join( ', ' )}
 					</span>

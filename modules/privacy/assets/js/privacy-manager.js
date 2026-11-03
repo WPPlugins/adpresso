@@ -51,6 +51,29 @@ window.AdPresso = window.AdPresso || {};
 	};
 
 	/**
+	 * One tcfData shape for the dispatched and the cached state; strips CMP internals (often huge or circular).
+	 *
+	 * @param {object|null} tcData
+	 * @returns {object|null}
+	 */
+	function normalizeTcfData( tcData ) {
+		if ( !tcData || typeof tcData !== 'object' ) {
+			return null;
+		}
+		const copy = ( map ) => ( map && typeof map === 'object' ? {...map} : {} );
+		const data = {
+			eventStatus: tcData.eventStatus ?? null,
+			gdprApplies: typeof tcData.gdprApplies === 'boolean' ? tcData.gdprApplies : null,
+			purpose:     { consents: copy( tcData.purpose?.consents ), legitimateInterests: copy( tcData.purpose?.legitimateInterests ) },
+			vendor:      { consents: copy( tcData.vendor?.consents ), legitimateInterests: copy( tcData.vendor?.legitimateInterests ) }
+		};
+		if ( typeof tcData.tcString === 'string' ) {
+			data.tcString = tcData.tcString;
+		}
+		return data;
+	}
+
+	/**
 	 * Update the internal consent state and fire an event.
 	 * Write to sessionStorage only for definitive states or 'unknown'.
 	 * A 'timeout' from getEffectiveConsentDetails should NOT overwrite sessionStorage if a better state (e.g. from TCF or Cookie) is already present.
@@ -58,7 +81,7 @@ window.AdPresso = window.AdPresso || {};
 	function updateConsentState( newStatus, source, reason = '', tcfSpecificData = null, allowNPA = false ) {
 		const oldStatus = currentConsentDetails.status;
 		const oldSource = currentConsentDetails.source;
-		currentConsentDetails = {status: newStatus, renderNPA: allowNPA, source: source, reason: reason, tcfData: tcfSpecificData};
+		currentConsentDetails = {status: newStatus, renderNPA: allowNPA, source: source, reason: reason, tcfData: normalizeTcfData( tcfSpecificData )};
 
 		const isDefinitiveUserOrCMPDecision =
 			newStatus === 'accepted' ||
@@ -68,18 +91,8 @@ window.AdPresso = window.AdPresso || {};
 
 		if ( isDefinitiveUserOrCMPDecision || newStatus === 'unknown' ) {
 			try {
-				const detailsToStore = {...currentConsentDetails};
-				// TCF Data is often huge and contains circular references or functions in some implementations.
-				// We strip most of it for sessionStorage.
-				if ( detailsToStore.tcfData ) {
-					detailsToStore.tcfData = {
-						eventStatus: detailsToStore.tcfData.eventStatus,
-						gdprApplies: detailsToStore.tcfData.gdprApplies,
-						purpose:     { consents: detailsToStore.tcfData.purpose?.consents ?? {} },
-						vendor:      { consents: detailsToStore.tcfData.vendor?.consents ?? {} }
-					};
-				}
-				sessionStorage.setItem( SESSION_CACHE_KEY, JSON.stringify( detailsToStore ) );
+				// tcfData is already normalized, so the cache holds the same shape as the event.
+				sessionStorage.setItem( SESSION_CACHE_KEY, JSON.stringify( currentConsentDetails ) );
 				if ( IS_DEBUG_MODE ) {
 					console.log( `AdPresso Privacy: Definitive state '${newStatus}' (source: ${source}) written to sessionStorage.` );
 				}
@@ -99,12 +112,139 @@ window.AdPresso = window.AdPresso || {};
 		AdPresso.events.dispatch( 'adpresso:privacyStateChange', {...currentConsentDetails} );
 	}
 
+	let tcfLocatorProxy = null;
+
+	/**
+	 * The CMP's __tcfapi, else a postMessage proxy to a __tcfapiLocator frame (CMP in this or a parent window).
+	 *
+	 * @returns {Function|null}
+	 */
+	function getTcfApi() {
+		if ( typeof window.__tcfapi === 'function' ) {
+			return window.__tcfapi;
+		}
+		if ( !tcfLocatorProxy ) {
+			const cmpWindow = findTcfLocatorWindow();
+			if ( cmpWindow ) {
+				tcfLocatorProxy = createTcfLocatorProxy( cmpWindow );
+			}
+		}
+		return tcfLocatorProxy;
+	}
+
+	/**
+	 * Walks up to the top window looking for the TCF locator frame, as the TCF spec describes.
+	 *
+	 * @returns {Window|null} The window that holds the locator frame.
+	 */
+	function findTcfLocatorWindow() {
+		let frame = window;
+		while ( frame ) {
+			try {
+				if ( frame.frames['__tcfapiLocator'] || frame.document.querySelector( 'iframe[name="__tcfapiLocator"]' ) ) {
+					return frame;
+				}
+			} catch ( e ) {
+				// Cross-origin: named frame access may still have worked above; nothing else to read.
+			}
+			if ( frame === window.top ) {
+				break;
+			}
+			frame = frame.parent;
+		}
+		return null;
+	}
+
+	/**
+	 * Standard TCF postMessage proxy: posts __tcfapiCall, routes __tcfapiReturn back to the callback.
+	 *
+	 * @param {Window} cmpWindow
+	 * @returns {Function} __tcfapi-compatible function.
+	 */
+	function createTcfLocatorProxy( cmpWindow ) {
+		const calls = {};
+		let callCount = 0;
+
+		window.addEventListener( 'message', ( event ) => {
+			let data = event.data;
+			if ( typeof data === 'string' ) {
+				try { data = JSON.parse( data ); } catch ( e ) { return; }
+			}
+			const payload = data && data.__tcfapiReturn;
+			const call = payload && calls[payload.callId];
+			if ( !call ) {
+				return;
+			}
+			if ( call.persistent ) {
+				call.listenerId = payload.returnValue?.listenerId ?? call.listenerId;
+			} else {
+				delete calls[payload.callId];
+			}
+			call.callback( payload.returnValue, payload.success );
+		} );
+
+		return ( command, version, callback, parameter ) => {
+			const callId = `adpresso-tcf-${++callCount}`;
+			if ( command === 'removeEventListener' ) {
+				// The event listener's own call answers repeatedly; drop it here.
+				Object.keys( calls ).forEach( ( id ) => {
+					if ( calls[id].persistent && calls[id].listenerId === parameter ) {
+						delete calls[id];
+					}
+				} );
+			}
+			if ( typeof callback === 'function' ) {
+				calls[callId] = {callback, persistent: command === 'addEventListener', listenerId: null};
+			}
+			cmpWindow.postMessage( {__tcfapiCall: {command, parameter, version, callId}}, '*' );
+		};
+	}
+
+	/**
+	 * Polls for a CMP loaded async/deferred (__tcfapi or the locator frame), up to tcf_init_timeout.
+	 */
+	function waitForTcfApi( onFound, onGiveUp ) {
+		const interval = 100;
+		let remaining = Math.ceil( privacyConfig.tcf_init_timeout / interval );
+		const timer = setInterval( () => {
+			if ( getTcfApi() ) {
+				clearInterval( timer );
+				onFound();
+			} else if ( --remaining <= 0 ) {
+				clearInterval( timer );
+				if ( IS_DEBUG_MODE ) {
+					console.log( 'AdPresso Privacy (TCF): No TCF API appeared in time.' );
+				}
+				onGiveUp();
+			}
+		}, interval );
+	}
+
+	let tcfListening = false;
+	let tcfListenerId = null;
+	let tcfListenerRemoved = false;
+	// The CMP's last answer and our handler, so a re-initialization can evaluate it again (no second listener).
+	let lastTcfAnswer = null;
+	let tcfAnswerHandler = null;
+
+	/**
+	 * Stops listening for TCF events; only once a final answer arrived.
+	 */
+	function removeTcfListener() {
+		tcfListenerRemoved = true;
+		const tcfApi = getTcfApi();
+		if ( tcfApi && tcfListenerId !== null ) {
+			try { tcfApi( 'removeEventListener', 2, () => {}, tcfListenerId ); } catch ( e ) {}
+		}
+	}
+
 	/**
 	 * Checks TCF API.
 	 * @returns {boolean} True, if TCF API check was performed.
 	 */
 	function checkTCFAPI() {
-		if ( typeof window.__tcfapi !== 'function' ) {
+		const tcfApi = getTcfApi();
+		if ( !tcfApi ) {
 			if ( IS_DEBUG_MODE ) {
 				console.log( 'AdPresso Privacy (TCF): __tcfapi not found.' );
 			}
@@ -113,14 +253,30 @@ window.AdPresso = window.AdPresso || {};
 			}
 			return false;
 		}
+		if ( tcfListening ) {
+			// Re-initialized (e.g. initialize( true )): a cached positive state was reset to unknown, so evaluate the last answer again.
+			if ( tcfAnswerHandler && lastTcfAnswer ) {
+				tcfAnswerHandler( lastTcfAnswer[0], lastTcfAnswer[1], true );
+			}
+			return true;
+		}
+		tcfListening = true;
 
 		if ( IS_DEBUG_MODE ) {
 			console.log( 'AdPresso Privacy (TCF): Adding TCF API event listener.' );
 		}
 		let tcfListenerHasFiredRelevantEvent = false;
-		let tcfApiListenerCallback = null;
 
-		tcfApiListenerCallback = ( tcData, success ) => {
+		const tcfApiListenerCallback = ( tcData, success, replay = false ) => {
+			if ( tcfListenerRemoved && !replay ) {
+				return;
+			}
+			if ( !replay ) {
+				lastTcfAnswer = [ tcData, success ];
+			}
+			if ( tcfListenerId === null && tcData && tcData.listenerId !== undefined && tcData.listenerId !== null ) {
+				tcfListenerId = tcData.listenerId;
+			}
 			if ( !success ) {
 				if ( IS_DEBUG_MODE ) {
 					console.warn( 'AdPresso Privacy (TCF): API event listener callback failed (success=false).' );
@@ -140,11 +296,9 @@ window.AdPresso = window.AdPresso || {};
 
 				if ( typeof tcData.gdprApplies === 'boolean' && !tcData.gdprApplies ) {
 					tcfListenerHasFiredRelevantEvent = true; // Received a relevant, resolvable event.
-					updateConsentState( 'not_needed', 'tcf', 'GDPR does not apply per TCF.' );
+					updateConsentState( 'not_needed', 'tcf', 'GDPR does not apply per TCF.', tcData );
 					// In this case we can stop listening.
-					if ( window.__tcfapi && tcfApiListenerCallback ) {
-						try { window.__tcfapi( 'removeEventListener', 2, tcfApiListenerCallback ); } catch ( e ) {}
-					}
+					removeTcfListener();
 					return;
 				}
 
@@ -183,11 +337,12 @@ window.AdPresso = window.AdPresso || {};
 			}
 		};
 
-		window.__tcfapi( 'addEventListener', 2, tcfApiListenerCallback );
+		tcfAnswerHandler = tcfApiListenerCallback;
+		tcfApi( 'addEventListener', 2, ( tcData, success ) => tcfApiListenerCallback( tcData, success ) );
 
 		// Timeout for the TCF API to ensure we don't wait indefinitely.
 		setTimeout( () => {
-			if ( !tcfListenerHasFiredRelevantEvent && (currentConsentDetails.status === 'unknown' && currentConsentDetails.source === 'initial') ) {
+			if ( !tcfListenerHasFiredRelevantEvent && currentConsentDetails.status === 'unknown' ) {
 				if ( IS_DEBUG_MODE ) {
 					console.warn( 'AdPresso Privacy (TCF): Timeout waiting for TCF tcloaded/useractioncomplete. Assuming API not fully ready or no consent.' );
 				}
@@ -195,10 +350,7 @@ window.AdPresso = window.AdPresso || {};
 				if ( privacyConfig.consent_method === 'tcf' ) {
 					updateConsentState( 'rejected', 'tcf-init-timeout', 'TCF API did not provide consent status in time.' );
 				}
-
-				if ( window.__tcfapi && tcfApiListenerCallback ) {
-					try { window.__tcfapi( 'removeEventListener', 2, tcfApiListenerCallback ); } catch ( e ) {}
-				}
+				// The listener stays: a consent given after the timeout must still arrive.
 			}
 		}, privacyConfig.tcf_init_timeout );
 
@@ -276,16 +428,23 @@ window.AdPresso = window.AdPresso || {};
 				return true;
 			},
 			complianz:            () => {
-				if ( typeof window.cmplz_get_consent_type === 'function' || typeof window.complianz !== 'undefined' ) {
+				if ( typeof window.cmplz_has_consent === 'function' || typeof window.cmplz_get_consent_type === 'function' || typeof window.complianz !== 'undefined' ) {
 					if ( IS_DEBUG_MODE ) {
 						console.log( 'AdPresso Privacy (Plugin): Complianz detected.' );
 					}
-					// Complianz uses events, but we can check the status directly.
-					const status = window.complianz?.consent_status || 'unknown';
-					if ( status === 'allow' ) {
-						updateConsentState( 'accepted', 'plugin-complianz', 'Complianz: Consent status is "allow".' );
+					let hasMarketing;
+					if ( typeof window.cmplz_has_consent === 'function' ) {
+						hasMarketing = !!window.cmplz_has_consent( 'marketing' );
 					} else {
-						updateConsentState( 'rejected', 'plugin-complianz', `Complianz: Consent status is "${status}".` );
+						// Without the API: the category cookie, e.g. cmplz_marketing=allow.
+						const cookieName = `${window.complianz?.prefix || 'cmplz_'}marketing`.replace( /[.*+?^${}()|[\]\\]/g, '\\$&' );
+						const match = document.cookie.match( new RegExp( `(?:^|;)\\s*${cookieName}\\s*=\\s*([^;]+)` ) );
+						hasMarketing = !!match && match[1] === 'allow';
+					}
+					if ( hasMarketing ) {
+						updateConsentState( 'accepted', 'plugin-complianz', 'Complianz: "marketing" consent given.' );
+					} else {
+						updateConsentState( 'rejected', 'plugin-complianz', 'Complianz: No "marketing" consent.' );
 					}
 					return true;
 				}
@@ -363,8 +522,13 @@ window.AdPresso = window.AdPresso || {};
 				if ( IS_DEBUG_MODE ) {
 					console.log( 'AdPresso Privacy (Plugin): CookiePro (Optanon) detected.' );
 				}
-				// Checks if the group for "Targeting Cookies" (group 4) is enabled (0004:1)
-				if ( cookieValue.includes( '0004:1' ) || cookieValue.includes( 'groups=...%2C4%3A1%2C...' ) ) { // URL encoded format
+				// URL-encoded query string, e.g. "...&groups=C0001%3A1%2CC0004%3A1&..."; C0004 (legacy: 4) is "Targeting Cookies".
+				let decoded = cookieValue;
+				if ( !/(^|&)groups=/.test( decoded ) ) {
+					try { decoded = decodeURIComponent( decoded ); } catch ( e ) {}
+				}
+				const groups = ( new URLSearchParams( decoded ).get( 'groups' ) || '' ).split( ',' ).map( g => g.trim() );
+				if ( groups.some( g => /^C?0*4:1$/.test( g ) ) ) {
 					updateConsentState( 'accepted', 'plugin-cookiepro', 'CookiePro: Targeting Cookies (group 4) enabled.' );
 				} else {
 					updateConsentState( 'rejected', 'plugin-cookiepro', 'CookiePro: Targeting Cookies (group 4) not enabled.' );
@@ -427,9 +591,9 @@ window.AdPresso = window.AdPresso || {};
 				for ( const serviceId of serviceIds ) {
 					try {
 						const result = window.consentApi.consentSync( serviceId );
-						// `cookie` is only populated when a matching service was actually found -
-						// consentGiven alone can reportedly be true even without a match.
-						if ( result && result.cookie && result.consentGiven ) {
+						// cookieOptIn is the per-service answer (consentGiven only means "decided", also "continue without consent");
+						// it is also true when no service matched, so the matched `cookie` is required too.
+						if ( result && result.cookie && result.cookieOptIn === true ) {
 							hasConsent = true;
 							break;
 						}
@@ -503,6 +667,25 @@ window.AdPresso = window.AdPresso || {};
 	let lateConsentWatcherTimer = null;
 
 	/**
+	 * Re-reads consent from the sources the configured method uses. A CMP event must not override TCF or the cookie.
+	 *
+	 * @returns {boolean} Whether a source answered.
+	 */
+	function recheckConsent() {
+		if ( privacyConfig.consent_method === 'custom_cookie' ) {
+			return checkCookieConsent();
+		}
+		if ( privacyConfig.consent_method === 'plugin_mode' ) {
+			return checkPluginConsent();
+		}
+		if ( privacyConfig.consent_method === 'automatic' && !tcfListening ) {
+			// A CMP that shows up late takes over via TCF.
+			return checkTCFAPI() || checkPluginConsent() || checkCookieConsent();
+		}
+		return false;
+	}
+
+	/**
 	 * Actively monitors non-TCF methods for late consent (e.g. user clicks accept later).
 	 */
 	function startLateConsentWatcher( force = false ) {
@@ -526,56 +709,48 @@ window.AdPresso = window.AdPresso || {};
 		// Borlabs Cookie
 		document.addEventListener( 'borlabs-cookie-consent-saved', ( e ) => {
 			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Borlabs event "borlabs-cookie-consent-saved" detected.', e.detail );
-			checkPluginConsent();
+			recheckConsent();
 		} );
 
 		// Complianz
 		document.addEventListener( 'cmplz_status_change', ( e ) => {
 			if ( IS_DEBUG_MODE ) console.log( `AdPresso Privacy: Complianz event "cmplz_status_change" detected: ${e.detail}` );
-			checkPluginConsent();
+			recheckConsent();
 		} );
 
 		// Cookiebot
 		window.addEventListener( 'CookiebotOnAccept', () => {
 			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Cookiebot event "CookiebotOnAccept" detected.' );
-			checkPluginConsent();
+			recheckConsent();
 		} );
 		window.addEventListener( 'CookiebotOnDecline', () => {
 			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Cookiebot event "CookiebotOnDecline" detected.' );
-			checkPluginConsent();
+			recheckConsent();
 		} );
 
 		// CookieNotice
 		document.addEventListener( 'cookie-notice-closed', () => {
 			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Cookie Notice event "cookie-notice-closed" detected.' );
-			checkPluginConsent();
+			recheckConsent();
 		} );
 
 		// Real Cookie Banner (actual events it dispatches - not "rcb_consent_updated", which doesn't exist)
 		[ 'RCB/OptIn', 'RCB/OptIn/All', 'RCB/OptOut', 'RCB/Apply/Interactive' ].forEach( ( eventName ) => {
 			document.addEventListener( eventName, () => {
 				if ( IS_DEBUG_MODE ) console.log( `AdPresso Privacy: RCB event "${eventName}" detected.` );
-				checkPluginConsent();
+				recheckConsent();
 			} );
 		} );
 
 		// DSGVO Pixelmate
 		document.addEventListener( 'pixelmate:consent', () => {
 			if ( IS_DEBUG_MODE ) console.log( 'AdPresso Privacy: Pixelmate event "pixelmate:consent" detected.' );
-			checkPluginConsent();
+			recheckConsent();
 		} );
 
 		// Polling as fallback
 		lateConsentWatcherTimer = setInterval( () => {
-			let stateChanged = false;
-
-			if ( privacyConfig.consent_method === 'custom_cookie' ) {
-				stateChanged = checkCookieConsent();
-			} else if ( privacyConfig.consent_method === 'plugin_mode' ) {
-				stateChanged = checkPluginConsent();
-			} else if ( privacyConfig.consent_method === 'automatic' && !window.__tcfapi ) {
-				stateChanged = checkPluginConsent() || checkCookieConsent();
-			}
+			recheckConsent();
 
 			if ( currentConsentDetails.status === 'accepted' || currentConsentDetails.status === 'partial' ) {
 				if ( IS_DEBUG_MODE ) {
@@ -610,10 +785,14 @@ window.AdPresso = window.AdPresso || {};
 			console.log( 'AdPresso Privacy Manager: Initializing...', privacyConfig );
 		}
 
+		// The source the cached state came from (this session), if any.
+		let cachedSource = '';
 		try {
 			const cachedStateRaw = sessionStorage.getItem( SESSION_CACHE_KEY );
 			if ( cachedStateRaw ) {
 				const cachedState = JSON.parse( cachedStateRaw );
+				cachedSource = String( cachedState.source || '' );
+				const isPositive = cachedState.status === 'accepted' || cachedState.status === 'partial' || cachedState.status === 'not_needed';
 				if ( cachedState.status === 'rejected' && (cachedState.source === 'timeout' || cachedState.source === 'getEffectiveTimeout' || cachedState.source === 'tcf-init-timeout') ) {
 					if ( IS_DEBUG_MODE ) {
 						console.log( 'AdPresso Privacy: Ignoring cached "timeout" rejection. Re-evaluating consent.' );
@@ -621,28 +800,22 @@ window.AdPresso = window.AdPresso || {};
 					currentConsentDetails.status = 'unknown'; // Reset to unknown to trigger re-evaluation
 					currentConsentDetails.source = 'cache-timeout-ignored';
 					currentConsentDetails.reason = 'Previous timeout, re-evaluating.';
+				} else if ( isPositive ) {
+					// Consent may have been withdrawn since: a cached positive never releases ads, the live answer does.
+					if ( IS_DEBUG_MODE ) {
+						console.log( 'AdPresso Privacy: Cached positive state awaits live confirmation.', cachedState );
+					}
+					currentConsentDetails.status = 'unknown';
+					currentConsentDetails.source = 'cache-awaiting-live';
+					currentConsentDetails.reason = 'Cached consent awaits confirmation by the consent source.';
 				} else {
-					currentConsentDetails = cachedState;
+					// A cached negative may block right away.
+					currentConsentDetails = {...cachedState, tcfData: normalizeTcfData( cachedState.tcfData )};
 					if ( IS_DEBUG_MODE ) {
 						console.log( 'AdPresso Privacy: Loaded consent state from session cache.', currentConsentDetails );
 					}
 				}
 				AdPresso.events.dispatch( 'adpresso:privacyStateChange', {...currentConsentDetails} );
-
-				const isDefinitivePositiveState = currentConsentDetails.status === 'accepted' || currentConsentDetails.status === 'partial' || currentConsentDetails.status === 'not_needed';
-				const isExplicitUserRejection = currentConsentDetails.status === 'rejected' && (currentConsentDetails.source === 'tcf' || currentConsentDetails.source === 'cookie' || currentConsentDetails.source.startsWith( 'plugin' ));
-				// 'automatic' mode can dynamically involve TCF, same reasoning as the 'tcf' exclusion.
-				const canEarlyExit = (isDefinitivePositiveState || isExplicitUserRejection) && privacyConfig.consent_method !== 'tcf' && privacyConfig.consent_method !== 'automatic';
-
-				if ( canEarlyExit ) {
-					if ( IS_DEBUG_MODE ) {
-						console.log( 'AdPresso Privacy: Exiting early due to definitive cached state and non-dynamic method.' );
-					}
-					return;
-				}
-				if ( IS_DEBUG_MODE && !canEarlyExit ) {
-					console.log( 'AdPresso Privacy: Cached state is not final or method is dynamic, proceeding with active checks.' );
-				}
 			}
 		} catch ( e ) {
 			if ( IS_DEBUG_MODE ) {
@@ -650,10 +823,15 @@ window.AdPresso = window.AdPresso || {};
 			}
 		}
 
+		// Always check live and keep watching, so a withdrawal is noticed.
 		let methodAttempted = false;
 		switch ( privacyConfig.consent_method ) {
 			case 'tcf':
 				methodAttempted = checkTCFAPI();
+				if ( !methodAttempted ) {
+					// The CMP may load async/deferred.
+					waitForTcfApi( checkTCFAPI, () => {} );
+				}
 				break;
 			case 'custom_cookie':
 				methodAttempted = checkCookieConsent();
@@ -664,13 +842,25 @@ window.AdPresso = window.AdPresso || {};
 			case 'automatic':
 				if ( checkTCFAPI() ) {
 					methodAttempted = true;
-				}
-				if ( !methodAttempted || !window.__tcfapi ) { // Only if TCF API couldn't be initialized or is not available.
-					if ( checkPluginConsent() ) {
-						methodAttempted = true;
-					} else if ( checkCookieConsent() ) {
-						methodAttempted = true;
-					}
+				} else if ( checkPluginConsent() ) {
+					// A known CMP plugin answers without waiting; a TCF API appearing later still takes over via the watcher.
+					methodAttempted = true;
+				} else if ( cachedSource.startsWith( 'plugin' ) || cachedSource.startsWith( 'cookie' ) || cachedSource === 'auto-no-method' ) {
+					// An earlier page of this session already waited for TCF in vain; the watcher still switches if one appears.
+					methodAttempted = runAutomaticFallbackChecks();
+				} else {
+					// TCF wins over plugin/cookie detection, so give a late (async/deferred) CMP time first.
+					waitForTcfApi(
+						() => {
+							checkTCFAPI();
+							startLateConsentWatcher();
+						},
+						() => {
+							runAutomaticFallbackChecks();
+							startLateConsentWatcher();
+						}
+					);
+					return;
 				}
 				break;
 			default:
@@ -680,16 +870,21 @@ window.AdPresso = window.AdPresso || {};
 				updateConsentState( 'unknown', 'config-error', `Unknown consent method: ${privacyConfig.consent_method}` );
 		}
 
-		if ( !methodAttempted && privacyConfig.consent_method === 'automatic' && currentConsentDetails.status === 'unknown' ) {
+		// Also with consent given, to notice a withdrawal.
+		startLateConsentWatcher();
+	}
+
+	/**
+	 * Automatic mode without TCF: plugin, then cookie detection.
+	 *
+	 * @returns {boolean} Whether a method was found.
+	 */
+	function runAutomaticFallbackChecks() {
+		const found = checkPluginConsent() || checkCookieConsent();
+		if ( !found && currentConsentDetails.status === 'unknown' ) {
 			updateConsentState( 'unknown', 'auto-no-method', 'No CMP or configured method detected/successful in auto mode.' );
 		}
-
-		if ( currentConsentDetails.status !== 'accepted' && currentConsentDetails.status !== 'partial' && currentConsentDetails.status !== 'not_needed' ) {
-			startLateConsentWatcher();
-		} else if ( privacyConfig.consent_method === 'automatic' || privacyConfig.consent_method === 'plugin_mode' ) {
-			// Even if already accepted, we start the watcher to listen for changes (e.g. user revoking consent)
-			startLateConsentWatcher();
-		}
+		return found;
 	}
 
 	/**
@@ -752,7 +947,8 @@ window.AdPresso = window.AdPresso || {};
 	};
 
 	if ( document.readyState === 'loading' ) {
-		document.addEventListener( 'DOMContentLoaded', AdPresso.privacy.initialize );
+		// Not passed directly: the event object would arrive as `force` and re-initialize an already running manager.
+		document.addEventListener( 'DOMContentLoaded', () => AdPresso.privacy.initialize() );
 	} else {
 		AdPresso.privacy.initialize();
 	}

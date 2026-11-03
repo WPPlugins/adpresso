@@ -51,6 +51,33 @@ final class Util {
 	}
 
 	/**
+	 * Checked keys of a checkbox_button_group value: a key list (canonical) or a legacy flags object like ['a' => '1', 'b' => '0'].
+	 *
+	 * @param mixed $value The stored or posted value.
+	 *
+	 * @return string[]
+	 */
+	public static function get_checked_keys( mixed $value ): array {
+		if ( ! is_array( $value ) ) {
+			return [];
+		}
+
+		$is_flags = ! empty( array_filter( array_keys( $value ), 'is_string' ) );
+		$keys     = [];
+		foreach ( $value as $key => $item ) {
+			$candidate = $is_flags ? $key : $item;
+			if ( $is_flags && ! in_array( is_string( $item ) ? strtolower( $item ) : $item, [ true, 1, '1', 'true', 'on' ], true ) ) {
+				continue;
+			}
+			if ( ( is_string( $candidate ) || is_int( $candidate ) ) && '' !== $candidate ) {
+				$keys[] = (string) $candidate;
+			}
+		}
+
+		return array_values( array_unique( $keys ) );
+	}
+
+	/**
 	 * An entity's custom code (Pro feature): empty on Free, kses'd unless its author may post unfiltered HTML.
 	 *
 	 * @param Entity $entity
@@ -155,7 +182,8 @@ final class Util {
 			return false;
 		}
 
-		return str_contains( $request, trailingslashit( rest_get_url_prefix() ) );
+		// Plain permalinks address REST as /?rest_route=/wp/v2/...
+		return str_contains( $request, trailingslashit( rest_get_url_prefix() ) ) || str_contains( $request, 'rest_route=' );
 	}
 
 	/**
@@ -290,6 +318,11 @@ final class Util {
 	}
 
 	/**
+	 * Post statuses the admin list counts: everything except trash (and auto-draft).
+	 */
+	public const LISTED_POST_STATUSES = [ 'publish', 'draft', 'pending', 'private', 'future' ];
+
+	/**
 	 * Ad/Group/Placement item counts for the admin list table tabs - total excludes trash.
 	 *
 	 * @return array<string, array{total: int, trash: int}>
@@ -304,7 +337,10 @@ final class Util {
 		$counts = [];
 		foreach ( $post_types as $key => $post_type ) {
 			$post_type_counts = wp_count_posts( $post_type );
-			$total            = (int) $post_type_counts->publish + (int) $post_type_counts->draft + (int) $post_type_counts->pending + (int) $post_type_counts->private + (int) $post_type_counts->future;
+			$total            = 0;
+			foreach ( self::LISTED_POST_STATUSES as $status ) {
+				$total += (int) ( $post_type_counts->$status ?? 0 );
+			}
 
 			$counts[ $key ] = [
 				'total' => $total,
@@ -662,6 +698,20 @@ final class Util {
 	}
 
 	/**
+	 * The general fallback shown when the item produces nothing: the placement's own, else the global one.
+	 *
+	 * @param Placement $placement   The placement.
+	 * @param bool      $with_global Whether to fall through to the global general fallback.
+	 *
+	 * @return Entity|null
+	 */
+	public static function get_effective_general_fallback_entity( Placement $placement, bool $with_global = true ): ?Entity {
+		$fallback = self::get_placement_general_fallback_entity( $placement );
+
+		return $fallback ?? ( $with_global ? self::get_global_fallback_entity( 'general_fallback' ) : null );
+	}
+
+	/**
 	 * @param Placement $placement
 	 * @param string    $meta_key
 	 *
@@ -677,17 +727,21 @@ final class Util {
 	/**
 	 * JS config of a fallback entity. Carries its own browser-side conditions, like the primary item does.
 	 *
-	 * @param Entity $entity
+	 * @param Entity         $entity
+	 * @param Placement|null $placement Its placement, when the placement's own custom code goes out with it.
+	 * @param bool           $general   General fallback: shown regardless of consent.
 	 *
 	 * @return array
 	 */
-	public static function get_fallback_frontend_config( Entity $entity ): array {
+	public static function get_fallback_frontend_config( Entity $entity, ?Placement $placement = null, bool $general = false ): array {
 		$config              = $entity->frontend_config_data;
 		$config['type_slug'] = ( $entity instanceof Group ) ? 'group' : 'ad';
 		if ( ConditionHelper::tree_contains_frontend_conditions( $entity->conditions_json ) ) {
 			$config['item_conditions_json'] = $entity->get_frontend_conditions_json();
 		}
 
-		return ConsentPolicy::add_js_flag( $config, $entity );
+		return $general
+			? ConsentPolicy::add_general_fallback_js_flag( $config )
+			: ConsentPolicy::add_js_flag( $config, $entity, $placement );
 	}
 }

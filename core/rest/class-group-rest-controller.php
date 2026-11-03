@@ -165,6 +165,11 @@ final class GroupController extends AbstractEntityController {
 		$previous_data = $group->prepare_for_rest_response();
 		$force         = (bool) $request['force'];
 
+		// Same answer as WP core's posts endpoint: trashing twice is a client error, not a server failure.
+		if ( ! $force && get_post_status( $group->get_id() ) === 'trash' ) {
+			return new WP_Error( 'rest_already_trashed', __( 'The group has already been moved to the trash.', 'adpresso' ), [ 'status' => 410 ] );
+		}
+
 		$result = adpresso_get_group_repository()->delete( $group, $force );
 
 		if ( ! $result ) {

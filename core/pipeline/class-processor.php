@@ -205,7 +205,7 @@ class AdPipelineProcessor {
 		$item_needs_js          = $is_item_valid && $item->requires_frontend_logic;
 		$needs_js               = $placement_needs_js || $item_needs_js;
 		if ( ! $needs_js ) {
-			$general_fallback = Util::get_placement_general_fallback_entity( $placement );
+			$general_fallback = Util::get_effective_general_fallback_entity( $placement, ! $is_item_valid );
 			// SSR can't evaluate the fallback's browser-side conditions (device, schedule, ...).
 			$needs_js = $general_fallback && $general_fallback->requires_frontend_logic;
 		}
@@ -247,24 +247,12 @@ class AdPipelineProcessor {
 
 		if ( $needs_js ) {
 			$output_data['output_mode'] = 'js';
-			$config                     = $placement->frontend_config_data;
-			$config['item']             = $is_item_valid
-				? array_merge( $item->frontend_config_data, $placement->frontend_config_data['item'] ?? [] )
-				: null;
-
-			if ( $output_data['injection_rules'] !== null ) {
-				$config['injection_rules'] = $output_data['injection_rules'];
-			}
-
-			// Guard at the call site so print_r() only runs when verbose debugging is active.
-			if ( RuntimeDebugger::is_active( 2 ) ) {
-				/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
-			}
+			$config                     = self::build_js_config( $placement, $item, $is_item_valid, $output_data['injection_rules'] );
 
 			// Above-the-fold LCP image: preload from <head> so the browser starts the download before the JS chain runs.
 			if (
-				$is_item_valid
+				$config
+				&& $is_item_valid
 				&& $item instanceof Ad
 				&& ! empty( $config['item']['imageUrl'] )
 				&& ! ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json )
@@ -274,19 +262,7 @@ class AdPipelineProcessor {
 				PerformanceOptimizer::add_preload_url( $config['item']['imageUrl'] );
 			}
 
-			// General fallback: primary item produced nothing. Privacy fallback: consent rejected (placement-controller.js).
-			$general_fallback = Util::get_placement_general_fallback_entity( $placement );
-			$privacy_fallback = Util::get_placement_privacy_fallback_entity( $placement );
-			if ( $general_fallback ) {
-				$config['fallback_item'] = Util::get_fallback_frontend_config( $general_fallback );
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for General Fallback Entity #{$general_fallback->get_id()}" );
-			}
-			if ( $privacy_fallback ) {
-				$config['privacy_fallback_item'] = Util::get_fallback_frontend_config( $privacy_fallback );
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Privacy Fallback Entity #{$privacy_fallback->get_id()}" );
-			}
-
-			if ( ! $is_item_valid && empty( $config['fallback_item'] ) && empty( $config['privacy_fallback_item'] ) ) {
+			if ( $config === null ) {
 				$reason                               = $item->skip_reason ?: 'Item invalid and no fallback.';
 				$placement->skip_reason               = $reason;
 				$snapshot                             = RuntimeDebugger::build_snapshot( $placement, $item );
@@ -301,20 +277,7 @@ class AdPipelineProcessor {
 				return null;
 			}
 
-			// Add Condition-JSON, if placement or item contain Frontend-Conditions
-			if ( ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json ) ) {
-				$config['placement_conditions_json'] = $placement->get_frontend_conditions_json();
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added Placement Frontend Conditions JSON." );
-			}
-			if ( ConditionHelper::tree_contains_frontend_conditions( $item->conditions_json ) ) {
-				$config['item_conditions_json'] = $item->get_frontend_conditions_json();
-				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added Item Frontend Conditions JSON." );
-			}
-
-			/**
-			 * Filter to modify the JS configuration for placements.
-			 */
-			$output_data['config'] = apply_filters( 'adpresso_placement_js_config', $config, $placement, $item );
+			$output_data['config'] = $config;
 			if ( empty( $output_data['config'] ) ) {
 				RuntimeDebugger::add_server_error_log_entry( "AdPresso WARNING [P#{$placement_id}]: JS Config is empty after processing!" );
 			}
@@ -330,49 +293,7 @@ class AdPipelineProcessor {
 			}
 		} else {
 			// SSR path
-			$inner_ssr_content = '';
-			$render_context    = [
-				'placement_id'     => $placement_id,
-				'placement'        => $placement,
-				'is_raw_output'    => $placement->outputs_raw_items(),
-				'is_inline_output' => $placement->is_inline_override,
-			];
-			$rendered_entity = $is_item_valid ? $item : null;
-			if ( $is_item_valid ) {
-				$inner_ssr_content = $item->render_ssr( $render_context );
-			}
-
-			if ( empty( $inner_ssr_content ) ) {
-				$placement_fallback_id = (int) $placement->get_meta( 'general_fallback', 0 );
-				$fallback_entity       = null;
-
-				if ( $placement_fallback_id > 0 ) {
-					$fallback_entity = Util::get_entity_from_post( $placement_fallback_id );
-				}
-
-				if ( ! $fallback_entity ) {
-					$fallback_entity = Util::get_global_fallback_entity( 'general_fallback', $is_item_valid ? $item->get_id() : 0 );
-					// Its browser-side conditions can't be checked here; the JS path handles it via globalFallbacks.
-					if ( $fallback_entity && $fallback_entity->requires_frontend_logic ) {
-						RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Global fallback #{$fallback_entity->get_id()} needs frontend logic, not rendered via SSR." );
-						$fallback_entity = null;
-					}
-				}
-
-				// render_ssr() only exists on Ad/Group, not the base Entity type
-				if ( $fallback_entity instanceof Ad || $fallback_entity instanceof Group ) {
-					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Fallback Ad #{$fallback_entity->get_id()}." );
-					$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
-
-					if ( ! empty( $inner_ssr_content ) ) {
-						$rendered_entity = $fallback_entity;
-						RuntimeDebugger::update_log_entry( $placement_id, [
-							'fallback_used' => true,
-							'fallback_id'   => $fallback_entity->get_id(),
-						] );
-					}
-				}
-			}
+			[ 'content' => $inner_ssr_content, 'entity' => $rendered_entity ] = self::render_ssr_with_fallback( $placement, $item, $is_item_valid );
 
 			if ( ! empty( $inner_ssr_content ) ) {
 				$output_data['output_mode']     = 'ssr';
@@ -411,9 +332,70 @@ class AdPipelineProcessor {
 			}
 		}
 
-		$item->mark_as_rendered();
+		$item->mark_as_rendered( $output_data['output_mode'] === 'js' );
 
 		return $output_data;
+	}
+
+	/**
+	 * Server-side output of a placement: its item, else the placement's general fallback, else the global one.
+	 * Shared by the pipeline and manual placements rendered without it (REST, AJAX).
+	 *
+	 * @param Placement $placement
+	 * @param mixed     $item          The assigned Ad/Group.
+	 * @param bool      $is_item_valid Whether $item may be displayed.
+	 *
+	 * @return array{content: string, entity: ?Entity} The HTML and the entity that produced it.
+	 */
+	public static function render_ssr_with_fallback( Placement $placement, $item, bool $is_item_valid ): array {
+		$placement_id      = $placement->get_id();
+		$inner_ssr_content = '';
+		$render_context    = [
+			'placement_id'     => $placement_id,
+			'placement'        => $placement,
+			'is_raw_output'    => $placement->outputs_raw_items(),
+			'is_inline_output' => $placement->is_inline_override,
+		];
+		$rendered_entity = $is_item_valid ? $item : null;
+		if ( $is_item_valid ) {
+			$inner_ssr_content = $item->render_ssr( $render_context );
+		}
+
+		if ( empty( $inner_ssr_content ) ) {
+			// An invalid placement fallback (expired, draft) falls through to the global one, as on the JS path.
+			$fallback_entity = Util::get_placement_general_fallback_entity( $placement );
+
+			if ( ! $fallback_entity ) {
+				$fallback_entity = Util::get_global_fallback_entity( 'general_fallback', $is_item_valid ? $item->get_id() : 0 );
+				// Its browser-side conditions can't be checked here; the JS path handles it via globalFallbacks.
+				if ( $fallback_entity && $fallback_entity->requires_frontend_logic ) {
+					RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Global fallback #{$fallback_entity->get_id()} needs frontend logic, not rendered via SSR." );
+					$fallback_entity = null;
+				}
+			}
+
+			// render_ssr() only exists on Ad/Group, not the base Entity type
+			if ( $fallback_entity instanceof Ad || $fallback_entity instanceof Group ) {
+				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Fallback Ad #{$fallback_entity->get_id()}." );
+				$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
+
+				if ( ! empty( $inner_ssr_content ) ) {
+					$rendered_entity = $fallback_entity;
+					RuntimeDebugger::update_log_entry( $placement_id, [
+						'fallback_used' => true,
+						'fallback_id'   => $fallback_entity->get_id(),
+					] );
+				}
+			}
+		}
+
+		// The wrapper's label belongs to what was rendered, not to the primary a fallback replaced.
+		$placement->label_item = '' !== $inner_ssr_content ? $rendered_entity : null;
+
+		return [
+			'content' => (string) $inner_ssr_content,
+			'entity'  => $inner_ssr_content !== '' ? $rendered_entity : null,
+		];
 	}
 
 	/**
@@ -615,4 +597,64 @@ class AdPipelineProcessor {
 		return $entity;
 	}
 
+	/**
+	 * The JS config of a placement in JS mode - the one place both the pipeline and manual placements build it.
+	 * Returns null when nothing could ever show: the item is invalid and there is no fallback.
+	 *
+	 * @param Placement  $placement
+	 * @param Entity|null $item
+	 * @param bool       $is_item_valid
+	 * @param array|null $injection_rules
+	 *
+	 * @return array|null
+	 */
+	public static function build_js_config( Placement $placement, ?Entity $item, bool $is_item_valid, ?array $injection_rules = null ): ?array {
+		$placement_id   = $placement->get_id();
+		$config         = $placement->frontend_config_data;
+		$config['item'] = $is_item_valid && $item
+			? array_merge( $item->frontend_config_data, $placement->frontend_config_data['item'] ?? [] )
+			: null;
+
+		if ( $injection_rules !== null ) {
+			$config['injection_rules'] = $injection_rules;
+		}
+
+		// Guard at the call site so print_r() only runs when verbose debugging is active.
+		if ( RuntimeDebugger::is_active( 2 ) ) {
+			/* phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_print_r Error logging is intended for debugging.*/
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: JS Path - Initial Config (Placement+Item): " . print_r( $config, true ) );
+		}
+
+		// General fallback: primary item produced nothing. Privacy fallback: consent rejected (placement-controller.js).
+		// Invalid item: only a shipped fallback keeps the placement alive, so the global one ships here too.
+		$general_fallback = Util::get_effective_general_fallback_entity( $placement, ! $is_item_valid );
+		$privacy_fallback = Util::get_placement_privacy_fallback_entity( $placement );
+		if ( $general_fallback ) {
+			$config['fallback_item'] = Util::get_fallback_frontend_config( $general_fallback, $placement, true );
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for General Fallback Entity #{$general_fallback->get_id()}" );
+		}
+		if ( $privacy_fallback ) {
+			$config['privacy_fallback_item'] = Util::get_fallback_frontend_config( $privacy_fallback );
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added JS Config for Privacy Fallback Entity #{$privacy_fallback->get_id()}" );
+		}
+
+		if ( ! $is_item_valid && empty( $config['fallback_item'] ) && empty( $config['privacy_fallback_item'] ) ) {
+			return null;
+		}
+
+		// Add Condition-JSON, if placement or item contain Frontend-Conditions
+		if ( ConditionHelper::tree_contains_frontend_conditions( $placement->conditions_json ) ) {
+			$config['placement_conditions_json'] = $placement->get_frontend_conditions_json();
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added Placement Frontend Conditions JSON." );
+		}
+		if ( $item && ConditionHelper::tree_contains_frontend_conditions( $item->conditions_json ) ) {
+			$config['item_conditions_json'] = $item->get_frontend_conditions_json();
+			RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Added Item Frontend Conditions JSON." );
+		}
+
+		/**
+		 * Filter to modify the JS configuration for placements.
+		 */
+		return apply_filters( 'adpresso_placement_js_config', $config, $placement, $item );
+	}
 }

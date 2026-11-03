@@ -70,10 +70,22 @@
 		skippedForConsent = false;
 
 		/**
+		 * True while a fallback stands in for an item consent blocks (the privacy fallback, else the general one).
+		 * @type {boolean}
+		 */
+		showingPrivacyFallback = false;
+
+		/**
 		 * The configuration of the ads that are selected for rendering.
 		 * @type {object[]|null}
 		 */
 		adsToRenderConfigs = null;
+
+		/**
+		 * The item (primary or a fallback) whose ads were last sent to render.
+		 * @type {object|null}
+		 */
+		renderedItemConfig = null;
 
 		/**
 		 * True if the placement is managed by a Lazy Loader module.
@@ -86,6 +98,42 @@
 		 * @type {boolean}
 		 */
 		isVisible = false;
+
+		/**
+		 * The view this placement belongs to: 'page', or the content loaded later it came with (dynamic-content.js).
+		 * @type {string}
+		 */
+		viewId = 'page';
+
+		/**
+		 * The live wrapper this controller rendered into; set by the CoreRenderer.
+		 * @type {HTMLElement|null}
+		 */
+		wrapperElement = null;
+
+		/**
+		 * Top-level nodes of the placement code on the page; set by the CoreRenderer.
+		 * @type {Node[]}
+		 */
+		placementCodeNodes = [];
+
+		/**
+		 * True once the placement code was output (it is withheld with the privacy fallback).
+		 * @type {boolean}
+		 */
+		placementCodeInserted = false;
+
+		/**
+		 * The consent scope changed while a render was in flight; re-checked once rendered.
+		 * @type {boolean}
+		 */
+		scopeRecheckPending = false;
+
+		/**
+		 * Listener for adpresso:privacyStateChange, kept so destroy() can remove it.
+		 * @type {Function|null}
+		 */
+		privacyStateHandler = null;
 
 		/**
 		 * Creates a new instance of the AdPlacementController.
@@ -102,7 +150,8 @@
 			}
 
 			this.placeholderElement = placeholderElement;
-			this.config = specificPlacementConfig;
+			// Own copy: several placeholders can share one config, and the renderer writes to it.
+			this.config = specificPlacementConfig ? { ...specificPlacementConfig } : specificPlacementConfig;
 
 			// Check if the config has an valid ID
 			if ( !this.config || !this.config.id ) {
@@ -117,7 +166,7 @@
 
 			this.placementId = this.config.id;
 
-			this.itemConfig = this.config.item || null;
+			this.itemConfig = this.config.item ? { ...this.config.item } : null;
 			// AdPipelineProcessor::_prepare_placement_output() sends the primary item's frontend-only conditions as a SIBLING of `item` on the placement config (config.item_conditions_json).
 			if ( this.itemConfig && this.config.item_conditions_json ) {
 				this.itemConfig.item_conditions_json = this.config.item_conditions_json;
@@ -146,17 +195,29 @@
 			} );
 
 			// Handle automatic refresh when privacy consent is granted/revoked after initial timeout.
-			AdPresso.events.on( 'adpresso:privacyStateChange', ( event ) => {
+			this.privacyStateHandler = ( event ) => {
 				const newState = event.detail.status;
 				const oldState = this.consentInfo?.status;
 
 				// If previously rejected/timeout, and now we have consent, we should refresh the placement.
-				const wasBlockedByPrivacy = ( oldState === 'rejected' || oldState === 'unknown' );
-				const nowHasConsent = ( newState === 'accepted' || newState === 'partial' );
+				// A shown item that needs no consent was never blocked (e.g. 'unknown' while a cached consent awaits the CMP).
+				const wasBlockedByPrivacy = ( oldState === 'rejected' || oldState === 'unknown' )
+					&& ( this.skippedForConsent || this.showingPrivacyFallback || this.renderedItemRequiresConsent() );
+				// 'not_needed' from the consent source (e.g. TCF: GDPR does not apply) counts as consent.
+				const isGranted = ( state ) => state === 'accepted' || state === 'partial' || state === 'not_needed';
+				const nowHasConsent = isGranted( newState );
 
-				// consent that was there got withdrawn after we already rendered.
-				const wasAllowedByPrivacy = ( oldState === 'accepted' || oldState === 'partial' || oldState === 'not_needed' );
-				const nowBlocked = ( newState === 'rejected' );
+				// Consent that was there got withdrawn after we already rendered. Items that need no consent stay.
+				const wasAllowedByPrivacy = isGranted( oldState );
+				const nowBlocked = ( newState === 'rejected' ) && this.renderedItemRequiresConsent();
+
+				// Consent narrowed or widened (accepted <-> partial, or the NPA flag flipped); 'not_needed' is full scope.
+				const scopeLevel = ( state ) => ( state === 'not_needed' ? 'accepted' : state );
+				const scopeChanged = isGranted( oldState ) && isGranted( newState )
+					&& ( scopeLevel( oldState ) !== scopeLevel( newState ) || !!this.consentInfo?.renderNPA !== !!event.detail.renderNPA );
+
+				// Updated first, so refresh() checks the new state.
+				this.consentInfo = event.detail;
 
 				if ( wasBlockedByPrivacy && nowHasConsent ) {
 					if ( IS_DEBUG_MODE ) {
@@ -166,8 +227,12 @@
 						// Nothing was rendered yet (placeholder kept), so run the full processing instead of a refresh.
 						this.skippedForConsent = false;
 						this.status = 'initialized';
-						this.consentInfo = event.detail;
 						this.process();
+						return;
+					}
+					if ( this.showingPrivacyFallback ) {
+						// Selects the primary, else a general fallback the consent now allows.
+						this.handleConsentScopeChange();
 						return;
 					}
 					this.refresh();
@@ -176,11 +241,14 @@
 						console.log( `AdPresso Controller [P#${this.placementId}]: Consent withdrawn. Handling privacy withdrawal...` );
 					}
 					this.handlePrivacyWithdrawal();
+				} else if ( scopeChanged && ( this.showingPrivacyFallback || this.renderedItemRequiresConsent() ) ) {
+					if ( IS_DEBUG_MODE ) {
+						console.log( `AdPresso Controller [P#${this.placementId}]: Consent scope changed (${oldState} -> ${newState}). Re-rendering...` );
+					}
+					this.handleConsentScopeChange();
 				}
-
-				// Update internal consentInfo for future reference.
-				this.consentInfo = event.detail;
-			} );
+			};
+			AdPresso.events.on( 'adpresso:privacyStateChange', this.privacyStateHandler );
 
 			this.status = 'initialized';
 			AdPresso.events.dispatch( 'adpresso:placementInitialized', {
@@ -215,11 +283,33 @@
 				// Global gates, a single, page-wide check shared across every placement
 				if ( AdPresso.globalGates && typeof AdPresso.globalGates.check === 'function' ) {
 					const gateResult = await AdPresso.globalGates.check();
+					// Released (e.g. content removed by dynamic-content) while this awaited: stop, render nothing.
+					if ( this.status === 'destroyed' ) {
+						return;
+					}
 					if ( !gateResult.allowed ) {
 						this.skipProcessing( `Blocked by a global gate (${gateResult.reason || 'unknown'})` );
 						return;
 					}
 				}
+
+				// Event for privacy modules or other pre-condition checks
+				let preConditionEvent = {placementId: this.placementId, controller: this, proceed: true, skipReason: ''};
+				AdPresso.events.dispatch( 'adpresso:beforePlacementProcessing', preConditionEvent );
+				if ( !preConditionEvent.proceed ) {
+					this.skipProcessing( preConditionEvent.skipReason || 'Processing skipped by module (before conditions)' );
+					return;
+				}
+
+				// Placement conditions before consent: a placement that must not run here shows no fallback either.
+				if ( !await AdPresso.evaluateConditionsJS( this.config.placement_conditions_json, this.placementId, null ) ) {
+					this.skipProcessing( 'Placement frontend conditions not met' );
+					return;
+				}
+				if ( this.status === 'destroyed' ) {
+					return;
+				}
+				AdPresso.events.dispatch( 'adpresso:placementConditionsMet', {placementId: this.placementId, controller: this} );
 
 				if ( AdPresso.privacy && typeof AdPresso.privacy.getEffectiveConsentDetails === 'function' ) {
 					const consentItem = this.itemConfig || this.config.fallback_item || {};
@@ -229,7 +319,8 @@
 						if ( IS_DEBUG_MODE ) {
 							console.log( `AdPresso Controller [P#${this.placementId}]: Item "${consentItem.name || consentItem.type}" does not require consent.` );
 						}
-						this.consentInfo = {status: 'not_needed', reason: 'Item does not require consent', renderNPA: false};
+						// The visitor's actual state (not the item's 'not_needed'), so a fallback needing consent stays gated.
+						this.consentInfo = this.getCurrentConsent();
 						AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
 							placementId:   this.placementId,
 							status:        'consent-not_needed',
@@ -242,60 +333,25 @@
 							console.log( `AdPresso Controller [P#${this.placementId}]: Awaiting privacy consent details...` );
 						}
 						this.consentInfo = await AdPresso.privacy.getEffectiveConsentDetails( this.config, consentItem );
-					}
-
-					AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
-						placementId:   this.placementId,
-						status:        `consent-${this.consentInfo.status}`,
-						reason:        `Privacy: ${this.consentInfo.reason}`,
-						placementType: this.config.placement_type
-					} );
-					if ( IS_DEBUG_MODE ) {
-						console.log( `AdPresso Controller [P#${this.placementId}]: Consent details received:`, this.consentInfo );
-					}
-
-					if ( this.consentInfo.status === 'rejected' ) {
-						const privacyFallback = this.getPrivacyFallback();
-
-						if ( privacyFallback ) {
-							if ( IS_DEBUG_MODE ) {
-								console.log( `AdPresso Controller [P#${this.placementId}]: Consent rejected. Evaluating ${privacyFallback.source} fallback...` );
-							}
-
-							const fallbackAds = await this.evaluateItem( privacyFallback.config );
-
-							if ( fallbackAds && fallbackAds.length > 0 ) {
-								this.adsToRenderConfigs = fallbackAds;
-								this.status = 'ready_to_render';
-
-								AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
-									placementId:   this.placementId,
-									status:        'rendered_fallback',
-									reason:        `Privacy consent rejected. Rendering ${privacyFallback.source} fallback.`,
-									fallbackType:  privacyFallback.source,
-									placementType: this.config.placement_type
-								} );
-
-								AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
-									placementId:        this.placementId,
-									controller:         this,
-									itemConfig:         privacyFallback.config,
-									adsToRenderConfigs: this.adsToRenderConfigs,
-									placeholderElement: this.placeholderElement,
-									isFallback:         true
-								} );
-
-								return;
-							}
+						if ( this.status === 'destroyed' ) {
+							return;
 						}
 
-						// Placeholder stays, so a later consent can still render the ad in place.
-						this.skipProcessing( `Consent rejected: ${this.consentInfo.reason}`, true );
-						return;
-					}
-					if ( this.consentInfo.status === 'unknown' ) {
-						this.skipProcessing( `Consent unknown: ${this.consentInfo.reason}`, true );
-						return;
+						AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+							placementId:   this.placementId,
+							status:        `consent-${this.consentInfo.status}`,
+							reason:        `Privacy: ${this.consentInfo.reason}`,
+							placementType: this.config.placement_type
+						} );
+						if ( IS_DEBUG_MODE ) {
+							console.log( `AdPresso Controller [P#${this.placementId}]: Consent details received:`, this.consentInfo );
+						}
+
+						// No answer counts as missing consent too: the fallbacks fill the slot until consent arrives.
+						if ( this.consentInfo.status === 'rejected' || this.consentInfo.status === 'unknown' ) {
+							await this.renderPrivacyFallbackOrSkip();
+							return;
+						}
 					}
 				} else {
 					if ( IS_DEBUG_MODE ) {
@@ -304,22 +360,10 @@
 					this.consentInfo = {status: 'not_needed', reason: 'Privacy module inactive', renderNPA: false};
 				}
 
-				// Event for privacy modules or other pre-condition checks
-				let preConditionEvent = {placementId: this.placementId, controller: this, proceed: true, skipReason: ''};
-				AdPresso.events.dispatch( 'adpresso:beforePlacementProcessing', preConditionEvent );
-				if ( !preConditionEvent.proceed ) {
-					this.skipProcessing( preConditionEvent.skipReason || 'Processing skipped by module (before conditions)' );
+				let selectedAds = this.itemConfig ? ( await this.selectItem( this.itemConfig ) || [] ) : [];
+				if ( this.status === 'destroyed' ) {
 					return;
 				}
-
-				// Check the placement frontend conditions
-				if ( !await AdPresso.evaluateConditionsJS( this.config.placement_conditions_json, this.placementId, null ) ) {
-					this.skipProcessing( 'Placement frontend conditions not met' );
-					return;
-				}
-				AdPresso.events.dispatch( 'adpresso:placementConditionsMet', {placementId: this.placementId, controller: this} );
-
-				let selectedAds = this.itemConfig ? ( await this.evaluateItem( this.itemConfig ) || [] ) : [];
 				let usingFallback = false;
 				// The item actually rendered - its layout (e.g. grid) applies, not the primary's.
 				let renderedItemConfig = this.itemConfig;
@@ -331,18 +375,12 @@
 					}
 
 					// Consent was not rejected here (that case returned above), so this is the general fallback chain.
-					let fallbackConfig = this.config.fallback_item;
-					let fallbackSource = 'placement_local';
-					if ( !fallbackConfig ) {
-						const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
-						if ( globalGeneralFallback && globalGeneralFallback.config ) {
-							fallbackConfig = { ...globalGeneralFallback.config, type_slug: globalGeneralFallback.type };
-							fallbackSource = 'global_general';
-						}
-					}
+					const generalFallback = this.getGeneralFallback();
+					const fallbackConfig = generalFallback?.config;
+					const fallbackSource = generalFallback?.source;
 
 					if ( fallbackConfig ) {
-						selectedAds = await this.evaluateItem( fallbackConfig );
+						selectedAds = await this.selectItem( fallbackConfig );
 
 						if ( selectedAds && selectedAds.length > 0 ) {
 							usingFallback = true;
@@ -363,9 +401,27 @@
 					return;
 				}
 
+				// A fallback needing consent behind a consent-free primary: wait for an open answer like any such item.
+				if ( !this.consentAllowsItem( renderedItemConfig ) && this.consentInfo?.status === 'unknown'
+					&& typeof AdPresso.privacy?.getEffectiveConsentDetails === 'function' ) {
+					this.consentInfo = await AdPresso.privacy.getEffectiveConsentDetails( this.config, renderedItemConfig );
+				}
+
+				// Consent can be withdrawn while the checks above awaited.
+				if ( !this.consentAllowsItem( renderedItemConfig ) ) {
+					await this.renderPrivacyFallbackOrSkip();
+					return;
+				}
+
 				this.adsToRenderConfigs = selectedAds;
+				this.renderedItemConfig = renderedItemConfig;
+				// A general fallback shown without consent stands in like the privacy fallback: placement code withheld.
+				this.showingPrivacyFallback = usingFallback && !this.consentAllowsItem( null );
 
 				// Ads are selected, and ready to render
+				if ( this.status === 'destroyed' ) {
+					return;
+				}
 				this.status = 'ready_to_render';
 				AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
 					placementId:        this.placementId,
@@ -383,6 +439,91 @@
 				this.dispatchError( `JS Error: ${error.message}` );
 				this.removePlaceholder();
 			}
+		}
+
+		/**
+		 * Consent missing: render the consent substitute, else skip with the placeholder kept for a late consent.
+		 */
+		async renderPrivacyFallbackOrSkip() {
+			if ( IS_DEBUG_MODE ) {
+				console.log( `AdPresso Controller [P#${this.placementId}]: Consent ${this.consentInfo?.status}. Evaluating fallbacks...` );
+			}
+
+			const substitute = await this.selectConsentSubstitute();
+			if ( this.status === 'destroyed' ) {
+				return;
+			}
+
+			if ( substitute ) {
+				this.adsToRenderConfigs = substitute.ads;
+				this.renderedItemConfig = substitute.config;
+				this.showingPrivacyFallback = true;
+				this.status = 'ready_to_render';
+
+				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+					placementId:   this.placementId,
+					status:        'rendered_fallback',
+					reason:        `Privacy consent ${this.consentInfo?.status}. Rendering ${substitute.source} fallback.`,
+					fallbackType:  substitute.source,
+					placementType: this.config.placement_type
+				} );
+
+				AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
+					placementId:        this.placementId,
+					controller:         this,
+					itemConfig:         substitute.config,
+					adsToRenderConfigs: this.adsToRenderConfigs,
+					placeholderElement: this.placeholderElement,
+					isFallback:         true
+				} );
+
+				return;
+			}
+
+			// Placeholder stays, so a later consent can still render the ad in place.
+			this.skipProcessing( `Consent rejected: ${this.consentInfo?.reason}`, true );
+		}
+
+		/**
+		 * What stands in for an item consent blocks: the privacy fallback if the consent allows it, else the
+		 * general fallback (PHP flags it consent-free, so it shows regardless of consent).
+		 *
+		 * @param {function(object): Promise<object[]|null>} select Selects the ads of a fallback config.
+		 * @returns {Promise<{config: object, source: string, ads: object[]}|null>}
+		 */
+		async selectConsentSubstitute( select = ( config ) => this.selectItem( config ) ) {
+			const candidates = [ this.getPrivacyFallback(), this.getGeneralFallback() ].filter( Boolean );
+			for ( const candidate of candidates ) {
+				if ( !this.consentAllowsItem( candidate.config ) ) {
+					continue;
+				}
+				const ads = await select( candidate.config );
+				if ( ads && ads.length > 0 ) {
+					return {...candidate, ads};
+				}
+			}
+			return null;
+		}
+
+		/**
+		 * Selection awaits, so copies of a placement can pick the same ad: modules claim the pick synchronously,
+		 * a refused claim selects again (the claimed ad is then taken).
+		 */
+		async selectItem( itemConfig ) {
+			const attempts = Object.keys( itemConfig.ads || {} ).length + 1;
+			for ( let attempt = 0; attempt < attempts; attempt++ ) {
+				const selectedAds = await this.evaluateItem( itemConfig );
+				if ( !selectedAds || selectedAds.length === 0 ) {
+					return selectedAds;
+				}
+
+				const claim = {placementId: this.placementId, controller: this, itemConfig, ads: selectedAds, proceed: true};
+				AdPresso.events.dispatch( 'adpresso:claimSelectedAds', claim );
+				if ( claim.proceed ) {
+					return selectedAds;
+				}
+			}
+			return null;
 		}
 
 		/**
@@ -461,7 +602,26 @@
 			return null;
 		}
 
+		/**
+		 * General fallback for a primary item that rendered nothing: the placement's own, else the global one.
+		 *
+		 * @returns {{config: object, source: string}|null}
+		 */
+		getGeneralFallback() {
+			if ( this.config.fallback_item ) {
+				return {config: this.config.fallback_item, source: 'placement_local'};
+			}
+			const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
+			if ( globalGeneralFallback && globalGeneralFallback.config ) {
+				return {config: {...globalGeneralFallback.config, type_slug: globalGeneralFallback.type}, source: 'global_general'};
+			}
+			return null;
+		}
+
 		skipProcessing( reason = 'Skipped by controller', keepPlaceholder = false ) {
+			if ( this.status === 'destroyed' ) {
+				return;
+			}
 			this.skippedForConsent = keepPlaceholder;
 			this.status = 'skipped';
 			AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
@@ -485,6 +645,11 @@
 				placementType: this.config.placement_type
 			} );
 			AdPresso.events.dispatch( 'adpresso:placementRendered', {placementId: this.placementId, renderedCount: renderedCount, controller: this} );
+
+			if ( this.scopeRecheckPending ) {
+				this.scopeRecheckPending = false;
+				this.handleConsentScopeChange();
+			}
 		}
 
 		removePlaceholder() {
@@ -520,7 +685,8 @@
 				return;
 			}
 
-			this.status = 'processing_refresh'; // Wichtig: Status ändern
+			const previousStatus = this.status;
+			this.status = 'processing_refresh';
 
 			const refreshItem = this.itemConfig || this.config.fallback_item;
 			if ( !refreshItem ) {
@@ -528,9 +694,30 @@
 				return;
 			}
 
+			// Never brings back an item the current consent doesn't allow (e.g. over a privacy fallback).
+			if ( !this.consentAllowsItem( refreshItem ) ) {
+				if ( IS_DEBUG_MODE ) console.log( 'AdPresso: Refresh blocked, consent does not allow the item.' );
+				this.status = previousStatus;
+				return;
+			}
+
 			this.evaluateItem( refreshItem ).then( selectedAds => {
+				if ( this.status === 'destroyed' ) {
+					return;
+				}
+				// Consent withdrawn while evaluating: the withdrawal was ignored (not 'rendered'), so run it now.
+				if ( !this.consentAllowsItem( refreshItem ) ) {
+					this.status = previousStatus;
+					if ( this.status === 'rendered' && this.renderedItemRequiresConsent() ) {
+						this.handlePrivacyWithdrawal();
+					}
+					return;
+				}
+
 				if ( selectedAds && selectedAds.length > 0 ) {
 					this.adsToRenderConfigs = selectedAds;
+					this.renderedItemConfig = refreshItem;
+					this.showingPrivacyFallback = false;
 
 					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
 						placementId:        this.placementId,
@@ -541,25 +728,163 @@
 						isRefresh:          true
 					} );
 				} else {
-					// Falls keine Ads gefunden wurden, zurück auf rendered setzen
-					this.status = 'skipped';
+					// Nothing to show: what was there (e.g. the privacy fallback) stays.
+					this.status = previousStatus;
+					if ( this.scopeRecheckPending ) {
+						this.scopeRecheckPending = false;
+						this.handleConsentScopeChange();
+					}
 				}
 			} );
 		}
 
 		/**
-		 * Reacts to consent being withdrawn after this placement already showed something.
+		 * Whether the current consent state allows rendering the given item.
+		 *
+		 * @param {object} item
+		 * @returns {boolean}
 		 */
-		handlePrivacyWithdrawal() {
+		consentAllowsItem( item ) {
+			if ( !AdPresso.privacy || ( item && item.requires_consent === false ) ) {
+				return true;
+			}
+			const status = this.consentInfo?.status;
+			return status === 'accepted' || status === 'partial' || status === 'not_needed';
+		}
+
+		/**
+		 * Whether what this placement currently shows needs consent; a missing flag fails safe.
+		 *
+		 * @returns {boolean}
+		 */
+		renderedItemRequiresConsent() {
+			const item = this.renderedItemConfig || this.itemConfig || this.config.fallback_item;
+			return !( item && item.requires_consent === false );
+		}
+
+		/**
+		 * The visitor's current consent; without a readable state it fails safe ('unknown').
+		 *
+		 * @returns {object}
+		 */
+		getCurrentConsent() {
+			if ( typeof AdPresso.privacy?.getCurrentConsentDetails === 'function' ) {
+				const current = AdPresso.privacy.getCurrentConsentDetails();
+				if ( current && current.status ) {
+					return current;
+				}
+			}
+			return {status: 'unknown', reason: 'Consent state not available', renderNPA: false};
+		}
+
+		/**
+		 * Same consent by value: the watcher re-dispatches an unchanged state as a new object.
+		 *
+		 * @param {object|null} a
+		 * @param {object|null} b
+		 * @returns {boolean}
+		 */
+		isSameConsent( a, b ) {
+			if ( !a || !b ) {
+				return a === b;
+			}
+			return a.status === b.status && !!a.renderNPA === !!b.renderNPA;
+		}
+
+		/**
+		 * Consent narrowed or widened (accepted <-> partial): select again, so NPA signal and vendor checks apply.
+		 * An item the new scope doesn't allow gives way to the privacy fallback, else it is removed.
+		 */
+		handleConsentScopeChange() {
+			if ( this.status === 'skipped' && this.skippedForConsent ) {
+				this.skippedForConsent = false;
+				this.status = 'initialized';
+				this.process();
+				return;
+			}
+			if ( this.status !== 'rendered' ) {
+				this.scopeRecheckPending = [ 'processing', 'ready_to_render', 'rendering', 'processing_refresh' ].includes( this.status );
+				return;
+			}
+
+			const scope = this.consentInfo;
+			const generalFallback = this.getGeneralFallback();
+			const candidates = [ this.itemConfig, generalFallback?.config ].filter( Boolean );
+			this.status = 'processing_refresh';
+
+			const select = async () => {
+				for ( const item of candidates ) {
+					const ads = await this.evaluateItem( item );
+					if ( !this.isSameConsent( this.consentInfo, scope ) ) {
+						return 'stale';
+					}
+					if ( ads && ads.length > 0 && this.consentAllowsItem( item ) ) {
+						return {item, ads};
+					}
+				}
+				return null;
+			};
+
+			select().then( ( result ) => {
+				if ( this.status === 'destroyed' ) {
+					return;
+				}
+				if ( result === 'stale' ) {
+					// A newer change was ignored while this ran (not 'rendered'), so handle the current state now.
+					this.status = 'rendered';
+					const status = this.consentInfo?.status;
+					if ( status === 'accepted' || status === 'partial' || status === 'not_needed' ) {
+						this.handleConsentScopeChange();
+					} else if ( this.renderedItemRequiresConsent() ) {
+						this.handlePrivacyWithdrawal();
+					}
+					return;
+				}
+				if ( result ) {
+					this.adsToRenderConfigs = result.ads;
+					this.renderedItemConfig = result.item;
+					this.showingPrivacyFallback = false;
+					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
+						placementId:        this.placementId,
+						controller:         this,
+						itemConfig:         result.item,
+						adsToRenderConfigs: this.adsToRenderConfigs,
+						placeholderElement: this.placeholderElement,
+						isRefresh:          true
+					} );
+					return;
+				}
+				this.status = 'rendered';
+				// The privacy fallback already shows: keep it.
+				if ( !this.showingPrivacyFallback ) {
+					this.handlePrivacyWithdrawal( scope );
+				}
+			} ).catch( () => {
+				this.status = 'rendered';
+			} );
+		}
+
+		/**
+		 * Reacts to consent being withdrawn after this placement already showed something.
+		 *
+		 * @param {object|null} scope Narrowed consent the item is not allowed under (null: consent withdrawn).
+		 */
+		handlePrivacyWithdrawal( scope = null ) {
 			const canWithdraw = this.status === 'rendered';
 			if ( ! canWithdraw ) {
 				return;
 			}
 
 			const showFallbackOrRemove = ( fallbackAds, fallbackConfig = null ) => {
+				if ( this.status === 'destroyed' ) {
+					return;
+				}
 				if ( fallbackAds && fallbackAds.length > 0 ) {
+					this.removePlacementCode();
 					this.status = 'processing_refresh';
 					this.adsToRenderConfigs = fallbackAds;
+					this.renderedItemConfig = fallbackConfig;
+					this.showingPrivacyFallback = true;
 					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
 						placementId:        this.placementId,
 						controller:         this,
@@ -572,7 +897,9 @@
 					return;
 				}
 
-				this.removeRenderedContent();
+				// With the placeholder back in place, a late consent re-renders through process().
+				this.skippedForConsent = this.removeRenderedContent();
+				this.showingPrivacyFallback = false;
 				this.status = 'skipped';
 				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
 					placementId:   this.placementId,
@@ -583,23 +910,68 @@
 				AdPresso.events.dispatch( 'adpresso:placementSkipped', {placementId: this.placementId, reason: 'Consent withdrawn', controller: this} );
 			};
 
-			const privacyFallback = this.getPrivacyFallback();
-			if ( privacyFallback ) {
-				this.evaluateItem( privacyFallback.config ).then( ( ads ) => showFallbackOrRemove( ads, privacyFallback.config ) );
+			if ( this.getPrivacyFallback() || this.getGeneralFallback() ) {
+				this.selectConsentSubstitute( ( config ) => this.evaluateItem( config ) ).then( ( substitute ) => {
+					// Consent came back or changed again (or a refresh started) while evaluating.
+					const status = this.consentInfo?.status;
+					const stillApplies = scope ? this.isSameConsent( this.consentInfo, scope ) : !( status === 'accepted' || status === 'partial' || status === 'not_needed' );
+					if ( this.status !== 'rendered' || !stillApplies ) {
+						return;
+					}
+					showFallbackOrRemove( substitute?.ads ?? null, substitute?.config ?? null );
+				} );
 			} else {
 				showFallbackOrRemove( null );
 			}
 		}
 
 		/**
-		 * Removes the already-rendered ad wrapper from the DOM.
+		 * Removes the already-rendered ad wrapper and placement code, leaving the placeholder in their place.
+		 *
+		 * @returns {boolean} Whether the placeholder is in the page again (anchor for a later render).
 		 */
 		removeRenderedContent() {
-			const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
-			const wrapper = document.querySelector( `[data-${prefix}-wrap="${this.config.public_id}"]` );
+			const prefix = window.adpressoData?.frontendPrefix || 'wpap';
+			// :not(script): the placeholder carries the same attribute.
+			const wrapper = this.wrapperElement || document.querySelector( `[data-${prefix}-wrap="${this.config.public_id}"]:not(script)` );
+			// Only a removed wrapper takes the ads with it; raw items stay, so no anchor (a re-render would duplicate them).
+			let anchored = false;
+			if ( wrapper && wrapper.isConnected && this.placeholderElement ) {
+				if ( !this.placeholderElement.isConnected ) {
+					wrapper.parentNode.insertBefore( this.placeholderElement, wrapper );
+				}
+				anchored = true;
+			}
 			if ( wrapper ) {
 				wrapper.remove();
 			}
+			this.wrapperElement = null;
+			this.removePlacementCode();
+			return anchored;
+		}
+
+		/**
+		 * Removes the placement code nodes; a later render may output it again.
+		 */
+		removePlacementCode() {
+			this.placementCodeNodes.forEach( node => node.remove() );
+			this.placementCodeNodes = [];
+			this.placementCodeInserted = false;
+		}
+
+		/**
+		 * Detaches this controller from the page, e.g. when its content is removed again.
+		 */
+		destroy() {
+			if ( this.status === 'destroyed' ) {
+				return;
+			}
+			if ( this.privacyStateHandler ) {
+				AdPresso.events.off( 'adpresso:privacyStateChange', this.privacyStateHandler );
+				this.privacyStateHandler = null;
+			}
+			this.status = 'destroyed';
+			AdPresso.events.dispatch( 'adpresso:placementDestroyed', {placementId: this.placementId, controller: this} );
 		}
 
 	}

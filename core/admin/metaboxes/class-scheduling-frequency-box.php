@@ -3,6 +3,7 @@
 namespace AdPresso\Admin\Metaboxes;
 
 use AdPresso\Constants;
+use AdPresso\Entities\Entity;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Infrastructure\Util;
 
@@ -27,6 +28,13 @@ class Scheduling_Frequency_Box extends AbstractMetaboxHandler {
 	public const META_KEY_SHORTCUT = Constants::META_PREFIX . 'max_impressions_shortcut';
 
 	public string $summary_callback = 'getSchedulingFrequencySummary';
+
+	/**
+	 * True while parent::save() runs its generic field loop.
+	 *
+	 * @var bool
+	 */
+	private bool $in_generic_save = false;
 
 	public function get_box_id(): string {
 		return 'adpresso_scheduling_frequency';
@@ -59,9 +67,27 @@ class Scheduling_Frequency_Box extends AbstractMetaboxHandler {
 		$this->save_scheduling( $post_id, $params_handler );
 		$this->save_impression_limits( $post_id, $params_handler );
 
+		$this->in_generic_save = true;
 		parent::save( $post_id, $params_handler );
+		$this->in_generic_save = false;
 
 		$is_saving = false;
+	}
+
+	/**
+	 * Schedule_days is owned by save_scheduling() (weekday whitelist, delete when empty); the generic loop must not rewrite it.
+	 *
+	 * @param Entity $entity The entity.
+	 *
+	 * @return array
+	 */
+	public function get_fields( Entity $entity ): array {
+		$fields = parent::get_fields( $entity );
+		if ( ! $this->in_generic_save ) {
+			return $fields;
+		}
+
+		return array_values( array_filter( $fields, static fn( $field ) => 'schedule_days' !== ( $field['id'] ?? '' ) ) );
 	}
 
 	/**
@@ -103,7 +129,7 @@ class Scheduling_Frequency_Box extends AbstractMetaboxHandler {
 		}
 
 		// Days of the week, e.g. ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
-		$days_raw      = $params_handler->getArray( 'schedule_days' );
+		$days_raw      = Util::get_checked_keys( $params_handler->getArray( 'schedule_days' ) );
 		$meta_key_days = Constants::META_PREFIX . 'schedule_days';
 
 		if ( ! empty( $days_raw ) ) {

@@ -9,7 +9,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	}
 
 	const {
-		frontendPrefix = 'adpresso',
+		frontendPrefix = 'wpap',
 		adpressoDebugData:           debugData,
 		adpressoDebugActive:         debugLevel,
 		adpressoFiredHookPlacements: firedHooks = []
@@ -128,6 +128,11 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		}
 
 		if ( status === 'success' ) {
+			return null;
+		}
+
+		// In-progress/informational live statuses (initialized_js, lazy_init, consent-accepted, ...) get no reason badge.
+		if ( status !== 'skipped' && status !== 'error' && ! status.includes( 'rejected' ) ) {
 			return null;
 		}
 
@@ -278,11 +283,14 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		wrapper.append( icon( statusIcon ) );
 
 		const typeLabel = payload.type === 'group' ? 'Group' : 'Ad';
-		wrapper.append( el( 'span', '', `${typeLabel} #${payload.id}: ${payload.title}` ) );
+		wrapper.append( el( 'span', 'adpresso-payload-title', `${typeLabel} #${payload.id}: ${payload.title}` ) );
 
 		if ( payload.info ) {
 			const infoText = `Mode: ${payload.info.output} | Visible ads: ${payload.info.visible_ads}`;
 			wrapper.append( el( 'span', 'adpresso-group-info', infoText ) );
+			if ( payload.info.static_refresh ) {
+				wrapper.append( el( 'span', 'adpresso-group-info adpresso-group-warning', 'Refresh has no effect: fixed priorities always pick the same ads' ) );
+			}
 		}
 
 		if ( payload.edit_url ) {
@@ -459,7 +467,7 @@ document.addEventListener( 'DOMContentLoaded', () => {
 
 			items.forEach( item => {
 				const title = item.querySelector( '.adpresso-title' )?.textContent.toLowerCase() || '';
-				const payloadTitle = item.querySelector( '.adpresso-debug-payload span:not(.adpresso-group-info):not(.adpresso-skip-reason)' )?.textContent.toLowerCase() || '';
+				const payloadTitle = item.querySelector( '.adpresso-debug-payload .adpresso-payload-title' )?.textContent.toLowerCase() || '';
 				const candidateTitles = Array.from( item.querySelectorAll( '.candidate-title' ) ).map( t => t.textContent.toLowerCase() ).join( ' ' );
 
 				const matches = title.includes( term ) || payloadTitle.includes( term ) || candidateTitles.includes( term );

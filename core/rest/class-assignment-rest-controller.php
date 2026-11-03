@@ -76,10 +76,9 @@ class AssignmentController {
 	 */
 	public function get_ad_assignments_permission_check( WP_REST_Request $request ): bool|WP_Error {
 		$ad_id = (int) $request->get_param( 'ad_id' );
-		if ( $ad_id === 0 ) {
-			return true;
-		}
-		if ( ! current_user_can( 'edit_post', $ad_id ) ) {
+		// A new (unsaved) ad has no post yet - fall back to the type-level capability.
+		$allowed = 0 === $ad_id ? current_user_can( adpresso_get_capability( 'edit_ad' ) ) : current_user_can( 'edit_post', $ad_id );
+		if ( ! $allowed ) {
 			return new WP_Error( 'rest_forbidden', __( 'Sorry, you are not allowed to view these assignments.', 'adpresso' ), [ 'status' => 403 ] );
 		}
 
@@ -105,7 +104,7 @@ class AssignmentController {
 		// Get the IDs of groups this ad is assigned to
 		$assigned_group_ids = [];
 		if ( $ad_id > 0 ) {
-			$assigned_group_ids = $group_repository->find_by_contained_ad( $ad_id, [], true );
+			$assigned_group_ids = $group_repository->find_by_contained_ad( $ad_id, [ 'publish', 'draft' ], false, true );
 		}
 
 		// Prepare the group array for the response, adding the 'is_assigned_to_ad' flag.
@@ -134,7 +133,7 @@ class AssignmentController {
 		$placements             = $placement_repository->get_all( [ 'any' ], false );
 		$assigned_placement_ids = [];
 		if ( $ad_id > 0 ) {
-			$assigned_placement_ids = $placement_repository->get_by_using_item( $ad_id, 'ad', [ 'any' ], true );
+			$assigned_placement_ids = $placement_repository->get_by_using_item( $ad_id, 'ad', [ 'any' ], false, true );
 		}
 		$placements_response = [];
 
@@ -203,13 +202,13 @@ class AssignmentController {
 
 		$placements             = $placement_repository->get_all( [ 'any' ], false );
 		$placements_response    = [];
-		$assigned_placement_ids = $placement_repository->get_by_using_item( $group_id, 'group', [ 'any' ], true );
+		$assigned_placement_ids = $placement_repository->get_by_using_item( $group_id, 'group', [ 'any' ], false, true );
 
-		foreach ( $placements as $placement_id => $placement ) {
+		foreach ( $placements as $placement ) {
 			$item = $placement->get_item();
 
 			$placements_response[] = [
-				'id'         => $placement_id,
+				'id'         => $placement->get_id(),
 				'title'      => $placement->get_title(),
 				'type_label' => $placement->get_type_object() ? $placement->get_type_object()->get_title() : $placement->get_type(),
 				'item_id'    => $item ? $item->get_id() : 0, // Important for the replacement logic

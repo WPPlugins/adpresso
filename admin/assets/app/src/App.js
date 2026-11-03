@@ -1002,8 +1002,8 @@ function App() {
 (function () {
 	const {addQueryArgs, removeQueryArgs} = wp.url;
 
-	// Update the URL when a modal is opened
-	AdPresso.events.on( 'adpresso:openEditModal', ( event ) => {
+	// Update the URL once the modal really opened an entity (not on a request the user cancelled).
+	AdPresso.events.on( 'adpresso:modalEntityOpened', ( event ) => {
 		const {entityType, entityId} = event.detail;
 
 		// Add params to the URL

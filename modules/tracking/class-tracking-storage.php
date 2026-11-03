@@ -66,10 +66,13 @@ class TrackingStorage {
 			if ( 'impression_av' === $event_type && ! $is_premium ) {
 				continue;
 			}
-			// The CrawlerDetect UA check above covers tracking.js/Headless clicks.
 			// A redirect click (LinkRedirector) can additionally carry its own verdict in 'fraud_hint' (e.g. Traffic Guard's IP/rate checks, when active).
 			$is_fraudulent_click = $is_crawler_ua || ! empty( $event['fraud_hint'] );
 			if ( 'click' === $event_type && $is_fraudulent_click && ! $is_premium ) {
+				continue;
+			}
+			// Known crawlers never count, in any tier.
+			if ( $is_crawler_ua && 'click' !== $event_type ) {
 				continue;
 			}
 
@@ -78,6 +81,12 @@ class TrackingStorage {
 			$ad_id        = self::to_id( $event['adId'] ?? 0 );
 
 			if ( 0 === $ad_id ) {
+				continue;
+			}
+
+			// Pro keeps a crawler click in the click log (flagged), but not in the statistics.
+			if ( 'click' === $event_type && $is_crawler_ua ) {
+				$clicks_to_log[] = [ 'event' => $event, 'is_fraudulent' => true ];
 				continue;
 			}
 
@@ -102,7 +111,7 @@ class TrackingStorage {
 					$grouped_stats[ $key ]['impressions_av'] ++;
 					break;
 				case 'click':
-					// Pro counts + logs a fraud-flagged click anyway.
+					// Pro counts + logs a fraud_hint-flagged click anyway.
 					$grouped_stats[ $key ]['clicks'] ++;
 					if ( $is_premium ) {
 						$clicks_to_log[] = [ 'event' => $event, 'is_fraudulent' => $is_fraudulent_click ];
@@ -111,12 +120,19 @@ class TrackingStorage {
 			}
 		}
 
-		if ( empty( $grouped_stats ) ) {
+		if ( empty( $grouped_stats ) && empty( $clicks_to_log ) ) {
 			return true;
 		}
 
-		$date_utc  = current_time( 'mysql', true );
-		$date_only = substr( $date_utc, 0, 10 );
+		$date_utc = current_time( 'mysql', true );
+
+		if ( empty( $grouped_stats ) ) {
+			self::log_clicks( $clicks_to_log, $clicks_log_table, $ip_hash_salt, $date_utc );
+			return true;
+		}
+
+		// Stats days follow the site's timezone (older rows keep their UTC day); works under SHORTINIT too.
+		$date_only = substr( current_time( 'mysql' ), 0, 10 );
 
 		$values = [];
 		foreach ( $grouped_stats as $stat ) {
@@ -148,11 +164,23 @@ class TrackingStorage {
 			return false;
 		}
 
-		foreach ( $clicks_to_log as $click_to_log ) {
-			self::log_click_details( $click_to_log['event'], $clicks_log_table, $ip_hash_salt, $date_utc, $click_to_log['is_fraudulent'] );
-		}
+		self::log_clicks( $clicks_to_log, $clicks_log_table, $ip_hash_salt, $date_utc );
 
 		return true;
+	}
+
+	/**
+	 * @param array  $clicks_to_log
+	 * @param string $table_name
+	 * @param string $ip_hash_salt
+	 * @param string $timestamp_utc
+	 *
+	 * @return void
+	 */
+	private static function log_clicks( array $clicks_to_log, string $table_name, string $ip_hash_salt, string $timestamp_utc ): void {
+		foreach ( $clicks_to_log as $click_to_log ) {
+			self::log_click_details( $click_to_log['event'], $table_name, $ip_hash_salt, $timestamp_utc, $click_to_log['is_fraudulent'] );
+		}
 	}
 
 	/**
@@ -208,6 +236,67 @@ class TrackingStorage {
 		}
 
 		return is_string( $value ) && ctype_digit( $value ) ? (int) $value : 0;
+	}
+
+	/**
+	 * Loads CrawlerDetect without an autoloader (fast-track.php, SHORTINIT), from the build's packages/ or the dev vendor/.
+	 *
+	 * @param string $plugin_dir Plugin root with trailing slash.
+	 *
+	 * @return bool Whether the class is available afterwards.
+	 */
+	public static function load_crawler_detect( string $plugin_dir ): bool {
+		if ( class_exists( 'Jaybizzle\CrawlerDetect\CrawlerDetect', false ) ) {
+			return true;
+		}
+
+		foreach ( [ 'packages', 'vendor' ] as $base ) {
+			$src = $plugin_dir . $base . '/jaybizzle/crawler-detect/src/';
+			if ( ! is_file( $src . 'CrawlerDetect.php' ) ) {
+				continue;
+			}
+			foreach ( [ 'Fixtures/AbstractProvider.php', 'Fixtures/Crawlers.php', 'Fixtures/Exclusions.php', 'Fixtures/Headers.php', 'CrawlerDetect.php' ] as $file ) {
+				require_once $src . $file;
+			}
+
+			return true;
+		}
+
+		return false;
+	}
+
+	/**
+	 * Whether "Local" tracking (AdPresso's own statistics) is on.
+	 *
+	 * @param mixed $activate_tracking The 'activate_tracking' setting: a toggle_list, i.e. [ 'frontend' => '1', 'activate_active_view' => '0' ].
+	 *
+	 * @return bool
+	 */
+	public static function is_local_tracking_enabled( mixed $activate_tracking ): bool {
+		return self::is_toggle_on( $activate_tracking, 'frontend' );
+	}
+
+	/**
+	 * Whether Active View is on. It is a child of "Local" in the settings, so it needs that too.
+	 *
+	 * @param mixed $activate_tracking The 'activate_tracking' setting.
+	 *
+	 * @return bool
+	 */
+	public static function is_active_view_enabled( mixed $activate_tracking ): bool {
+		return self::is_local_tracking_enabled( $activate_tracking ) && self::is_toggle_on( $activate_tracking, 'activate_active_view' );
+	}
+
+	/**
+	 * A toggle that was never saved counts as on: both tracking toggles default to 1.
+	 *
+	 * @param mixed  $toggle_list
+	 * @param string $key
+	 *
+	 * @return bool
+	 */
+	private static function is_toggle_on( mixed $toggle_list, string $key ): bool {
+		return ! is_array( $toggle_list ) || ! array_key_exists( $key, $toggle_list ) || (bool) $toggle_list[ $key ];
 	}
 
 	/**

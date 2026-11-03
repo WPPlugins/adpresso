@@ -58,7 +58,8 @@ class Dummy implements AdTypeInterface {
 	 * @return string
 	 */
 	public function get_frontend_image_url(): string {
-		return 'https://placehold.co/300x250?text=Dummy+Ad';
+		// Shipped with the plugin: a third-party host would get the visitor's IP without consent.
+		return plugins_url( 'frontend/assets/img/placeholder-300x250.svg', ADPRESSO_FILE );
 	}
 
 	/**

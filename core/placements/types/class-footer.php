@@ -36,7 +36,7 @@ class Footer implements PlacementTypeInterface {
 	 * @return string
 	 */
 	public function get_description(): string {
-		return __( 'Inject ads or code into the <footer> area of your site.', 'adpresso' );
+		return __( 'Inject ads or code at the end of the page, right before the closing </body> tag.', 'adpresso' );
 	}
 
 	/**

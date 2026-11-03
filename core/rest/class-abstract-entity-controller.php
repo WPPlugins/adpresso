@@ -94,6 +94,11 @@ abstract class AbstractEntityController {
 			'author'        => 'author',
 			'conditions'    => [ 'meta_key' => Constants::META_PREFIX . 'conditions_tree' ],
 			'preview'       => [ 'meta_key' => Constants::META_PREFIX . 'image_id', 'orderby' => 'meta_value_num' ],
+			'target_url'    => [ 'meta_key' => Constants::META_PREFIX . 'target_url' ],
+			'refresh'       => [
+				'meta_key' => Constants::META_PREFIX . 'refresh',
+				'orderby'  => 'meta_value_num',
+			],
 		] );
 		$this->query_handler_registry->register( new Handlers\SortQueryHandler( $sort_map ) );
 	}

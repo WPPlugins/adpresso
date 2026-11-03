@@ -13,12 +13,13 @@
 	'use strict';
 
 	const {
-		frontendPrefix:      prefix = 'adpresso',
+		frontendPrefix:      prefix = 'wpap',
 		adpressoDebugActive: debugActiveRaw
 	} = window.adpressoData;
 	const adpressoDebugActive = Number( debugActiveRaw );
 	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 	const PLACEHOLDER_SELECTOR = `script[type="text/${prefix}-tmpl"]`;
+	const claimedPlaceholders = new WeakSet();
 
 	/**
 	 * Reads window.adpressoData.placementConfig fresh on every call instead of
@@ -28,6 +29,58 @@
 	 */
 	function getPlacementConfig() {
 		return window.adpressoData?.placementConfig || {};
+	}
+
+	// Configs read from placeholders, by public_id.
+	const inlineConfigs = new Map();
+
+	/**
+	 * The config a placeholder carries in its body (Placement::get_placeholder_html()), or null.
+	 *
+	 * @param {HTMLScriptElement} placeholder
+	 * @returns {object|null}
+	 */
+	function readInlineConfig( placeholder ) {
+		const json = placeholder.textContent.trim();
+		if ( !json ) {
+			return null;
+		}
+		try {
+			const config = JSON.parse( json );
+			if ( config && config.public_id ) {
+				inlineConfigs.set( config.public_id, config );
+			}
+			return config;
+		} catch ( e ) {
+			if ( IS_DEBUG_MODE ) {
+				console.warn( 'AdPresso Main: Unreadable config in placeholder, falling back to adpressoData.', e );
+			}
+			return null;
+		}
+	}
+
+	/**
+	 * A placement's config by public_id: from its placeholder, else from adpressoData.
+	 *
+	 * @param {string} publicId
+	 * @returns {object|null}
+	 */
+	function getConfig( publicId ) {
+		return inlineConfigs.get( publicId )
+			|| Object.values( getPlacementConfig() ).find( c => c.public_id === publicId )
+			|| null;
+	}
+
+	/**
+	 * Every placement config this page knows: adpressoData plus those read from placeholders.
+	 *
+	 * @returns {object[]}
+	 */
+	function getConfigs() {
+		const configs = new Map();
+		Object.values( getPlacementConfig() ).forEach( c => configs.set( c.public_id || c.id, c ) );
+		inlineConfigs.forEach( ( c, publicId ) => configs.set( publicId, c ) );
+		return Array.from( configs.values() );
 	}
 
 	/**
@@ -49,6 +102,23 @@
 		},
 
 		/**
+		 * Parses the placement code and records it on the controller, so a consent withdrawal can remove it again.
+		 *
+		 * @returns {Node[]} Detached nodes.
+		 */
+		buildPlacementCode: function ( config, controller, prefix ) {
+			const nodes = AdPresso.utils.parseHtmlToNodes( config.custom_placement_code );
+			nodes.forEach( node => {
+				if ( node.nodeType === 1 ) {
+					node.classList.add( `${prefix}-placement-code` );
+				}
+			} );
+			controller.placementCodeNodes = nodes;
+			controller.placementCodeInserted = nodes.length > 0;
+			return nodes;
+		},
+
+		/**
 		 * Will be called, when the AdPlacementController signaled that ads can be rendered.
 		 *
 		 * @param {CustomEvent} event - The Event-Object.
@@ -65,8 +135,10 @@
 			const config = controller.config; // Placement-Config
 			// The item actually rendered (a fallback brings its own layout), else the placement's primary item.
 			const itemConfig = event.detail.itemConfig || controller.itemConfig;
-			const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
+			const prefix = window.adpressoData?.frontendPrefix || 'wpap';
 			const isGrid = itemConfig && itemConfig.output_mode === 'grid';
+			// 'flex' is the legacy key of the slider (DefaultGroup handles both alike).
+			const isSlider = itemConfig && ( itemConfig.output_mode === 'slider' || itemConfig.output_mode === 'flex' );
 			// Grid shows at most columns x rows ads, like SSR (DefaultGroup); cut before any impression is counted.
 			const adsToRenderConfigs = isGrid && itemConfig.grid_limit > 0 && Array.isArray( event.detail.adsToRenderConfigs )
 				? event.detail.adsToRenderConfigs.slice( 0, itemConfig.grid_limit )
@@ -116,10 +188,14 @@
 
 			if ( isBackground ) {
 				// Only a single Image ad is supported
+				const bgAdConfig = adsToRenderConfigs[0];
 				AdPresso.events.dispatch( 'adpresso:backgroundFragmentReady', {
 					placementId: placementId,
 					config:      config,
-					adConfig:    adsToRenderConfigs[0]
+					adConfig:    bgAdConfig,
+					// background-placement.js dispatches adRendered once the background is applied.
+					controller:  controller,
+					groupId:     bgAdConfig?.groupId || ( itemConfig?.type === 'group' ? itemConfig.id : 0 )
 				} );
 				if ( typeof controller.markAsRendered === 'function' ) {
 					controller.markAsRendered( 1 );
@@ -165,9 +241,14 @@
 			let mainPlacementWrapper = null;
 
 			if ( isRefresh && !isPopup ) {
-				mainPlacementWrapper = document.querySelector( `[data-${prefix}-wrap="${config.public_id}"]` );
+				// Own wrapper only: repeated placements share one public_id, a lookup would hit the first copy.
+				if ( controller.wrapperElement ) {
+					mainPlacementWrapper = controller.wrapperElement.isConnected ? controller.wrapperElement : null;
+				} else {
+					mainPlacementWrapper = document.querySelector( `[data-${prefix}-wrap="${config.public_id}"]` );
+				}
 				if ( mainPlacementWrapper ) {
-					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-group-grid, .${prefix}-mixed-label-wrap, .${prefix}-custom-code` );
+					const oldContent = mainPlacementWrapper.querySelectorAll( `.${prefix}-item, .${prefix}-group-grid, .${prefix}-slider-wrapper, .${prefix}-mixed-label-wrap, .${prefix}-custom-code` );
 					oldContent.forEach( node => node.remove() );
 				}
 			} else {
@@ -177,14 +258,14 @@
 
 			config.ad_label_text = originalLabelText;
 
-			let gridContainer = null;
+			let cellContainer = null;
 
 			if ( isGrid ) {
 				const cols = parseInt( itemConfig.columns ) || 3;
 				const gap = parseInt( itemConfig.inner_margin ) || 2;
 				const groupId = itemConfig.id || 0;
 
-				gridContainer = AdPresso.utils.createElement( 'div', {
+				cellContainer = AdPresso.utils.createElement( 'div', {
 					class:                         `${prefix}-group-grid ${prefix}-group-grid-${groupId}`, // Same markup as DefaultGroup (SSR).
 					style:                         `display:grid; grid-template-columns:repeat(${cols}, 1fr); gap:${gap}%;`,
 					[`data-${prefix}-collection`]: groupId
@@ -194,13 +275,32 @@
 				if ( itemConfig.grid_css ) {
 					const gridStyle = document.createElement( 'style' );
 					gridStyle.textContent = itemConfig.grid_css;
-					gridContainer.appendChild( gridStyle );
+					cellContainer.appendChild( gridStyle );
 				}
 
 				if ( mainPlacementWrapper ) {
-					mainPlacementWrapper.appendChild( gridContainer );
+					mainPlacementWrapper.appendChild( cellContainer );
+				}
+			} else if ( isSlider ) {
+				// Same markup as DefaultGroup (SSR); the slides are the cells below.
+				const sliderWrapper = AdPresso.utils.createElement( 'div', {class: `${prefix}-slider-wrapper`} );
+				cellContainer = AdPresso.utils.createElement( 'div', {
+					class:                         `${prefix}-slider-container`,
+					'data-interval':               String( parseInt( itemConfig.slider_interval ) || 3000 ),
+					[`data-${prefix}-collection`]: itemConfig.id || 0
+				} );
+				if ( itemConfig.slider_css ) {
+					const sliderStyle = document.createElement( 'style' );
+					sliderStyle.textContent = itemConfig.slider_css;
+					sliderWrapper.appendChild( sliderStyle );
+				}
+				sliderWrapper.appendChild( cellContainer );
+
+				if ( mainPlacementWrapper ) {
+					mainPlacementWrapper.appendChild( sliderWrapper );
 				}
 			}
+			const cellClass = isSlider ? `${prefix}-slider-slide` : `${prefix}-grid-item`;
 			const fragment = document.createDocumentFragment();
 			let renderedCount = 0;
 			// For popups, "rendered into a fragment" does not mean "shown to the user" - the trigger can still prevent the popup from ever actually appearing.
@@ -261,12 +361,12 @@
 					} );
 
 					const appendTarget = ( isRefresh && mainPlacementWrapper )
-						? (gridContainer || mainPlacementWrapper)
-						: (gridContainer || mainPlacementWrapper || fragment);
+						? (cellContainer || mainPlacementWrapper)
+						: (cellContainer || mainPlacementWrapper || fragment);
 
 					// Grid cells get the same item container as the SSR grid.
-					const cellTarget = gridContainer
-						? appendTarget.appendChild( AdPresso.utils.createElement( 'div', {class: `${prefix}-grid-item`} ) )
+					const cellTarget = cellContainer
+						? appendTarget.appendChild( AdPresso.utils.createElement( 'div', {class: cellClass} ) )
 						: appendTarget;
 					cellTarget.appendChild( finalNodeToAppend );
 					customAdCodeNodes.forEach( node => cellTarget.appendChild( node ) );
@@ -288,7 +388,9 @@
 						placementId: placementId,
 						groupId:     context.groupId,
 						adId:        adId,
-						rid:         rid
+						rid:         rid,
+						instance:    controller, // Impressions are counted once per instance, so a refresh rotation doesn't recount.
+						viewId:      controller.viewId || 'page'
 					};
 
 					// Only a live wrapper (refresh) is on the page already; everything else waits for the insertion below.
@@ -300,6 +402,18 @@
 					renderedCount ++;
 				}
 			} );
+
+			// Placement code withheld while the privacy fallback showed: output it once the item is back (late consent).
+			if ( isRefresh && !isPopup && mainPlacementWrapper && renderedCount > 0 && config.custom_placement_code
+				&& !controller.showingPrivacyFallback && !controller.placementCodeInserted ) {
+				const codeNodes = this.buildPlacementCode( config, controller, prefix );
+				mainPlacementWrapper.after( ...codeNodes );
+				codeNodes.forEach( node => {
+					if ( node.nodeType === 1 ) {
+						AdPresso.utils.executeInlineScripts( node );
+					}
+				} );
+			}
 
 			// Popups never have a live-DOM wrapper to patch in place (their content
 			// sits detached in PopupPlacement.renderedFragment - or inside the
@@ -316,8 +430,9 @@
 				if ( mainPlacementWrapper ) {
 					fragment.appendChild( mainPlacementWrapper );
 				}
-				if ( config.custom_placement_code && !isRefresh ) {
-					AdPresso.utils.parseHtmlToNodes( config.custom_placement_code )
+				// Placement code counts as consent-requiring (ConsentPolicy), so never with the privacy fallback.
+				if ( config.custom_placement_code && !isRefresh && !controller.showingPrivacyFallback ) {
+					this.buildPlacementCode( config, controller, prefix )
 						.forEach( node => fragment.appendChild( node ) );
 				}
 
@@ -337,6 +452,7 @@
 					// run until actually attached to the live document.
 					const topLevelNodes = Array.from( fragment.childNodes );
 					placeholderElement.parentNode.insertBefore( fragment, placeholderElement );
+					controller.wrapperElement = mainPlacementWrapper;
 					topLevelNodes.forEach( node => {
 						if ( node.nodeType === 1 ) {
 							AdPresso.utils.executeInlineScripts( node );
@@ -344,6 +460,11 @@
 					} );
 					pendingAdRenderedEvents.forEach( adRenderedEvent => AdPresso.events.dispatch( 'adpresso:adRendered', adRenderedEvent ) );
 				}
+			}
+
+			// Autoplay needs the live slider (initial insert or refreshed in place).
+			if ( isSlider && cellContainer && cellContainer.isConnected ) {
+				AdPresso.utils.startSlider( cellContainer, prefix );
 			}
 
 			if ( typeof controller.removePlaceholder === 'function' && !isRefresh ) {
@@ -382,8 +503,22 @@
 	 *
 	 * @param {ParentNode} root
 	 */
-	function initPlaceholders( root ) {
-		root.querySelectorAll( PLACEHOLDER_SELECTOR ).forEach( placeholder => {
+	/**
+	 * @param {ParentNode} root
+	 * @param {object}     [options]
+	 * @param {string}     [options.viewId='page']         View the placements belong to (see dynamic-content.js).
+	 * @param {boolean}    [options.skipPageScoped=false]  Leave header/bar/overlay placeholders alone, e.g. in loaded content.
+	 * @returns {AdPlacementController[]} The controllers created by this call.
+	 */
+	function initPlaceholders( root, options = {} ) {
+		const {viewId = 'page', skipPageScoped = false} = options;
+		const controllers = [];
+
+		AdPresso.utils.queryAll( root, PLACEHOLDER_SELECTOR ).forEach( placeholder => {
+			// A placeholder kept in the DOM (lazy, waiting for consent) must not get a second controller on a re-scan.
+			if ( claimedPlaceholders.has( placeholder ) ) {
+				return;
+			}
 			// Get the placements public ID.
 			const publicId = placeholder.getAttribute( `data-${prefix}-wrap` );
 
@@ -394,11 +529,22 @@
 			// Markup rendered in another request (e.g. an AJAX-loaded stream) carries a different public_id - fall back to the placement ID.
 			const placementId = placeholder.getAttribute( `data-${prefix}-pl` );
 			const configs     = Object.values( getPlacementConfig() );
-			const config      = configs.find( c => c.public_id === publicId )
+			const config      = readInlineConfig( placeholder )
+				|| configs.find( c => c.public_id === publicId )
 				|| ( placementId && configs.find( c => String( c.id ) === placementId ) );
 
+			if ( config && skipPageScoped && config.page_scoped ) {
+				// The page's own copy of a header/bar/overlay placement already runs; this one would be a duplicate.
+				claimedPlaceholders.add( placeholder );
+				placeholder.remove();
+				return;
+			}
+
 			if ( config ) {
+				claimedPlaceholders.add( placeholder );
 				const controller = new AdPresso.AdPlacementController( placeholder, config );
+				controller.viewId = viewId;
+				controllers.push( controller );
 
 				if ( controller.status === 'initialized' && !controller.isLazyManaged ) {
 					controller.process().catch( error => {
@@ -414,9 +560,14 @@
 				placeholder.remove();
 			}
 		} );
+
+		return controllers;
 	}
 
 	AdPresso.initPlaceholders = initPlaceholders;
+	AdPresso.content = AdPresso.content || {};
+	AdPresso.content.getConfig = getConfig;
+	AdPresso.content.getConfigs = getConfigs;
 
 	// Make sure the DOM is ready before initializing.
 	if ( document.readyState === 'loading' ) {

@@ -11,7 +11,7 @@
  * @wordpress-plugin
  * Plugin Name:       AdPresso
  * Description:       Manage and optimize your ads in WordPress
- * Version:           1.6.0
+ * Version:           1.7.0
  * Plugin URI:        https://wpadpresso.com
  * Author:            AdPresso
  * Text Domain:       adpresso
@@ -35,7 +35,7 @@ if ( defined( 'ADPRESSO_FILE' ) ) {
     return;
 }
 const ADPRESSO_FILE = __FILE__;
-const ADPRESSO_VERSION = '1.6.0';
+const ADPRESSO_VERSION = '1.7.0';
 define( 'ADPRESSO_ABSPATH', dirname( ADPRESSO_FILE ) . '/' );
 define( 'ADPRESSO_PLUGIN_BASENAME', plugin_basename( ADPRESSO_FILE ) );
 define( 'ADPRESSO_BASE_URL', plugin_dir_url( ADPRESSO_FILE ) );
@@ -99,6 +99,10 @@ if ( !function_exists( 'adpresso' ) ) {
 }
 $installer = new Installer();
 register_activation_hook( ADPRESSO_FILE, [$installer, 'install'] );
+// Updates never fire the activation hook: new tables and the asset-masking rebuild run on the next load instead.
+add_action( 'plugins_loaded', [$installer, 'check_for_updates'] );
+// Before Pro boots (plugins_loaded:10), so TG never reads the not-yet-renamed legacy storage.
+add_action( 'plugins_loaded', [$installer, 'maybe_migrate_traffic_guard_storage'], 5 );
 register_uninstall_hook( ADPRESSO_FILE, [Uninstall::class, 'uninstall_native'] );
 $uninstaller = new Uninstall();
 $uninstaller->initialize();

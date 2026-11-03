@@ -6,6 +6,7 @@ use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\RuntimeDebugger;
 
@@ -53,6 +54,45 @@ class ConsentPolicy {
 
 		$config['requires_consent'] = self::requires_consent( $item, $placement );
 
+		// Each group child too: privacy-pro.js decides per ad in the NPA (partial) state.
+		if ( $item instanceof Group && ! empty( $config['ads'] ) && is_array( $config['ads'] ) && method_exists( $item, 'get_valid_ads' ) ) {
+			$child_ads = $item->get_valid_ads();
+			foreach ( $config['ads'] as $ad_id => $ad_config ) {
+				if ( is_array( $ad_config ) && ( $child_ads[ $ad_id ] ?? null ) instanceof Ad ) {
+					$config['ads'][ $ad_id ]['requires_consent'] = self::requires_consent( $child_ads[ $ad_id ], $placement );
+				}
+			}
+		}
+
+		return $config;
+	}
+
+	/**
+	 * The general fallback is the last resort and shows regardless of consent.
+	 * The placement's custom code stays withheld without consent (placement-controller.js).
+	 *
+	 * @param array $config The fallback's frontend config.
+	 *
+	 * @return array
+	 */
+	public static function add_general_fallback_js_flag( array $config ): array {
+		if ( ! apply_filters( 'adpresso_privacy_module_active', ModuleManager::is_active( PrivacyService::MODULE_ID ) ) ) {
+			return $config;
+		}
+
+		$config['requires_consent']    = false;
+		$config['is_general_fallback'] = true;
+
+		// Group children too: privacy-pro.js checks each ad (partial consent, TCF vendor, CMP service).
+		if ( ! empty( $config['ads'] ) && is_array( $config['ads'] ) ) {
+			foreach ( $config['ads'] as $ad_id => $ad_config ) {
+				if ( is_array( $ad_config ) ) {
+					$config['ads'][ $ad_id ]['requires_consent']    = false;
+					$config['ads'][ $ad_id ]['is_general_fallback'] = true;
+				}
+			}
+		}
+
 		return $config;
 	}
 
@@ -60,12 +100,14 @@ class ConsentPolicy {
 	 * The decision itself, without debug side effects.
 	 *
 	 * @param Entity         $item
-	 * @param Placement|null $placement
+	 * @param Placement|null $placement Its custom placement code is printed with the item.
 	 *
 	 * @return bool
 	 */
 	private static function requires_consent( Entity $item, ?Placement $placement = null ): bool {
-		if ( $item instanceof Ad ) {
+		if ( ( $item instanceof Ad || $item instanceof Group ) && $placement && self::has_output_custom_code( $placement, 'custom_placement_code' ) ) {
+			$requires_consent = true;
+		} elseif ( $item instanceof Ad ) {
 			$requires_consent = ! self::ad_is_privacy_safe( $item );
 		} elseif ( $item instanceof Group ) {
 			$requires_consent = self::group_requires_consent( $item );
@@ -89,13 +131,25 @@ class ConsentPolicy {
 		}
 
 		// A type-based exemption (Image/Dummy) only covers that type's own first-party output. custom_ad_code can carry arbitrary third-party markup on any ad type.
-		if ( (string) $ad->get_meta( 'custom_ad_code', '' ) !== '' ) {
+		if ( self::has_output_custom_code( $ad, 'custom_ad_code' ) ) {
 			return false;
 		}
 
 		$allowed_privacy_types = apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] );
 
 		return in_array( $ad->get_type(), $allowed_privacy_types, true );
+	}
+
+	/**
+	 * Whether custom code is actually output: same Pro gate as Util::get_custom_code().
+	 *
+	 * @param Entity $entity
+	 * @param string $meta_key
+	 *
+	 * @return bool
+	 */
+	private static function has_output_custom_code( Entity $entity, string $meta_key ): bool {
+		return Util::is_pro_active() && (string) $entity->get_meta( $meta_key, '' ) !== '';
 	}
 
 	/**

@@ -89,7 +89,12 @@ const FilterPopover = ( {
 			: allOptions;
 
 		const visibleValues = visibleOptions.map( o => o.value );
-		const allVisibleSelected = visibleValues.length > 0 && visibleValues.every( v => tempSelection.includes( v ) );
+		// "Select all" never combines the exclusive value (trash) with others, like the per-option handler.
+		const exclusiveValue = filterConfig.exclusiveValue;
+		const selectAllValues = exclusiveValue && visibleValues.some( v => v !== exclusiveValue )
+			? visibleValues.filter( v => v !== exclusiveValue )
+			: visibleValues;
+		const allVisibleSelected = selectAllValues.length > 0 && selectAllValues.every( v => tempSelection.includes( v ) );
 
 		useEffect( () => {
 			setSearchQuery( '' );
@@ -477,7 +482,11 @@ const FilterPopover = ( {
 									onChange={( checked ) => {
 										setTempSelection( prev => {
 											if ( checked ) {
-												return Array.from( new Set( [...prev, ...visibleValues] ) );
+												if ( exclusiveValue && selectAllValues.includes( exclusiveValue ) ) {
+													return [exclusiveValue];
+												}
+												const base = exclusiveValue ? prev.filter( v => v !== exclusiveValue ) : prev;
+												return Array.from( new Set( [...base, ...selectAllValues] ) );
 											}
 											return prev.filter( v => !visibleValues.includes( v ) );
 										} );

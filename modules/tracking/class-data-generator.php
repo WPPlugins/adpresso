@@ -75,19 +75,21 @@ class TrackingDataGenerator {
 		$stats_table = $wpdb->prefix . 'adpresso_stats';
 		$sql_values = [];
 		$date_format = 'Y-m-d';
-		$current_time = current_time( 'timestamp', true ); // UTC
+		// Site-local days, like the tracking writes.
+		$today                 = new \DateTimeImmutable( current_time( 'Y-m-d' ), new \DateTimeZone( 'UTC' ) );
 		$variation_impressions = (int) $config['avg_impressions_per_day'] * 0.05;
 
 		for ( $i = 0; $i < $config['days_back']; $i++ ) {
-			$stat_date = gmdate( $date_format, strtotime( "-$i days", $current_time ) );
+			$stat_date = $today->modify( "-$i days" )->format( $date_format );
 
 			foreach ( $combinations as $combo ) {
 				$impressions = max( 0, (int) $config['avg_impressions_per_day'] + wp_rand( $variation_impressions * -1, $variation_impressions ) );
-				$clicks = (int) ( $impressions * ( ( $config['avg_ctr_percent'] + wp_rand( -100, 100 ) / 100 ) / 100 ) );
+				// A low CTR plus negative jitter must not produce negative clicks.
+				$clicks = max( 0, (int) ( $impressions * ( ( $config['avg_ctr_percent'] + wp_rand( -100, 100 ) / 100 ) / 100 ) ) );
 
 				$impressions_av = 0;
 				if ( $config['include_active_view'] ) {
-					$impressions_av = (int) ( $impressions * ( ( $config['avg_viewability_percent'] + wp_rand( -10, 10 ) ) / 100 ) );
+					$impressions_av = max( 0, (int) ( $impressions * ( ( $config['avg_viewability_percent'] + wp_rand( -10, 10 ) ) / 100 ) ) );
 				}
 
 				$sql_values[] = $wpdb->prepare(

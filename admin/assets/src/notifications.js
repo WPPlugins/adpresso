@@ -137,7 +137,7 @@
 			const otherItems = [...innerWrapper.querySelectorAll( '.item' )].filter(
 				( elem ) => {
 					return (
-						!elem.isEqualNode( item ) && elem.offsetTop > item.offsetTop
+						elem !== item && elem.offsetTop > item.offsetTop
 					);
 				}
 			);
@@ -209,6 +209,14 @@
 						}
 					)
 				);
+				// Releases the queue lock once every moved item has finished.
+				anim.onfinish = () => {
+					completed++;
+					if ( completed === items.length ) {
+						complete( completeArgs );
+					}
+				};
+				anim.play();
 			};
 
 			items.forEach( ( elem, index ) => {
@@ -317,8 +325,14 @@
 				headers: {
 					'Content-Type': 'application/x-www-form-urlencoded'
 				},
-				body:    `action=${config.action}&slug=${slug}&nonce=${nonce}`
+				body:    new URLSearchParams( {action: config.action, slug: slug || '', nonce: nonce || ''} ).toString()
 			} )
+				// A rejected nonce or missing capability answers 403 with success:false - not a network error.
+				.then( response => response.json().catch( () => ( {} ) ).then( data => {
+					if ( !response.ok || !data || data.success !== true ) {
+						throw new Error( ( data && data.data && data.data.message ) || `HTTP ${response.status}` );
+					}
+				} ) )
 				.catch( err => {
 					// Show again when there is an error
 					if ( noticeContainer ) {

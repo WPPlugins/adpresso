@@ -1,7 +1,6 @@
 import {__} from '@wordpress/i18n';
 import CheckboxButtonGroup from '../../../../admin/assets/design/components/CheckboxButtonGroup';
 import {useMemo} from '@wordpress/element';
-import useProDataFetching from '../../../../pro/admin/assets/tracking/src/useProDataFetching';
 import PremiumBadge from '../../../../admin/assets/design/partials/premium-badge';
 
 const rawData = window.adpressoAnalyticsData || {};

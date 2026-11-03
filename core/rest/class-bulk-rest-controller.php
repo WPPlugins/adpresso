@@ -222,6 +222,26 @@ class BulkActionsController {
 	}
 
 	/**
+	 * Maps the entity segment of the route to its post type.
+	 *
+	 * @param WP_REST_Request $request The bulk request.
+	 *
+	 * @return string
+	 */
+	private function post_type_for_route( WP_REST_Request $request ): string {
+		$route = $request->get_route();
+
+		if ( str_contains( $route, '/groups/' ) ) {
+			return Constants::POST_TYPE_GROUP;
+		}
+		if ( str_contains( $route, '/placements/' ) ) {
+			return Constants::POST_TYPE_PLACEMENT;
+		}
+
+		return Constants::POST_TYPE_AD;
+	}
+
+	/**
 	 * Permission check for the clipboard export route.
 	 *
 	 * @param WP_REST_Request $request
@@ -279,13 +299,14 @@ class BulkActionsController {
 	 * @return WP_REST_Response
 	 */
 	public function bulk_trash_items( WP_REST_Request $request ): WP_REST_Response {
-		$ids = $request->get_param( 'ids' );
+		$ids       = $request->get_param( 'ids' );
+		$post_type = $this->post_type_for_route( $request );
 
 		$trashed_ids = [];
 		$failed_ids  = [];
 
 		foreach ( $ids as $id ) {
-			if ( current_user_can( 'delete_post', $id ) ) {
+			if ( get_post_type( $id ) === $post_type && current_user_can( 'delete_post', $id ) ) {
 				$result = wp_trash_post( $id );
 				if ( $result ) {
 					$trashed_ids[] = $id;
@@ -313,13 +334,14 @@ class BulkActionsController {
 	 */
 	public function bulk_update_status( WP_REST_Request $request ): WP_REST_Response {
 		$ids    = $request->get_param( 'ids' );
-		$status = $request->get_param( 'status' );
+		$status    = $request->get_param( 'status' );
+		$post_type = $this->post_type_for_route( $request );
 
 		$updated_ids = [];
 		$failed_ids  = [];
 
 		foreach ( $ids as $id ) {
-			if ( current_user_can( 'edit_post', $id ) ) {
+			if ( get_post_type( $id ) === $post_type && current_user_can( 'edit_post', $id ) ) {
 				$result = wp_update_post( [
 					'ID'          => $id,
 					'post_status' => $status,
@@ -363,10 +385,13 @@ class BulkActionsController {
 	 *
 	 * @param WP_REST_Request $request
 	 *
-	 * @return WP_REST_Response
+	 * @return WP_REST_Response|WP_Error
 	 */
-	public function bulk_import_clipboard( WP_REST_Request $request ): WP_REST_Response {
+	public function bulk_import_clipboard( WP_REST_Request $request ): WP_REST_Response|WP_Error {
 		$payload = $request->get_param( 'payload' );
+		if ( ! is_array( $payload ) ) {
+			return new WP_Error( 'rest_invalid_param', __( 'The clipboard payload must be an object.', 'adpresso' ), [ 'status' => 400 ] );
+		}
 
 		$importer = new NativeJSONImporter();
 		$result   = $importer->import_from_array( $payload );
@@ -421,7 +446,7 @@ class BulkActionsController {
 		$deleted_media_count = 0;
 		if ( $entity_type_slug === 'ads' ) {
 			foreach ( $media_ids as $media_id ) {
-				if ( $media_id && $this->attachment_is_orphaned( (int) $media_id ) ) {
+				if ( $media_id && current_user_can( 'delete_post', (int) $media_id ) && $this->attachment_is_orphaned( (int) $media_id ) ) {
 					wp_delete_attachment( (int) $media_id, true );
 					$deleted_media_count++;
 				}

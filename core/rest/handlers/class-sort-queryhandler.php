@@ -11,6 +11,11 @@ namespace AdPresso\Core\Rest\Handlers;
 final class SortQueryHandler implements QueryHandlerInterface {
 
 	/**
+	 * Name of the meta_query clause used for meta sorting.
+	 */
+	public const META_SORT_CLAUSE = 'adpresso_sort';
+
+	/**
 	 * A map of allowed orderby keys to their corresponding WP_Query arguments.
 	 * @var array
 	 */
@@ -56,8 +61,32 @@ final class SortQueryHandler implements QueryHandlerInterface {
 
 		// Case 1: Sort by a meta field
 		if ( is_array( $mapped_config ) && isset( $mapped_config['meta_key'] ) ) {
-			$query_args['meta_key'] = $mapped_config['meta_key'];
-			$query_args['orderby']  = $mapped_config['orderby'] ?? 'meta_value';
+			// A plain meta_key sort inner-joins and drops entities without the key; EXISTS OR NOT EXISTS keeps them.
+			// Order by the NOT EXISTS clause: its LEFT JOIN is keyed, so missing values are NULL, not another meta row.
+			$sort_clause = [
+				'key'     => $mapped_config['meta_key'],
+				'compare' => 'NOT EXISTS',
+			];
+			if ( ( $mapped_config['orderby'] ?? 'meta_value' ) === 'meta_value_num' ) {
+				$sort_clause['type'] = 'NUMERIC';
+			}
+
+			if ( ! isset( $query_args['meta_query'] ) || ! is_array( $query_args['meta_query'] ) ) {
+				$query_args['meta_query'] = [];
+			}
+			if ( ! isset( $query_args['meta_query']['relation'] ) ) {
+				$query_args['meta_query']['relation'] = 'AND';
+			}
+			$query_args['meta_query'][] = [
+				'relation'             => 'OR',
+				[
+					'key'     => $mapped_config['meta_key'],
+					'compare' => 'EXISTS',
+				],
+				self::META_SORT_CLAUSE => $sort_clause,
+			];
+
+			$query_args['orderby'] = self::META_SORT_CLAUSE;
 		} else {
 			// Case 2: Simple sort by title, date, etc.
 			$query_args['orderby'] = $mapped_config;

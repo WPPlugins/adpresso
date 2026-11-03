@@ -194,6 +194,11 @@ class Injector {
 				// Fetch the next ad (rotation)
 				$ad_html  = $ads_to_inject[ $injected_count % $ad_count ];
 				$fragment = $this->create_fragment( $ad_html, $dom );
+				// Blank output (unwrapped type, wrapper filter returning ''): nothing to insert here.
+				if ( ! $fragment ) {
+					$injected_count++;
+					continue;
+				}
 
 				$this->_inject_fragment_into_html(
 					$target_node,
@@ -227,6 +232,7 @@ class Injector {
 	private function get_content_for_placement( array $data, Placement $placement, PlacementRenderer $renderer ): array {
 		$content = [];
 		if ( $data['output_mode'] === 'js' ) {
+			RuntimeDebugger::mark_output_triggered( $placement->get_id() );
 			$content[] = $placement->get_placeholder_html();
 		} elseif ( $data['output_mode'] === 'ssr' ) {
 			$content[] = $renderer->render( $placement, $data['content'] );

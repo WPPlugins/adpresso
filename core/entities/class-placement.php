@@ -2,6 +2,7 @@
 
 namespace AdPresso\Entities;
 
+use AdPresso\Ads\Types\Html;
 use AdPresso\Frontend\FrontendAttributes;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\SvgLoader;
@@ -24,6 +25,12 @@ class Placement extends Entity {
 	public bool   $is_inline_override = false;
 	public string $css_override       = '';
 	public string $classes_override   = '';
+	/**
+	 * The item rendered by the last SSR render (a fallback may stand in); its label applies. Null: the assigned item.
+	 *
+	 * @var Entity|null
+	 */
+	public ?Entity $label_item = null;
 
 	/**
 	 * Get the Placement type.
@@ -93,8 +100,11 @@ class Placement extends Entity {
 
 		$item = $this->get_item();
 		if ( ! $item ) {
+			// Keep an earlier, more specific reason (not published, conditions failed).
+			if ( $this->is_backend_valid || ! $this->skip_reason ) {
+				$this->skip_reason = __( 'No valid item associated', 'adpresso' );
+			}
 			$this->is_backend_valid  = false;
-			$this->skip_reason       = __( 'No valid item associated', 'adpresso' );
 			$this->backend_processed = true;
 			return;
 		}
@@ -130,6 +140,8 @@ class Placement extends Entity {
 		$this->frontend_config_data['should_wrap']         = $this->should_wrap();
 		$this->frontend_config_data['raw_items']           = $this->outputs_raw_items();
 		$this->frontend_config_data['placement_type']      = $this->get_type();
+		// One per page (header code, bars, overlays): a copy inside content loaded later is ignored.
+		$this->frontend_config_data['page_scoped']         = in_array( $this->get_type(), [ 'header', 'footer', 'ad_bar', 'popup', 'background', 'interstitial' ], true );
 		$this->frontend_config_data['ad_label_enabled']    = (bool) Settings::get_setting( 'ad_label', false );
 		$this->frontend_config_data['ad_label_text']       = Settings::get_setting( 'ad_label_text' ) ?? __( 'Advertisement', 'adpresso' );
 		$this->frontend_config_data['ad_label_allow_html'] = (bool) Settings::get_setting( 'ad_label_allow_html', false );
@@ -228,10 +240,13 @@ class Placement extends Entity {
 
 	/**
 	 * Generates the HTML for the placeholder script tag to get replaced with JS.
+	 * It carries its own JS config, so markup loaded later (AJAX, REST, cached fragments) needs nothing else.
+	 *
+	 * @param array|null $config The JS config; defaults to the one Runtime holds for this placement.
 	 *
 	 * @return string
 	 */
-	public function get_placeholder_html(): string {
+	public function get_placeholder_html( ?array $config = null ): string {
 		if ( ! $this->backend_processed ) {
 			$this->processBackendData();
 		}
@@ -240,10 +255,28 @@ class Placement extends Entity {
 
 		$tmpl_attrs = FrontendAttributes::for_placeholder( $this );
 
+		$config ??= Runtime::get_js_config( $this );
+		$body     = '';
+		/**
+		 * Whether the placeholder carries its JS config. Only for emergencies, e.g. an optimizer that breaks it.
+		 *
+		 * @param bool      $inline
+		 * @param Placement $placement
+		 */
+		if ( $config && apply_filters( 'adpresso_inline_placeholder_config', true, $this ) ) {
+			// Hex escapes keep "<", "&" and quotes out of the script body, so no "</script>" can end it early.
+			$json = wp_json_encode( Html::render_pending_content( $config ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT );
+			if ( $json ) {
+				$body = $json;
+				Runtime::mark_config_inlined( $this );
+			}
+		}
+
 		$html = sprintf(
-			'<script type="text/%1$s-tmpl" class="%1$s-tmpl" %2$s></script>',
+			'<script type="text/%1$s-tmpl" class="%1$s-tmpl" %2$s>%3$s</script>',
 			$frontend_prefix,
-			$tmpl_attrs
+			$tmpl_attrs,
+			$body
 		);
 
 		/**
@@ -317,7 +350,7 @@ class Placement extends Entity {
 			$label = $this->unified_label;
 		} else {
 			// Fallback for single ads
-			$item = $this->get_item();
+			$item = $this->label_item ?? $this->get_item();
 			if ( $item instanceof Ad ) {
 				$label = $item->get_meta( 'label_override', '' );
 			}

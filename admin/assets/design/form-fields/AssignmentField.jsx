@@ -133,12 +133,41 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 		  } );
 	}, [activeContext] );
 
+	// The changes handed out by the last getChanges(), to revert the ones the server skipped.
+	const sentChanges = useRef( [] );
+
 	useImperativeHandle( ref, () => ({
 		getChanges: () => {
 			// Return the gathered changes and empty the list for the next save progress.
 			const changes = [...localChanges];
+			sentChanges.current = changes;
 			setLocalChanges( [] );
 			return changes;
+		},
+		// Undoes the optimistic state of changes the server did not apply (skipped_assignments).
+		revertChanges: ( skipped = [] ) => {
+			const sameContext = ( a, b ) => (a?.type ?? null) === (b?.type ?? null) && (a?.id ?? null) === (b?.id ?? null);
+			const groupIds = new Set( assignments.groupIds );
+			const placementIds = new Set( assignments.placementIds );
+			[...skipped].reverse().forEach( skip => {
+				if ( skip.action === 'add_to_group' ) {
+					groupIds.delete( skip.groupId );
+				} else if ( skip.action === 'remove_from_group' ) {
+					groupIds.add( skip.groupId );
+				} else {
+					// Placement checkboxes show the active context only.
+					const sent = sentChanges.current.find( c => c.action === skip.action && c.placementId === skip.placementId );
+					if ( !sent || !sameContext( sent.context, activeContext ) ) {
+						return;
+					}
+					if ( skip.action === 'assign_to_placement' ) {
+						placementIds.delete( skip.placementId );
+					} else if ( skip.action === 'unassign_from_placement' ) {
+						placementIds.add( skip.placementId );
+					}
+				}
+			} );
+			setAssignments( {groupIds: Array.from( groupIds ), placementIds: Array.from( placementIds )} );
 		}
 	}) );
 

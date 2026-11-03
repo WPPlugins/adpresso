@@ -11,6 +11,25 @@ use AdPresso\Plugin;
 
 defined( 'ABSPATH' ) || exit;
 
+if ( ! function_exists( 'adpresso_render_in_post_context' ) ) {
+	/**
+	 * Renders a post with its ads in a REST or AJAX endpoint, e.g. the next article for infinite scroll.
+	 * The post becomes the main query meanwhile, so conditions, content placements and widgets work like
+	 * on its own page. Insert the result with AdPresso.content.insert() in the browser.
+	 *
+	 * @param WP_Post|int $post
+	 * @param callable    $callback Receives the post inside the loop; may echo or return its HTML,
+	 *                              e.g. fn() => apply_filters( 'the_content', get_the_content() ).
+	 * @param array       $args     'output' => 'js' (default): ads as placeholders only, so the response
+	 *                              can be cached. 'auto': like a page view, server-rendered ads baked in.
+	 *
+	 * @return string
+	 */
+	function adpresso_render_in_post_context( $post, callable $callback, array $args = [] ): string {
+		return \AdPresso\Pipeline\RenderScope::run( $post, $callback, $args );
+	}
+}
+
 if ( ! function_exists( 'adpresso_the_placement' ) ) {
 	/**
 	 * Renders a manual placement by its ID.

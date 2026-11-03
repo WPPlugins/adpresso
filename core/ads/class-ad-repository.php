@@ -150,9 +150,12 @@ class AdRepository {
 	/**
 	 * Count ads for multiple ad_types in one query.
 	 *
+	 * @param array           $types  Ad type IDs.
+	 * @param string|string[] $status One status or several.
+	 *
 	 * @return array<string,int> Map: ad_type => count
 	 */
-	public function counts_by_type( array $types, string $status = 'publish' ): array {
+	public function counts_by_type( array $types, string|array $status = 'publish' ): array {
 		global $wpdb;
 
 		$types = array_values( array_unique( array_map( 'strval', array_filter( $types, 'strlen' ) ) ) );
@@ -160,10 +163,13 @@ class AdRepository {
 			return [];
 		}
 
-		$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
-		$params       = array_merge( [ Constants::META_PREFIX . 'ad_type', Constants::POST_TYPE_AD, $status ], $types );
+		$statuses            = array_values( array_map( 'strval', (array) $status ) );
+		$placeholders        = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$status_placeholders = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+		$params              = array_merge( [ Constants::META_PREFIX . 'ad_type', Constants::POST_TYPE_AD ], $statuses, $types );
 
-		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Sniff can't count placeholders passed via ...$params spread (count always matches: 3 fixed + one %s per $type); $placeholders itself is only the literal "%s,%s,..." placeholder syntax, built with no user input.
+		// Sniff can't count placeholders passed via ...$params (2 fixed + one %s per status + one per type); both lists are only literal "%s,%s,...".
+		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$sql = $wpdb->prepare(
 			"
 		SELECT pm.meta_value AS type, COUNT(DISTINCT p.ID) AS cnt
@@ -172,12 +178,13 @@ class AdRepository {
 			ON pm.post_id = p.ID
 		   AND pm.meta_key = %s
 		WHERE p.post_type  = %s
-		  AND p.post_status = %s
+		  AND p.post_status IN ($status_placeholders)
 		  AND pm.meta_value IN ($placeholders)
 		GROUP BY pm.meta_value
 		",
 			...$params
 		);
+		// phpcs:enable
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above using dynamic placeholders.
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
@@ -200,7 +207,8 @@ class AdRepository {
 	 * @return Ad|null The saved and re-fetched Ad object, or null on failure.
 	 */
 	public function save( Ad $ad, array $data ): ?Ad {
-		$params = new ParamsHandler( $data );
+		// REST params arrive unslashed; ParamsHandler and the boxes expect slashed input like $_POST.
+		$params = new ParamsHandler( wp_slash( $data ) );
 		$ad_id  = $ad->get_id();
 
 		// Detect a change und unmark it.
@@ -240,7 +248,7 @@ class AdRepository {
 
 		if ( ! empty( $meta_data ) ) {
 			$metabox_orchestrator = new Ad_Metaboxes_Orchestrator();
-			$metabox_orchestrator->process_save( $post_id, $meta_data );
+			$metabox_orchestrator->process_save( $post_id, wp_slash( $meta_data ) );
 		}
 
 		/**

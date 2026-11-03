@@ -106,8 +106,11 @@ const ModalEntityEditor = ( {context = {}, closeModal, setModalTitle, setHasUnsa
 		return () => abortController.abort();
 	}, [editingEntity, entityCache, isNewItem] );
 
-	const handleDataChange = useCallback( ( fieldId, newValue, metaKey = null ) => {
-		setIsDirty( true );
+	// {silent: true}: seeding a field default, not a user edit.
+	const handleDataChange = useCallback( ( fieldId, newValue, metaKey = null, {silent = false} = {} ) => {
+		if ( !silent ) {
+			setIsDirty( true );
+		}
 		setEntityData( prevData => {
 			if ( !prevData ) {
 				return prevData;
@@ -178,12 +181,14 @@ const ModalEntityEditor = ( {context = {}, closeModal, setModalTitle, setHasUnsa
 				assignment_changes: assignmentChanges
 			};
 
-			let response;
+			let rawResponse;
 			if ( isNewItem ) {
-				response = await wp.apiFetch( {path: `adpresso/v1/${entityType}`, method: 'POST', data: {...payload, entity_type: entityType}} );
+				rawResponse = await wp.apiFetch( {path: `adpresso/v1/${entityType}`, method: 'POST', data: {...payload, entity_type: entityType}} );
 			} else {
-				response = await wp.apiFetch( {path: `adpresso/v1/${entityType}/${entityId}`, method: 'POST', data: payload} );
+				rawResponse = await wp.apiFetch( {path: `adpresso/v1/${entityType}/${entityId}`, method: 'POST', data: payload} );
 			}
+			// Assignment changes the user may not make are skipped by the server.
+			const {skipped_assignments: skippedAssignments = [], ...response} = rawResponse || {};
 
 			setEntityCache( prevCache => ({...prevCache, [response.id]: response}) );
 			setEntityData( response );
@@ -208,6 +213,11 @@ const ModalEntityEditor = ( {context = {}, closeModal, setModalTitle, setHasUnsa
 
 			if ( window.AdPresso?.notifications ) {
 				window.AdPresso.notifications.addSuccess( eventMessage );
+			}
+
+			if ( skippedAssignments.length ) {
+				assignmentFieldRef.current?.revertChanges?.( skippedAssignments );
+				window.AdPresso?.notifications?.addError( __( 'Some assignments were not saved: you are not allowed to edit those groups or placements.', 'adpresso' ) );
 			}
 
 		} catch ( error ) {

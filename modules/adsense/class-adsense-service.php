@@ -56,8 +56,8 @@ class AdSenseService {
 	 * @return array
 	 */
 	public function mark_auto_ads_post_states( array $states, WP_Post $post ): array {
-		$ad_id        = Settings::get_setting( 'auto_ads_ad_id', 0 );
-		$placement_id = Settings::get_setting( 'auto_ads_placement_id', 0 );
+		$ad_id        = (int) Settings::get_setting( 'auto_ads_ad_id', 0 );
+		$placement_id = (int) Settings::get_setting( 'auto_ads_placement_id', 0 );
 
 		if ( $post->ID === $ad_id ) {
 			$states['adpresso_adsense_ad'] = __( 'AdSense Auto Ad', 'adpresso' );

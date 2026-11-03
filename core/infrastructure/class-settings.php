@@ -70,16 +70,16 @@ final class Settings {
 
 	/**
 	 * Registers the admin hooks to build and save the map.
+	 * Not tied to saving a tab: a first save goes through add_option, an unchanged one fires nothing, and an update can add keys.
+	 * Frontend code running before the tabs register (the ads.txt route, module loaders) only has this stored map.
 	 */
 	private function setup_backend_hooks(): void {
-		add_action( 'adpresso_after_settings_tab_registered', function( $tab ) {
-			add_action( 'update_option_adpresso_settings_' . $tab->get_id(), [ $this, 'regenerate_map_cache' ], 10, 0 );
-		} );
+		add_action( 'admin_init', [ $this, 'regenerate_map_cache' ], 10, 0 );
 	}
 
 	/**
 	 * Builds the $map property and saves it to the database.
-	 * Will be called when settings are saved in the admin area.
+	 * Runs on every admin request; update_option() only writes when the map changed.
 	 */
 	public function regenerate_map_cache(): void {
 		$this->map     = [];

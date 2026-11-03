@@ -121,13 +121,9 @@ class FilterOptionsController {
 		];
 
 		if ( ! empty( $search ) ) {
-			$search_args['search']         = '*' . esc_sql( $search ) . '*';
-			$search_args['search_columns'] = [
-				'user_login',
-				'user_nicename',
-				'user_email',
-				'display_name',
-			];
+			// WP_User_Query escapes the term itself.
+			$search_args['search']         = '*' . $search . '*';
+			$search_args['search_columns'] = $this->user_search_columns();
 		} else {
 			$search_args['orderby'] = 'display_name';
 			$search_args['order']   = 'ASC';
@@ -151,5 +147,19 @@ class FilterOptionsController {
 		}
 
 		return $formatted_options;
+	}
+
+	/**
+	 * Columns the user search may match; e-mail only for users allowed to list users.
+	 *
+	 * @return string[]
+	 */
+	private function user_search_columns(): array {
+		$columns = [ 'user_login', 'user_nicename', 'display_name' ];
+		if ( current_user_can( 'list_users' ) ) {
+			$columns[] = 'user_email';
+		}
+
+		return $columns;
 	}
 }

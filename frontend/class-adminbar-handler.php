@@ -71,10 +71,10 @@ class Adminbar_Handler {
 				],
 			];
 
-			if ( $item['badge'] ) {
+			if ( ! empty( $item['badge'] ) ) {
 				$args['title'] = wp_kses_post( sprintf(
 					'<span class="dashicons %s dashicons-controls-play adpresso-icon"></span>%s<span class="adpresso-badge">NEW</span>',
-					esc_attr( $this->get_icon_for_type( $args['badge'] ) ),
+					esc_attr( $this->get_icon_for_type( (string) ( $item['type'] ?? 'info' ) ) ),
 					$args['title']
 				) );
 			}
@@ -82,7 +82,7 @@ class Adminbar_Handler {
 			if ( ! empty( $onclick ) ) {
 				$args['href']        = '#';
 				$args['data-action'] = esc_attr( $onclick );
-				$args['class']       .= ' adpresso-notice-action';
+				$args['meta']['class'] .= ' adpresso-notice-action';
 			} elseif ( ! empty( $args['href'] ) && $args['href'] !== '#' ) {
 				$args['href']   = esc_url( $args['href'] );
 				$args['target'] = str_starts_with( $args['href'], 'http' ) ? '_blank' : '_self';

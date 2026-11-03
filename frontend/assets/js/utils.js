@@ -10,7 +10,7 @@ window.AdPresso = window.AdPresso || {};
 (function ( AdPresso ) {
 	'use strict';
 
-	const prefix = window.adpressoData?.frontendPrefix || 'wpadp';
+	const prefix = window.adpressoData?.frontendPrefix || 'wpap';
 	const adpressoDebugActive = Number( window.adpressoData?.adpressoDebugActive );
 	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
 
@@ -522,7 +522,8 @@ window.AdPresso = window.AdPresso || {};
 				}
 
 				// Event for specific ad validation, e.g. for frequency capping or other checks
-				const adValidationEvent = {placementId, adId, adConfig, proceed: true, skipReason: ''};
+				const controller        = adSelectionEventData?.controller;
+				const adValidationEvent = {placementId, adId, adConfig, controller, viewId: controller?.viewId || 'page', proceed: true, skipReason: ''};
 				AdPresso.events.dispatch( 'adpresso:beforeSingleAdValidation', adValidationEvent );
 				if ( !adValidationEvent.proceed ) {
 					if ( IS_DEBUG_MODE && AdPresso.events ) {
@@ -585,6 +586,7 @@ window.AdPresso = window.AdPresso || {};
 		candidates.sort( ( a, b ) => b.score - a.score );
 
 		const selectedAdConfigs = [];
+		const failMsg = order === 'random' ? 'Lost weighted lottery (Number of visible ads reached)' : 'Priority too low (Number of visible ads reached)';
 
 		candidates.forEach( ( candidate, index ) => {
 			const isSelected = index < limit;
@@ -600,14 +602,11 @@ window.AdPresso = window.AdPresso || {};
 					placementId,
 					adId:         candidate.id,
 					statusSuffix: statusSuffix,
-					reason:       `${candidate.reason} -> ${isSelected ? 'Selected' : 'Lost weighted lottery (Number of visible ads reached)'}`
+					reason:       `${candidate.reason} -> ${isSelected ? 'Selected' : failMsg}`
 				} );
 			}
 		} );
 
-		if ( IS_DEBUG_MODE && AdPresso.events ) {
-			selectedAdConfigs.forEach( adConf => AdPresso.events.dispatch( 'adpresso:debugAdStatusUpdate', {placementId, adId: adConf.adId, statusSuffix: 'selected', reason: 'Selected for display'} ) );
-		}
 		return selectedAdConfigs;
 	}
 
@@ -673,6 +672,58 @@ window.AdPresso = window.AdPresso || {};
 		}
 	}
 
+	/**
+	 * Autoplay of a group slider, same behavior as the SSR slider script (DefaultGroup); started once per container.
+	 * Stops itself once the container left the page (refresh, released content).
+	 *
+	 * @param {Element} container The {prefix}-slider-container.
+	 * @param {string}  prefix
+	 */
+	function startSlider( container, prefix ) {
+		const initAttr = `data-${prefix}-slider-init`;
+		if ( !container || container.hasAttribute( initAttr ) ) {
+			return;
+		}
+		container.setAttribute( initAttr, '1' );
+		const delay = parseInt( container.getAttribute( 'data-interval' ) || 3000, 10 );
+		let intervalId;
+
+		const stop = () => clearInterval( intervalId );
+		const start = () => {
+			stop();
+			intervalId = setInterval( () => {
+				if ( !container.isConnected ) {
+					stop();
+					return;
+				}
+				const maxScroll = container.scrollWidth - container.clientWidth;
+				if ( container.scrollLeft >= maxScroll - 10 ) {
+					container.scrollTo( {left: 0, behavior: 'smooth'} );
+				} else {
+					container.scrollBy( {left: container.clientWidth, behavior: 'smooth'} );
+				}
+			}, delay );
+		};
+
+		container.addEventListener( 'mouseenter', stop );
+		container.addEventListener( 'mouseleave', start );
+		container.addEventListener( 'touchstart', stop, {passive: true} );
+		container.addEventListener( 'touchend', start, {passive: true} );
+		start();
+	}
+
+	/**
+	 * Like root.querySelectorAll(), but root itself counts too (content inserted as a bare placeholder or ad).
+	 *
+	 * @param {ParentNode} root
+	 * @param {string}     selector
+	 * @returns {Element[]}
+	 */
+	function queryAll( root, selector ) {
+		const found = Array.from( root.querySelectorAll( selector ) );
+		return typeof root.matches === 'function' && root.matches( selector ) ? [ root, ...found ] : found;
+	}
+
 	AdPresso.utils = {
 		createElement,
 		renderImageAd,
@@ -684,7 +735,10 @@ window.AdPresso = window.AdPresso || {};
 		createPlacementWrapper,
 		getStandardItemAttributes,
 		executeInlineScripts,
-		parseHtmlToNodes
+		parseHtmlToNodes,
+		withClickContext,
+		startSlider,
+		queryAll
 	};
 
 })( window.AdPresso );

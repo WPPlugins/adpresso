@@ -3,6 +3,7 @@
 namespace AdPresso\Core\Tools\Importers;
 
 use AdPresso\Admin\AuthorGuard;
+use AdPresso\Conditions\Condition_Registry;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\ParamsHandler;
@@ -43,6 +44,15 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 	/** @var int Entries whose A2 author outranked the importing user and were reassigned to them. */
 	private int $reassigned_count = 0;
+
+	/** @var int A2 conditions dropped because AdPresso has no equivalent (term archives). */
+	private int $skipped_conditions_count = 0;
+
+	/** @var int A2 conditions dropped because AdPresso does not know their type. */
+	private int $unsupported_conditions_count = 0;
+
+	/** @var int A2 entries whose AdPresso post could not be created. */
+	private int $failed_count = 0;
 
 	public function get_id(): string {
 		return 'advanced_ads';
@@ -155,13 +165,18 @@ class AdvancedAdsImporter extends AbstractImporter {
 		$this->id_map           = [ 'ads' => [], 'groups' => [], 'placements' => [] ];
 		$this->reassigned_count = 0;
 
+		$this->skipped_conditions_count     = 0;
+		$this->unsupported_conditions_count = 0;
+		$this->failed_count                 = 0;
+
 		$this->preload_id_map();
 
 		$counts   = [ 'ads' => 0, 'groups' => 0, 'placements' => 0, 'settings' => 0 ];
 		$messages = [];
 
 		// Nonce already verified by the caller (ImportExportManager::process_actions()) before import() is invoked.
-		$import_selection = Params::post()->getArray( 'import_content' );
+		// Every toggle also posts a hidden "0", so check for an enabled one.
+		$import_selection = array_filter( Params::post()->getArray( 'import_content' ) );
 		if ( empty( $import_selection ) ) {
 			return [ [ 'type' => 'error', 'message' => __( 'Please select at least one content type to import.', 'adpresso' ) ] ];
 		}
@@ -236,11 +251,63 @@ class AdvancedAdsImporter extends AbstractImporter {
 					'slug'    => 'import_authors_reassigned',
 				];
 			}
+			if ( $this->skipped_conditions_count > 0 ) {
+				$messages[] = [
+					'type'    => 'warning',
+					'message' => sprintf(
+						/* translators: %d is the number of skipped display conditions */
+						_n(
+							'%d display condition for term archive pages was skipped because AdPresso has no equivalent. Please review the affected ads and placements.',
+							'%d display conditions for term archive pages were skipped because AdPresso has no equivalent. Please review the affected ads and placements.',
+							$this->skipped_conditions_count,
+							'adpresso'
+						),
+						$this->skipped_conditions_count
+					),
+					'slug'    => 'import_conditions_skipped',
+				];
+			}
+			if ( $this->unsupported_conditions_count > 0 ) {
+				$messages[] = [
+					'type'    => 'warning',
+					'message' => sprintf(
+						/* translators: %d is the number of skipped conditions */
+						_n(
+							'%d condition was skipped because AdPresso does not support it (e.g. "logged in", device width or an add-on condition). Please review the affected ads and placements.',
+							'%d conditions were skipped because AdPresso does not support them (e.g. "logged in", device width or add-on conditions). Please review the affected ads and placements.',
+							$this->unsupported_conditions_count,
+							'adpresso'
+						),
+						$this->unsupported_conditions_count
+					),
+					'slug'    => 'import_conditions_unsupported',
+				];
+			}
+		}
 
+		if ( $this->failed_count > 0 ) {
+			$messages[] = [
+				'type'    => 'error',
+				'message' => sprintf(
+					/* translators: %d is the number of entries that could not be imported */
+					_n(
+						'%d entry could not be created and was skipped.',
+						'%d entries could not be created and were skipped.',
+						$this->failed_count,
+						'adpresso'
+					),
+					$this->failed_count
+				),
+				'slug'    => 'import_failed_entries',
+			];
+		}
+
+		if ( array_sum( $counts ) > 0 ) {
 			return $messages;
 		}
 
 		return [
+			...$messages,
 			[
 				'type'    => 'warning',
 				'message' => __( 'Nothing new was imported. Items might have been skipped because they were already imported.', 'adpresso' ),
@@ -297,14 +364,17 @@ class AdvancedAdsImporter extends AbstractImporter {
 				'post_content'  => $post->post_content,
 				'post_type'     => Constants::POST_TYPE_AD,
 				'post_author'   => $this->author_for_import( (int) $post->post_author ),
-				'post_status'   => $keep_status ? $post->post_status : 'draft',
+				'post_status'   => $this->map_post_status( $post->post_status, $keep_status ),
 				'post_date'     => $post->post_date,
 				'post_modified' => $post->post_modified,
 			];
 
-			$new_ad_id = wp_insert_post( $post_args );
+			// wp_insert_post() / update_post_meta() unslash their input; slash raw code so backslashes survive.
+			$new_ad_id = wp_insert_post( wp_slash( $post_args ) );
 
-			if ( $new_ad_id && ! is_wp_error( $new_ad_id ) ) {
+			if ( ! $new_ad_id || is_wp_error( $new_ad_id ) ) {
+				++$this->failed_count;
+			} else {
 				$this->mark_as_imported( $new_ad_id, 'ad', $post->ID );
 				$this->id_map['ads'][ $post->ID ] = $new_ad_id;
 				$this->ad_map[ $post->ID ]        = $new_ad_id;
@@ -313,6 +383,8 @@ class AdvancedAdsImporter extends AbstractImporter {
 				$a2_options = get_post_meta( $post->ID, 'advanced_ads_ad_options', true );
 
 				if ( is_array( $a2_options ) ) {
+					$a2_options = $this->migrate_legacy_ad_options( $a2_options );
+
 					$opt = new ParamsHandler( $a2_options );
 					$out = new ParamsHandler( $a2_options['output'] ?? [] );
 					$trk = new ParamsHandler( $a2_options['tracking'] ?? [] );
@@ -325,11 +397,18 @@ class AdvancedAdsImporter extends AbstractImporter {
 					if ( $a2_type === 'adsense' ) {
 						$adsense_data = json_decode( $post->post_content, true );
 						if ( is_array( $adsense_data ) ) {
-							$pub_id    = $adsense_data['pubId'] ?? '';
+							$pub_id    = (string) ( $adsense_data['pubId'] ?? '' );
 							$slot_id   = $adsense_data['slotId'] ?? '';
 							$unit_type = $adsense_data['unitType'] ?? 'responsive';
 
-							$client_id = str_starts_with( $pub_id, 'ca-' ) ? $pub_id : 'ca-' . $pub_id;
+							// Like A2 itself: an ad without its own publisher ID uses the global one.
+							if ( '' === $pub_id ) {
+								$pub_id = ( new ParamsHandler( get_option( 'advanced-ads-adsense', [] ) ) )->getString( 'adsense-id' );
+							}
+							$client_id = '';
+							if ( '' !== $pub_id ) {
+								$client_id = str_starts_with( $pub_id, 'ca-' ) ? $pub_id : 'ca-' . ( str_starts_with( $pub_id, 'pub-' ) ? $pub_id : 'pub-' . $pub_id );
+							}
 
 							if ( ! empty( $client_id ) && ! empty( $slot_id ) ) {
 
@@ -398,24 +477,22 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 								wp_update_post( [
 									'ID'           => $new_ad_id,
-									'post_content' => $final_content,
+									'post_content' => wp_slash( $final_content ),
 								] );
+								$adsense_built = true;
 							}
 						}
+						// No publisher ID or slot: the content is A2's raw JSON - import as a draft to fix, never live.
+						if ( empty( $adsense_built ) ) {
+							wp_update_post( [
+								'ID'          => $new_ad_id,
+								'post_status' => 'draft',
+							] );
+						}
+						unset( $adsense_built );
 					}
 
-					// Width & Height
-					$width = $opt->getInt( 'width' );
-					if ( $width > 0 ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'image_width', $width );
-					}
-
-					$height = $opt->getInt( 'height' );
-					if ( $height > 0 ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'image_height', $height );
-					}
-
-					// Image ID
+					// Image ID (AdPresso takes width and height from the attachment)
 					$image_id = $opt->getInt( 'image_id' );
 					if ( $a2_type === 'image' && $image_id > 0 ) {
 						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'image_id', $image_id );
@@ -435,17 +512,17 @@ class AdvancedAdsImporter extends AbstractImporter {
 					// Ad Label
 					$ad_label = $opt->getString( 'ad_label' );
 					if ( $ad_label ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'label_override', $ad_label );
+						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'label_override', wp_slash( $ad_label ) );
 					}
 
-					// Expiry Date
+					// Expiry date: A2 stores a UTC timestamp, AdPresso a local "Y-m-d H:i:s".
 					$expiry_date = $opt->getInt( 'expiry_date' );
 					if ( $expiry_date > 0 ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'expiry_date', $expiry_date );
+						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'end_date', wp_date( 'Y-m-d H:i:s', $expiry_date ) );
 					}
 
 					// Display Once
-					if ( $opt->getString( 'once_per_page' ) === 'on' ) {
+					if ( $this->is_a2_enabled( $opt->getUnsanitized( 'once_per_page', false ) ) ) {
 						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'display_only_once', 1 );
 					}
 
@@ -457,7 +534,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 					// Specific Hours (ads_by_hours) ---
 					$ads_by_hours = $opt->getArray( 'ads_by_hours' );
-					if ( ! empty( $ads_by_hours['enabled'] ) && $ads_by_hours['enabled'] === '1' ) {
+					if ( $this->is_a2_enabled( $ads_by_hours['enabled'] ?? false ) ) {
 						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'schedule_time_mode', 'scheduled' );
 
 						$start_time = sprintf( '%02d:%02d', (int) ( $ads_by_hours['start_hour'] ?? 0 ), (int) ( $ads_by_hours['start_min'] ?? 0 ) );
@@ -469,8 +546,12 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 					// Specific days
 					$weekdays = $opt->getArray( 'weekdays' );
-					if ( isset( $weekdays['enabled'] ) && $weekdays['enabled'] === 'yes' ) {
-						$a2_days = $weekdays['day_indexes']['day_indexes'] ?? [];
+					if ( $this->is_a2_enabled( $weekdays['enabled'] ?? false ) ) {
+						// A2 2.x stores a flat list, older versions nested it once more.
+						$a2_days = $weekdays['day_indexes'] ?? [];
+						if ( is_array( $a2_days ) && isset( $a2_days['day_indexes'] ) ) {
+							$a2_days = $a2_days['day_indexes'];
+						}
 
 						if ( ! empty( $a2_days ) && is_array( $a2_days ) ) {
 							$day_map = [
@@ -508,19 +589,24 @@ class AdvancedAdsImporter extends AbstractImporter {
 						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'target_blank', $target );
 					}
 
-					if ( $trk->getString( 'nofollow' ) !== 'default' ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'add_nofollow', 1 );
+					// A2 stores 'default' / '1' / '0'; anything else keeps AdPresso's 'default' (global setting).
+					foreach ( [ 'nofollow', 'sponsored' ] as $link_attribute ) {
+						$a2_value = $trk->getString( $link_attribute );
+						if ( '1' === $a2_value || '0' === $a2_value ) {
+							update_post_meta( $new_ad_id, Constants::META_PREFIX . 'add_' . $link_attribute, $a2_value );
+						}
 					}
-					if ( $trk->getString( 'sponsored' ) !== 'default' ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'add_sponsored', 1 );
-					}
-					if ( $trk->getString( 'cloaking' ) === 'on' ) {
+					if ( $this->is_a2_enabled( $trk->getUnsanitized( 'cloaking', false ) ) ) {
 						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'link_masking', 1 );
 					}
 
-					// Layout Margin (Checks Root and Output)
-					$margins = $opt->getArray( 'margin', 'intval' ) ?: $out->getArray( 'margin', 'intval' );
-					if ( ! empty( $margins ) ) {
+					// Layout: margin and position (A2 uses the same position keys as AdPresso)
+					$margins  = $opt->getArray( 'margin', 'intval' ) ?: $out->getArray( 'margin', 'intval' );
+					$position = $opt->getString( 'position', 'none' );
+					if ( ! in_array( $position, [ 'left_float', 'right_float', 'left_nofloat', 'center_nofloat', 'right_nofloat' ], true ) ) {
+						$position = 'none';
+					}
+					if ( ! empty( $margins ) || $position !== 'none' ) {
 						$layout_settings = [
 							'margin'   => [
 								'top'    => $margins['top'] ?? 0,
@@ -528,7 +614,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 								'bottom' => $margins['bottom'] ?? 0,
 								'left'   => $margins['left'] ?? 0,
 							],
-							'position' => 'none',
+							'position' => $position,
 						];
 						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'layout_settings', $layout_settings );
 					}
@@ -539,13 +625,13 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 					$conditions_json = $this->map_conditions( $a2_visitors, $a2_conditions );
 					if ( $conditions_json ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'conditions', wp_slash( $conditions_json ) );
+						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'conditions_tree', wp_slash( $conditions_json ) );
 					}
 
 					// Custom Code
 					$custom_code = $opt->getCustomCode( 'custom-code' ) ?: $out->getCustomCode( 'custom-code' );
 					if ( $custom_code ) {
-						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'custom_ad_code', $custom_code );
+						update_post_meta( $new_ad_id, Constants::META_PREFIX . 'custom_ad_code', wp_slash( $custom_code ) );
 					}
 				}
 			}
@@ -567,6 +653,85 @@ class AdvancedAdsImporter extends AbstractImporter {
 	}
 
 	/**
+	 * Brings pre-2.0 ad options into the 2.x shape, like A2's own Ad_Repository::migrate_values().
+	 *
+	 * @param array $values Raw 'advanced_ads_ad_options' meta.
+	 *
+	 * @return array
+	 */
+	private function migrate_legacy_ad_options( array $values ): array {
+		if ( isset( $values['visitor'] ) && ! isset( $values['visitors'] ) ) {
+			$values['visitors'] = $values['visitor'];
+		}
+
+		if ( isset( $values['output'] ) && is_array( $values['output'] ) ) {
+			foreach ( $values['output'] as $key => $value ) {
+				if ( ! isset( $values[ $key ] ) ) {
+					$values[ $key ] = $value;
+				}
+			}
+		}
+
+		// Legacy positions were left/center/right plus a separate clearfix flag.
+		$position = $values['position'] ?? '';
+		if ( $position === 'center' ) {
+			$values['position'] = 'center_nofloat';
+		} elseif ( $position === 'left' || $position === 'right' ) {
+			$values['position'] = $position . ( $this->is_a2_enabled( $values['clearfix'] ?? false ) ? '_nofloat' : '_float' );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * A2 stores flags as true, '1', 'yes' or 'on' depending on version and add-on.
+	 *
+	 * @param mixed $value
+	 *
+	 * @return bool
+	 */
+	private function is_a2_enabled( mixed $value ): bool {
+		if ( is_bool( $value ) ) {
+			return $value;
+		}
+
+		return in_array( strtolower( trim( (string) $value ) ), [ '1', 'yes', 'on', 'true' ], true );
+	}
+
+	/**
+	 * A2 2.0.29+ keeps module on/off in 'advanced-ads-modules'; older versions used a flag in the module's own option.
+	 *
+	 * @param string $module_id   A2 module ID ('privacy', 'ad-blocker', 'ads-txt').
+	 * @param mixed  $legacy_flag Flag from the module's own option.
+	 *
+	 * @return bool
+	 */
+	private function is_a2_module_active( string $module_id, mixed $legacy_flag ): bool {
+		$modules = get_option( 'advanced-ads-modules', [] );
+		if ( is_array( $modules ) && array_key_exists( $module_id, $modules ) ) {
+			return (bool) $modules[ $module_id ];
+		}
+
+		return $this->is_a2_enabled( $legacy_flag );
+	}
+
+	/**
+	 * A2's expiry statuses have no AdPresso equivalent: the end date carries the expiry instead.
+	 *
+	 * @param string $a2_status
+	 * @param bool   $keep_status
+	 *
+	 * @return string
+	 */
+	private function map_post_status( string $a2_status, bool $keep_status ): string {
+		if ( ! $keep_status || $a2_status === 'advanced_ads_expired' ) {
+			return 'draft';
+		}
+
+		return $a2_status === 'advanced_ads_expiring' ? 'publish' : $a2_status;
+	}
+
+	/**
 	 * Maps Advanced Ads conditions (visitors & display) to AdPresso's JSON format.
 	 *
 	 * @param array $a2_visitors           The A2 visitor conditions array.
@@ -575,11 +740,59 @@ class AdvancedAdsImporter extends AbstractImporter {
 	 * @return string|null The AdPresso JSON string, or null if no conditions exist.
 	 */
 	private function map_conditions( array $a2_visitors, array $a2_display_conditions ): ?string {
-		$ap_conditions = [];
+		// A2 binds "or" tighter than "and": a condition with connector "or" joins the group of the one
+		// before it. That is AdPresso's model (outer AND, inner OR); visitor and display lists are ANDed.
+		$groups = [];
+		foreach ( [ $a2_visitors, $a2_display_conditions ] as $list ) {
+			$current = [];
+			foreach ( array_values( $list ) as $a2_cond ) {
+				if ( ! is_array( $a2_cond ) ) {
+					continue;
+				}
+				$joins_previous = ( $a2_cond['connector'] ?? '' ) === 'or';
+				if ( ! $joins_previous && $current ) {
+					$groups[] = $current;
+					$current  = [];
+				}
+				$condition = $this->map_condition( $a2_cond );
+				if ( $condition ) {
+					$current[] = $condition;
+				}
+			}
+			if ( $current ) {
+				$groups[] = $current;
+			}
+		}
 
-		$all_a2_conditions = array_merge( $a2_visitors, $a2_display_conditions );
+		if ( empty( $groups ) ) {
+			return null;
+		}
 
-		if ( empty( $all_a2_conditions ) ) {
+		$conditions_array = [
+			'outer_connector' => 'AND',
+			'groups'          => array_map(
+				static function ( $conditions ) {
+					return [
+						'inner_connector' => 'OR',
+						'conditions'      => $conditions,
+					];
+				},
+				$groups
+			),
+		];
+
+		return wp_json_encode( $conditions_array );
+	}
+
+	/**
+	 * Maps one A2 condition onto an AdPresso condition, or null when it is skipped.
+	 *
+	 * @param array $a2_cond
+	 *
+	 * @return array|null
+	 */
+	private function map_condition( array $a2_cond ): ?array {
+		if ( empty( $a2_cond['type'] ) ) {
 			return null;
 		}
 
@@ -597,124 +810,111 @@ class AdvancedAdsImporter extends AbstractImporter {
 			'regex_not'   => 'not_regex',
 		];
 
-		foreach ( $all_a2_conditions as $a2_cond ) {
-			if ( ! is_array( $a2_cond ) || empty( $a2_cond['type'] ) ) {
-				continue;
-			}
+		$type     = $a2_cond['type'];
+		$operator = $a2_cond['operator'] ?? 'is';
+		$value    = $a2_cond['value'] ?? '';
 
-			$type     = $a2_cond['type'];
-			$operator = $a2_cond['operator'] ?? 'is';
-			$value    = $a2_cond['value'] ?? '';
+		$ap_type     = '';
+		$ap_operator = $operator;
+		$ap_value    = is_array( $value ) ? array_values( $value ) : [ $value ];
 
-			$ap_type     = '';
-			$ap_operator = $operator;
-			$ap_value    = is_array( $value ) ? array_values( $value ) : [ $value ];
+		switch ( $type ) {
+			case 'browser_lang':
+				$ap_type = 'browser_language';
+				break;
 
-			switch ( $type ) {
-				case 'browser_lang':
-					$ap_type = 'browser_language';
-					break;
+			case 'mobile':
+				$ap_type     = 'device';
+				$ap_operator = 'is';
 
-				case 'mobile':
-					$ap_type     = 'device';
-					$ap_operator = 'is';
-
-					$mapped_devices = [];
-					foreach ( $ap_value as $dev ) {
-						if ( $dev === 'tablet' || $dev === 'mobile' ) {
-							$mapped_devices[] = 'mobile';
-						} elseif ( $dev === 'desktop' ) {
-							$mapped_devices[] = 'desktop';
-						}
+				$mapped_devices = [];
+				foreach ( $ap_value as $dev ) {
+					if ( $dev === 'tablet' || $dev === 'mobile' ) {
+						$mapped_devices[] = 'mobile';
+					} elseif ( $dev === 'desktop' ) {
+						$mapped_devices[] = 'desktop';
 					}
-					$ap_value = array_values( array_unique( $mapped_devices ) );
-					break;
+				}
+				$ap_value = array_values( array_unique( $mapped_devices ) );
+				break;
 
-				case 'role':
-					$ap_type = 'user_role';
-					break;
+			case 'role':
+				$ap_type = 'user_role';
+				break;
 
-				case 'author':
-					$ap_type = 'author';
-					break;
+			case 'author':
+				$ap_type = 'author';
+				break;
 
-				case 'content_age':
-					$ap_type  = 'content_age';
-					$ap_value = is_array( $value ) ? reset( $value ) : $value;
-					break;
+			case 'content_age':
+				$ap_type  = 'content_age';
+				$ap_value = is_array( $value ) ? reset( $value ) : $value;
+				break;
 
-				case 'general':
-					$ap_type     = 'general_page_type';
-					$ap_operator = ( $operator === 'is_not' ) ? 'is_not_on_any_selected' : 'is_on_any_selected';
-					break;
+			case 'general':
+				$ap_type     = 'general_page_type';
+				$ap_operator = ( $operator === 'is_not' ) ? 'is_not_on_any_selected' : 'is_on_any_selected';
+				break;
 
-				case 'page_template':
-					$ap_type = 'page_template';
-					break;
+			case 'page_template':
+				$ap_type = 'page_template';
+				break;
 
-				case 'sub_page':
-					$ap_type = 'parent_page';
-					break;
+			case 'sub_page':
+				$ap_type = 'parent_page';
+				break;
 
-				case 'post_content':
-					$ap_type = 'post_content';
-					// String Operatoren übersetzen (contain -> contains, match -> equals)
-					$ap_operator = $string_operator_map[ $operator ] ?? $operator;
-					$ap_value    = is_array( $value ) ? reset( $value ) : $value;
-					break;
+			case 'post_content':
+				$ap_type = 'post_content';
+				// String Operatoren übersetzen (contain -> contains, match -> equals)
+				$ap_operator = $string_operator_map[ $operator ] ?? $operator;
+				$ap_value    = is_array( $value ) ? reset( $value ) : $value;
+				break;
 
-				case 'posttypes':
-					$ap_type = 'post_type';
-					break;
+			case 'posttypes':
+				$ap_type = 'post_type';
+				break;
 
-				case 'postids':
-					$ap_type = 'post';
-					break;
+			case 'postids':
+				$ap_type = 'post';
+				break;
 
-				case 'device_width':
-				case 'loggedin':
-					continue 2;
+			case 'device_width':
+			case 'loggedin':
+				++$this->unsupported_conditions_count;
+				return null;
 
-				default:
-					if ( str_starts_with( $type, 'taxonomy_' ) ) {
-						$ap_type = str_replace( 'taxonomy_', '', $type );
-					} else {
-						$ap_type = $type;
-					}
-					break;
-			}
+			case 'taxonomy':
+				// A2 "taxonomy" = archive page of any selected taxonomy.
+				$ap_type     = 'taxonomy_archive';
+				$ap_operator = ( $operator === 'is_not' ) ? 'is_not_on_any_selected' : 'is_on_any_selected';
+				break;
 
-			if ( ! empty( $ap_type ) ) {
-				$ap_conditions[] = [
-					'type'     => $ap_type,
-					'id'       => 'item_' . substr( md5( wp_rand() . $ap_type ), 0, 7 ),
-					'operator' => $ap_operator,
-					'value'    => $ap_value,
-				];
-			}
+			default:
+				if ( str_starts_with( $type, 'taxonomy_' ) ) {
+					// Term conditions: AdPresso ids are 'category' / 'post_tag', custom taxonomies keep 'taxonomy_{name}'.
+					$taxonomy = substr( $type, strlen( 'taxonomy_' ) );
+					$ap_type  = in_array( $taxonomy, [ 'category', 'post_tag' ], true ) ? $taxonomy : $type;
+				} elseif ( str_starts_with( $type, 'archive_' ) ) {
+					// Term archive conditions have no AdPresso equivalent.
+					++$this->skipped_conditions_count;
+					return null;
+				} elseif ( Condition_Registry::get()->get_condition( $type ) ) {
+					$ap_type = $type;
+				} else {
+					// An unknown type would evaluate as "true" and widen the targeting.
+					++$this->unsupported_conditions_count;
+					return null;
+				}
+				break;
 		}
 
-		if ( empty( $ap_conditions ) ) {
-			return null;
-		}
-
-		// Advanced Ads ANDs all its display conditions together. AdPresso's tree
-		// only ANDs across groups (the inner connector is always the opposite of
-		// the outer one), so emit one single-condition group per condition.
-		$conditions_array = [
-			'outer_connector' => 'AND',
-			'groups'          => array_map(
-				static function ( $condition ) {
-					return [
-						'inner_connector' => 'OR',
-						'conditions'      => [ $condition ],
-					];
-				},
-				array_values( $ap_conditions )
-			),
+		return [
+			'type'     => $ap_type,
+			'id'       => 'item_' . substr( md5( wp_rand() . $ap_type ), 0, 7 ),
+			'operator' => $ap_operator,
+			'value'    => $ap_value,
 		];
-
-		return wp_json_encode( $conditions_array );
 	}
 
 	private function import_groups(): int {
@@ -729,6 +929,8 @@ class AdvancedAdsImporter extends AbstractImporter {
 			return 0;
 		}
 
+		$keep_status = ! empty( Params::post()->getArray( 'import_options' )['keep_status'] );
+
 		foreach ( $terms as $term ) {
 			$existing_id = $this->get_already_imported_post_id( 'group', $term->term_id );
 			if ( $existing_id > 0 ) {
@@ -742,15 +944,17 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 			$post_args = [
 				'post_title'    => $term->name,
-				'post_status'   => 'publish',
+				'post_status'   => $keep_status ? 'publish' : 'draft',
 				'post_type'     => Constants::POST_TYPE_GROUP,
 				'post_date'     => $publish_date,
 				'post_modified' => $modified_date,
 			];
 
-			$new_group_id = wp_insert_post( $post_args );
+			$new_group_id = wp_insert_post( wp_slash( $post_args ) );
 
-			if ( $new_group_id && ! is_wp_error( $new_group_id ) ) {
+			if ( ! $new_group_id || is_wp_error( $new_group_id ) ) {
+				++$this->failed_count;
+			} else {
 				$this->mark_as_imported( $new_group_id, 'group', $term->term_id );
 				$this->id_map['groups'][ $term->term_id ] = $new_group_id;
 				$this->group_map[ $term->term_id ]        = $new_group_id;
@@ -764,8 +968,11 @@ class AdvancedAdsImporter extends AbstractImporter {
 					$grid_opt    = new ParamsHandler( $a2_options_raw['options']['grid'] ?? [] );
 					$refresh_opt = new ParamsHandler( $a2_options_raw['options']['refresh'] ?? [] );
 
-					// Type & Random Mapping ---
-					$a2_type   = $opt->getString( 'type', 'default' );
+					// Type & Random Mapping --- (A2 2.x keeps the type in its own term meta)
+					$a2_type = (string) get_term_meta( $term->term_id, '_advads_group_type', true );
+					$a2_type = $a2_type ?: $opt->getString( 'type', 'default' );
+					$a2_type = $a2_type === 'refresh' ? 'default' : $a2_type;
+
 					$ap_output = 'default'; // Sequence in AdPresso
 					$ap_random = 1;
 
@@ -774,6 +981,15 @@ class AdvancedAdsImporter extends AbstractImporter {
 					} elseif ( $a2_type === 'ordered' ) {
 						// Ordered means "not random"
 						$ap_random = 0;
+					} elseif ( $a2_type === 'slider' ) {
+						$slider_opt = $a2_options_raw['options']['slider'] ?? [];
+						$ap_output  = 'slider';
+						$ap_random  = $this->is_a2_enabled( $slider_opt['random'] ?? false ) ? 1 : 0;
+
+						$delay = (int) ( $slider_opt['delay'] ?? 0 );
+						if ( $delay > 0 ) {
+							update_post_meta( $new_group_id, Constants::META_PREFIX . 'slider_interval', $delay );
+						}
 					}
 
 					update_post_meta( $new_group_id, Constants::META_PREFIX . 'output', $ap_output );
@@ -809,9 +1025,11 @@ class AdvancedAdsImporter extends AbstractImporter {
 						}
 					}
 
-					// Refresh Interval ---
+					// Refresh Interval --- A2 keeps the interval even when refresh is off; older data had no flag.
 					$refresh_interval = $refresh_opt->getInt( 'interval' );
-					if ( $refresh_interval > 0 ) {
+					$refresh_flag     = $a2_options_raw['options']['refresh']['enabled'] ?? null;
+					$refresh_enabled  = $refresh_flag === null ? $refresh_interval > 0 : $this->is_a2_enabled( $refresh_flag );
+					if ( $refresh_enabled && $refresh_interval > 0 ) {
 						update_post_meta( $new_group_id, Constants::META_PREFIX . 'refresh', 1 );
 						update_post_meta( $new_group_id, Constants::META_PREFIX . 'refresh_interval', $refresh_interval );
 					} else {
@@ -829,23 +1047,24 @@ class AdvancedAdsImporter extends AbstractImporter {
 						}
 					}
 
-					// Third way: Check for ads with the group ID in meta ---
+					// Third way: the ads assigned to the group term, with A2's default weight ---
 					if ( empty( $ad_weights ) ) {
 						$ads_in_group = get_posts( [
 							'post_type'      => 'advanced_ads',
-							'post_status'    => 'any',
+							'post_status'    => $this->allowed_post_statuses,
 							'posts_per_page' => -1,
-							'meta_query'     => [
+							'fields'         => 'ids',
+							'tax_query'      => [
 								[
-									'key'     => 'advanced_ads_ad_group_ids',
-									'value'   => serialize( [ (int) $term->term_id ] ),
-									'compare' => 'LIKE',
+									'taxonomy' => 'advanced_ads_groups',
+									'field'    => 'term_id',
+									'terms'    => (int) $term->term_id,
 								],
 							],
 						] );
 
 						foreach ( $ads_in_group as $ad_post ) {
-							$ad_weights[ $ad_post->ID ] = 10; // Default weight
+							$ad_weights[ is_object( $ad_post ) ? $ad_post->ID : (int) $ad_post ] = 10;
 						}
 					}
 
@@ -898,16 +1117,18 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 			$post_args = [
 				'post_title'    => $post->post_title,
-				'post_status'   => $keep_status ? $post->post_status : 'draft',
+				'post_status'   => $this->map_post_status( $post->post_status, $keep_status ),
 				'post_type'     => Constants::POST_TYPE_PLACEMENT,
 				'post_author'   => $this->author_for_import( (int) $post->post_author ),
 				'post_date'     => $post->post_date,
 				'post_modified' => $post->post_modified,
 			];
 
-			$new_placement_id = wp_insert_post( $post_args );
+			$new_placement_id = wp_insert_post( wp_slash( $post_args ) );
 
-			if ( $new_placement_id && ! is_wp_error( $new_placement_id ) ) {
+			if ( ! $new_placement_id || is_wp_error( $new_placement_id ) ) {
+				++$this->failed_count;
+			} else {
 				$this->mark_as_imported( $new_placement_id, 'placement', $post->ID );
 				$this->id_map['placements'][ $post->ID ] = $new_placement_id;
 				$this->placement_map[ $post->ID ]        = $new_placement_id;
@@ -932,7 +1153,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 					// Inline CSS
 					$inline_css = $opt->getSafeCss( 'inline-css' );
 					if ( $inline_css ) {
-						update_post_meta( $new_placement_id, Constants::META_PREFIX . 'inline_css', $inline_css );
+						update_post_meta( $new_placement_id, Constants::META_PREFIX . 'inline_css', wp_slash( $inline_css ) );
 					}
 
 					// Repeat Min Words
@@ -941,13 +1162,17 @@ class AdvancedAdsImporter extends AbstractImporter {
 						update_post_meta( $new_placement_id, Constants::META_PREFIX . 'repeat_min_words', $repeat_min );
 					}
 
+					if ( get_post_meta( $post->ID, 'type', true ) === 'post_content' ) {
+						$this->map_content_position( $new_placement_id, $a2_options_raw );
+					}
+
 					// Conditions
 					$a2_visitors   = $opt->getArray( 'visitors' );
 					$a2_conditions = $opt->getArray( 'display' );
 
 					$conditions_json = $this->map_conditions( $a2_visitors, $a2_conditions );
 					if ( $conditions_json ) {
-						update_post_meta( $new_placement_id, Constants::META_PREFIX . 'conditions', wp_slash( $conditions_json ) );
+						update_post_meta( $new_placement_id, Constants::META_PREFIX . 'conditions_tree', wp_slash( $conditions_json ) );
 					}
 
 					// Layout & Margin ---
@@ -989,6 +1214,46 @@ class AdvancedAdsImporter extends AbstractImporter {
 			}
 		}
 		return $imported_count;
+	}
+
+	/**
+	 * Maps A2's "after/before the Nth <tag>" content injection onto the Content placement fields.
+	 *
+	 * @param int   $new_placement_id
+	 * @param array $a2_options
+	 *
+	 * @return void
+	 */
+	private function map_content_position( int $new_placement_id, array $a2_options ): void {
+		$index = max( 1, (int) ( $a2_options['index'] ?? 1 ) );
+		$tags  = [
+			'p'           => 'p',
+			'pwithoutimg' => 'p',
+			'h2'          => 'h2',
+			'h3'          => 'h3',
+			'h4'          => 'h4',
+			'headlines'   => 'h2',
+			'img'         => 'img',
+			'iframe'      => 'iframe',
+			'table'       => 'table',
+			'blockquote'  => 'blockquote',
+			'div'         => 'div',
+		];
+		$tag   = $tags[ (string) ( $a2_options['tag'] ?? 'p' ) ] ?? 'p';
+
+		update_post_meta( $new_placement_id, Constants::META_PREFIX . 'position_after', $index );
+		update_post_meta( $new_placement_id, Constants::META_PREFIX . 'injection_method', ( $a2_options['position'] ?? 'after' ) === 'before' ? 'before' : 'after' );
+		update_post_meta( $new_placement_id, Constants::META_PREFIX . 'position_element', $tag );
+
+		if ( $this->is_a2_enabled( $a2_options['start_from_bottom'] ?? false ) ) {
+			update_post_meta( $new_placement_id, Constants::META_PREFIX . 'from_bottom', 1 );
+		}
+
+		// A2 Pro "repeat the position": every Nth element.
+		if ( $this->is_a2_enabled( $a2_options['repeat'] ?? false ) ) {
+			update_post_meta( $new_placement_id, Constants::META_PREFIX . 'repeat_mode', 'manual' );
+			update_post_meta( $new_placement_id, Constants::META_PREFIX . 'repeat_every', $index );
+		}
 	}
 
 	private function map_placement_item( int $new_placement_id, string $a2_item ): void {
@@ -1049,7 +1314,13 @@ class AdvancedAdsImporter extends AbstractImporter {
 		$a2_pro     = new \AdPresso\Infrastructure\ParamsHandler( get_option( 'advanced-ads-pro', [] ) );
 		$a2_privacy = new \AdPresso\Infrastructure\ParamsHandler( get_option( 'advanced-ads-privacy', [] ) );
 		$a2_adblock = new \AdPresso\Infrastructure\ParamsHandler( get_option( 'advanced-ads-adblocker', [] ) );
-		$a2_ads_txt = new \AdPresso\Infrastructure\ParamsHandler( get_option( 'advanced-ads-txt', [] ) );
+		// A2 2.x: 'advanced_ads_ads_txt' => ['custom' => ...]; older versions keyed it by blog ID.
+		$a2_ads_txt_raw = get_option( 'advanced_ads_ads_txt', [] ) ?: get_option( 'advanced-ads-txt', [] );
+		$a2_ads_txt_raw = is_array( $a2_ads_txt_raw ) ? $a2_ads_txt_raw : [];
+		if ( $a2_ads_txt_raw && ! isset( $a2_ads_txt_raw['custom'] ) && ! isset( $a2_ads_txt_raw['content'] ) && is_array( $a2_ads_txt_raw[ get_current_blog_id() ] ?? null ) ) {
+			$a2_ads_txt_raw = $a2_ads_txt_raw[ get_current_blog_id() ];
+		}
+		$a2_ads_txt = new \AdPresso\Infrastructure\ParamsHandler( $a2_ads_txt_raw );
 
 		// ==========================================
 		// 1. GENERAL SETTINGS
@@ -1064,20 +1335,20 @@ class AdvancedAdsImporter extends AbstractImporter {
 
 		// Labels
 		$labels = $a2_gen->getArray( 'custom-label' );
-		if ( ! empty( $labels['enabled'] ) && $labels['enabled'] === '1' ) {
+		if ( $this->is_a2_enabled( $labels['enabled'] ?? false ) ) {
 			$ap_general['ad_label']            = 1;
 			$ap_general['ad_label_text']       = sanitize_text_field( $labels['text'] ?? 'Advertisement' );
 			$ap_general['ad_label_allow_html'] = ! empty( $labels['html_enabled'] ) ? 1 : 0;
 		}
 
-		if ( $a2_gen->getString( 'target-blank' ) === '1' ) {
+		if ( $this->is_a2_enabled( $a2_gen->getUnsanitized( 'target-blank', false ) ) ) {
 			$ap_general['target_blank'] = 1;
 		}
 
 		// Tracking/Link Attributes
 		$link_attrs = [];
-		if ( $a2_track->getString( 'nofollow' ) === 'on' ) $link_attrs[] = 'add_nofollow';
-		if ( $a2_track->getString( 'sponsored' ) === 'on' ) $link_attrs[] = 'add_sponsored';
+		if ( $this->is_a2_enabled( $a2_track->getUnsanitized( 'nofollow', false ) ) ) $link_attrs[] = 'add_nofollow';
+		if ( $this->is_a2_enabled( $a2_track->getUnsanitized( 'sponsored', false ) ) ) $link_attrs[] = 'add_sponsored';
 		if ( ! empty( $link_attrs ) ) $ap_general['add_link_attributes'] = $link_attrs;
 
 		if ( $linkbase = $a2_track->getString( 'linkbase' ) ) {
@@ -1171,43 +1442,43 @@ class AdvancedAdsImporter extends AbstractImporter {
 			$ap_adsense = [];
 			$ap_adsense['enable_module_adsense']   = 1;
 			$ap_adsense['adsense_publisher_id']    = str_starts_with( $pub_id, 'pub-' ) ? $pub_id : 'pub-' . $pub_id;
-			$ap_adsense['adsense_enable_auto_ads'] = $a2_adsense->getString( 'page-level-enabled' ) === '1' ? 1 : 0;
+			$ap_adsense['adsense_enable_auto_ads'] = $this->is_a2_enabled( $a2_adsense->getUnsanitized( 'page-level-enabled', false ) ) ? 1 : 0;
 
 			if ( $this->safe_update_option( 'adpresso_settings_adsense', $ap_adsense ) ) {
 				$imported_count++;
 			}
+		}
 
-			// ==========================================
-			// 3. ADS.TXT SETTINGS
-			// ==========================================
-			$ap_ads_txt = [];
-			$a2_ads_txt_content = $a2_ads_txt->getString( 'content' );
+		// ==========================================
+		// 3. ADS.TXT SETTINGS (also without an AdSense ID)
+		// ==========================================
+		$ap_ads_txt         = [];
+		$a2_ads_txt_content = $a2_ads_txt->getString( 'custom', $a2_ads_txt->getString( 'content' ) );
 
-			if ( $a2_ads_txt_content || $pub_id ) {
-				$ap_ads_txt['enable_module_ads_txt'] = 1;
-				$ap_ads_txt['ads_txt_source']        = 'virtual';
+		if ( $a2_ads_txt_content || $pub_id ) {
+			$ap_ads_txt['enable_module_ads_txt'] = 1;
+			$ap_ads_txt['ads_txt_source']        = 'virtual';
 
-				if ( $a2_ads_txt_content ) {
-					$ap_ads_txt['ads_txt_custom_lines'] = sanitize_textarea_field( $a2_ads_txt_content );
-				} else {
-					$ap_ads_txt['ads_txt_custom_lines'] = sprintf( 'google.com, %s, DIRECT, f08c47fec0942fa0', $ap_adsense['adsense_publisher_id'] );
-				}
+			if ( $a2_ads_txt_content ) {
+				$ap_ads_txt['ads_txt_custom_lines'] = sanitize_textarea_field( $a2_ads_txt_content );
+			} else {
+				$ap_ads_txt['ads_txt_custom_lines'] = sprintf( 'google.com, %s, DIRECT, f08c47fec0942fa0', str_starts_with( $pub_id, 'pub-' ) ? $pub_id : 'pub-' . $pub_id );
+			}
 
-				if ( $this->safe_update_option( 'adpresso_settings_ads_txt', $ap_ads_txt ) ) {
-					$imported_count++;
-				}
+			if ( $this->safe_update_option( 'adpresso_settings_ads_txt', $ap_ads_txt ) ) {
+				$imported_count++;
 			}
 		}
 
 		// ==========================================
 		// 4. ADBLOCKER & COUNTER SETTINGS
 		// ==========================================
-		if ( $a2_adblock->getString( 'use-adblocker' ) === '1' ) {
+		if ( $this->is_a2_module_active( 'ad-blocker', $a2_adblock->getUnsanitized( 'use-adblocker', false ) ) ) {
 			$ap_adblocker = [];
 			$ap_adblocker['enable_module_adblocker_counter'] = 1;
 
 			if ( $a2_adblock->getString( 'method' ) !== 'nothing' ) {
-				$ap_adblocker['enable_module_adblocker'] = 1;
+				$ap_adblocker['enable_module_asset_masking'] = 1;
 			}
 
 			if ( $this->safe_update_option( 'adpresso_settings_adblocker', $ap_adblocker ) ) {
@@ -1218,14 +1489,20 @@ class AdvancedAdsImporter extends AbstractImporter {
 		// ==========================================
 		// 5. TRACKING SETTINGS
 		// ==========================================
-		if ( $a2_track->getString( 'method' ) === 'frontend' ) {
+		// AdPresso counts in the browser; A2's server-side methods ('onrequest', legacy 'shutdown') map onto that too.
+		// A saved option without 'method' still tracks in A2 (its default), so it counts as enabled.
+		$a2_track_method = $a2_track->getString( 'method' );
+		if ( $a2_track_method === '' && ! empty( get_option( 'advanced-ads-tracking', [] ) ) ) {
+			$a2_track_method = 'frontend';
+		}
+		if ( in_array( $a2_track_method, [ 'frontend', 'onrequest', 'shutdown' ], true ) ) {
 			$ap_tracking = [];
 			$ap_tracking['enable_module_tracking'] = 1;
-			$ap_tracking['activate_tracking'] = [ 'frontend', 'activate_active_view' ];
+			$ap_tracking['activate_tracking'] = [ 'frontend' => '1', 'activate_active_view' => '1' ]; // toggle_list stores key => flag
 
 			$ga_uid = $a2_track->getString( 'ga-UID' ) ?: $a2_adblock->getString( 'ga-UID' );
 			if ( $ga_uid ) {
-				$ap_tracking['activate_external'] = [ 'external', 'google_analytics' ];
+				$ap_tracking['activate_external'] = [ 'external' => '1', 'google_analytics' => '1' ];
 				$ap_tracking['analytics_ids']     = $ga_uid;
 			}
 
@@ -1237,14 +1514,14 @@ class AdvancedAdsImporter extends AbstractImporter {
 		// ==========================================
 		// 6. PRIVACY SETTINGS
 		// ==========================================
-		if ( $a2_privacy->getString( 'enabled' ) === 'on' ) {
+		if ( $this->is_a2_module_active( 'privacy', $a2_privacy->getUnsanitized( 'enabled', false ) ) && $a2_privacy->getString( 'consent-method' ) !== '' ) {
 			$ap_privacy = [];
 			$ap_privacy['enable_module_privacy'] = 1;
 
 			$consent_method = $a2_privacy->getString( 'consent-method' );
 			if ( $consent_method === 'iab_tcf_20' ) {
 				$ap_privacy['privacy_consent_method'] = 'tcf';
-			} elseif ( $consent_method === 'cookie' ) {
+			} elseif ( $consent_method === 'custom' || $consent_method === 'cookie' ) {
 				$ap_privacy['privacy_consent_method'] = 'custom_cookie';
 				$ap_privacy['cookie_name']  = $a2_privacy->getString( 'custom-cookie-name' );
 				$ap_privacy['cookie_value'] = $a2_privacy->getString( 'custom-cookie-value' );
@@ -1252,7 +1529,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 				$ap_privacy['privacy_consent_method'] = 'plugin_mode';
 			}
 
-			if ( $a2_privacy->getString( 'show-non-personalized-adsense' ) === 'on' ) {
+			if ( $this->is_a2_enabled( $a2_privacy->getUnsanitized( 'show-non-personalized-adsense', false ) ) ) {
 				$ap_privacy['tcf_personalized_purpose'] = 1;
 			}
 
@@ -1265,7 +1542,7 @@ class AdvancedAdsImporter extends AbstractImporter {
 		// 7. PRO: LAZY LOAD SETTINGS
 		// ==========================================
 		$a2_lazy = $a2_pro->getArray( 'lazy-load' );
-		if ( ! empty( $a2_lazy['enabled'] ) && $a2_lazy['enabled'] === '1' ) {
+		if ( $this->is_a2_enabled( $a2_lazy['enabled'] ?? false ) ) {
 			$ap_pro_main = get_option( 'adpresso_settings_pro', [] );
 			$ap_pro_main['enable_module_lazy_loading'] = 1;
 			$this->safe_update_option( 'adpresso_settings_pro', $ap_pro_main );
@@ -1341,6 +1618,12 @@ class AdvancedAdsImporter extends AbstractImporter {
 		}
 		if ( ! \taxonomy_exists( 'advanced_ads_groups' ) ) {
 			\register_taxonomy( 'advanced_ads_groups', [ 'advanced_ads' ], [ 'public' => false ] );
+		}
+		// WP_Query drops unregistered statuses, which would skip expired and expiring A2 ads.
+		foreach ( [ 'advanced_ads_expired', 'advanced_ads_expiring' ] as $status ) {
+			if ( ! \get_post_status_object( $status ) ) {
+				\register_post_status( $status, [ 'internal' => true ] );
+			}
 		}
 	}
 }

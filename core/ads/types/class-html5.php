@@ -163,7 +163,8 @@ class Html5 implements AdTypeInterface {
 			RecursiveIteratorIterator::SELF_FIRST
 		);
 
-		$index_url = '';
+		$index_url  = '';
+		$index_path = '';
 		foreach ( $iterator as $file ) {
 			if ( ! $file->isFile() ) {
 				continue;
@@ -172,18 +173,16 @@ class Html5 implements AdTypeInterface {
 			$filename = $file->getFilename();
 			if ( preg_match( '/^index(_[a-zA-Z0-9\-]+)?\.html?$/', $filename ) ) {
 				$upload_dir = wp_get_upload_dir()['basedir'];
-				$index_url  = str_replace( $upload_dir, '', $file->getPathname() );
+				$index_path = $file->getPathname();
+				$index_url  = str_replace( $upload_dir, '', $index_path );
 				break;
 			}
 		}
 		$index_url = str_replace( '\\', '/', $index_url );
 		$index_url = $base_url . $index_url;
 
-		$args     = [
-			'sslverify' => ! RuntimeDebugger::is_active( 2 ),
-		];
-		$response = wp_remote_head( $index_url, $args );
-		if ( is_wp_error( $response ) || wp_remote_retrieve_response_code( $response ) !== 200 ) {
+		// The folder is local under uploads, so check the file itself instead of an HTTP request per render.
+		if ( $index_path === '' || ! is_readable( $index_path ) ) {
 			Notification_Center::get()->register( [
 				'slug'     => 'adpresso-html5-file-error',
 				'message'  => 'Couldn`t find HTML5 index html file',

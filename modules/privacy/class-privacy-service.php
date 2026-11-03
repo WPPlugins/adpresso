@@ -133,11 +133,8 @@ class PrivacyService {
 			return false;
 		}
 
-		if ( ! $item instanceof Entity || ! $item->is_backend_valid ) {
-			return false;
-		}
-
-		return ConsentPolicy::item_requires_consent( $item, $placement );
+		// The general fallback shows regardless of consent, so SSR may print it.
+		return $item instanceof Entity && $item->is_backend_valid && ConsentPolicy::item_requires_consent( $item, $placement );
 	}
 
 	/**
@@ -200,7 +197,6 @@ class PrivacyService {
 		return apply_filters( 'adpresso_tcf_vendor_list_options', [
 			[ 'value' => '0', 'label' => __( 'None / No TCF Vendor', 'adpresso' ) ],
 			[ 'value' => '755', 'label' => 'Google Advertising Products' ],
-			[ 'value' => '102', 'label' => 'Magnite' ],
 			[ 'value' => '42', 'label' => 'Taboola' ],
 			[ 'value' => '10', 'label' => 'Index Exchange' ],
 			[ 'value' => '793', 'label' => 'Amazon Advertising' ],

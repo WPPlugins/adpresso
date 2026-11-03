@@ -154,6 +154,22 @@ class Notification_Center {
 	}
 
 	/**
+	 * Slugs of all active notices that start with $prefix.
+	 *
+	 * @param string $prefix
+	 *
+	 * @return string[]
+	 */
+	public function get_active_slugs( string $prefix ): array {
+		$sql = $this->db->prepare(
+			"SELECT DISTINCT slug FROM `{$this->table}` WHERE status = 'active' AND slug LIKE %s",
+			$this->db->esc_like( $prefix ) . '%'
+		);
+
+		return $this->db->get_col( $sql );
+	}
+
+	/**
 	 * Clears a notice for every user it was registered for, because the condition that caused it no longer holds (as opposed to dismiss())
 	 *
 	 * @param string $slug

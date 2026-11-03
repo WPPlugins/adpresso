@@ -68,10 +68,29 @@ class LinkHandler {
 	 * @return string
 	 */
 	public static function get_rel( Ad $ad ): string {
-		$sponsored = Util::get_effective_setting( $ad, 'add_sponsored', 'add_link_attributes' ) ? ' sponsored' : '';
-		$nofollow  = Util::get_effective_setting( $ad, 'add_nofollow', 'add_link_attributes' ) ? ' nofollow' : '';
+		$sponsored = self::adds_link_attribute( $ad, 'add_sponsored' ) ? ' sponsored' : '';
+		$nofollow  = self::adds_link_attribute( $ad, 'add_nofollow' ) ? ' nofollow' : '';
 
 		return 'noopener noreferrer' . $sponsored . $nofollow;
+	}
+
+	/**
+	 * The ad's own Yes/No, else whether the global "Add Link Attributes" list contains the attribute.
+	 *
+	 * @param Ad     $ad
+	 * @param string $key 'add_sponsored' or 'add_nofollow'.
+	 *
+	 * @return bool
+	 */
+	private static function adds_link_attribute( Ad $ad, string $key ): bool {
+		$own = (string) $ad->get_meta( $key );
+		if ( $own === '1' || $own === '0' ) {
+			return $own === '1';
+		}
+
+		$global = Settings::get_setting( 'add_link_attributes', [ 'add_nofollow' ] );
+
+		return in_array( $key, Util::get_checked_keys( $global ), true );
 	}
 
 	/**

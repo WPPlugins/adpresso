@@ -10,8 +10,9 @@ import {
 	Legend
 } from 'chart.js';
 import {__} from '@wordpress/i18n';
-import {dateI18n} from '@wordpress/date';
 import { useMemo } from 'react';
+import {alignCompareSeries} from './compareMath';
+import {formatBucketLabel} from './dateLabels';
 
 ChartJS.register(
 	CategoryScale,
@@ -66,19 +67,31 @@ const METRIC_STYLES = {
 
 const {dateFormat} = window.adpressoAnalyticsData || {dateFormat: 'F j, Y'};
 
-const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
-	const datasets = [];
-	const labels = chartData.map( item => {
-		if ( !item.date ) {
-			return '-';
-		}
+const formatValue = ( value, metricKey ) => {
+	if ( value === null || value === undefined ) {
+		return '-';
+	}
+	return METRIC_STYLES[metricKey]?.yAxisID === 'yRight'
+		? `${Number( value ).toFixed( 2 )}%`
+		: new Intl.NumberFormat( 'default' ).format( value );
+};
 
-		try {
-			return dateI18n( dateFormat, `${item.date}T12:00:00` );
-		} catch ( e ) {
-			return item.date;
-		}
-	} );
+export const tooltipLabel = ( ctx ) => {
+	const {dataset, dataIndex, parsed} = ctx;
+	const value = formatValue( parsed.y, dataset.metricKey );
+	// Compare points carry their own date; the tooltip title is the main date.
+	const date = dataset.pointDates ? dataset.pointDates[dataIndex] : null;
+	return date ? `${dataset.label} (${date}): ${value}` : `${dataset.label}: ${value}`;
+};
+
+const ChartRenderer = ( {chartData, visibleMetrics, compareData = null, compareMode = null, grouping = 'day'} ) => {
+	const datasets = [];
+	const formatLabel = ( date ) => formatBucketLabel( date, grouping, dateFormat );
+	const labels = chartData.map( item => formatLabel( item.date ) );
+	const hasCompare = Array.isArray( compareData ) && compareData.length > 0;
+	// Day 1 of the compare range sits under day 1 of the main range.
+	const alignedCompare = hasCompare ? alignCompareSeries( chartData, compareData ) : [];
+	const compareSuffix = compareMode === 'yoy' ? __( 'Previous year', 'adpresso' ) : __( 'Previous period', 'adpresso' );
 
 	visibleMetrics.forEach( key => {
 		if ( !METRIC_STYLES[key] ) {
@@ -91,12 +104,14 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 			data: chartData.map( item => item[key] )
 		} );
 
-		if ( compareData ) {
+		if ( hasCompare ) {
 			datasets.push( {
 				...METRIC_STYLES[key],
 				metricKey: key,
-				label: `${METRIC_STYLES[key].label} (${__( 'Previous', 'adpresso' )})`,
-				data:            compareData.map( item => item[key] ),
+				isCompare: true,
+				label: `${METRIC_STYLES[key].label} (${compareSuffix})`,
+				data:            alignedCompare.map( item => ( item ? item[key] : null ) ),
+				pointDates:      alignedCompare.map( item => ( item ? formatLabel( item.date ) : null ) ),
 				borderColor:     METRIC_STYLES[key].backgroundColor,
 				backgroundColor: 'transparent',
 				borderDash:      [5, 5],
@@ -159,13 +174,19 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null} ) => {
 		maintainAspectRatio: false,
 		interaction: {mode: 'index', intersect: false},
 		plugins:     {
-			legend: false,
-			title:  {display: false, text: __( 'Performance Overview', 'adpresso' )}
+			// The metric toggles act as legend; with a compare series a legend tells solid and dashed apart.
+			legend:  hasCompare ? {display: true, position: 'bottom'} : false,
+			title:   {display: false, text: __( 'Performance Overview', 'adpresso' )},
+			tooltip: {callbacks: {label: tooltipLabel}}
 		},
 		scales:      scales
-	}), [visibleMetrics]);
+	}), [visibleMetrics, hasCompare]);
 
-	return <Line options={options} data={data} aria-label={__( 'Performance chart. The same data is listed in the table below.', 'adpresso' )}/>;
+	const ariaLabel = hasCompare
+		? __( 'Performance chart with a dashed comparison series. The same data is listed in the table below.', 'adpresso' )
+		: __( 'Performance chart. The same data is listed in the table below.', 'adpresso' );
+
+	return <Line options={options} data={data} aria-label={ariaLabel}/>;
 };
 
 export default ChartRenderer;

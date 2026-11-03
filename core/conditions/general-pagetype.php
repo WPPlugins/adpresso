@@ -13,6 +13,13 @@ class GeneralPageTypeCondition extends AbstractCondition {
 
 	private array $page_type_options;
 
+	/**
+	 * Page type key => label, also the keys evaluate() may call (category/tag stay valid for old trees).
+	 *
+	 * @var array<string, string>
+	 */
+	private array $labels;
+
 	public function __construct() {
 
 		$this->page_type_options = [
@@ -32,6 +39,7 @@ class GeneralPageTypeCondition extends AbstractCondition {
 		];
 
 		$this->page_type_options = apply_filters( 'adpresso_condition_general_page_type_options', $this->page_type_options );
+		$this->labels            = $this->page_type_options;
 
 		// Superseded by the dedicated "Taxonomy Archive" condition
 		$selectable_options = array_diff_key( $this->page_type_options, array_flip( [ 'is_category', 'is_tag' ] ) );
@@ -85,7 +93,7 @@ class GeneralPageTypeCondition extends AbstractCondition {
 		}
 		$labels = [];
 		foreach ( $raw as $type_key ) {
-			$labels[] = $this->page_type_options[ $type_key ] ?? ucfirst( str_replace( '_', ' ', $type_key ) );
+			$labels[] = $this->labels[ $type_key ] ?? ucfirst( str_replace( '_', ' ', (string) $type_key ) );
 		}
 		return implode( ', ', $labels );
 	}
@@ -101,8 +109,8 @@ class GeneralPageTypeCondition extends AbstractCondition {
 
 		$match_found = false;
 		foreach ( $selected_page_types as $type_key ) {
-			// call the specific WordPress conditional function
-			if ( function_exists( $type_key ) ) {
+			// Stored values are data: only offered page types may be called, never any other function.
+			if ( is_string( $type_key ) && isset( $this->labels[ $type_key ] ) && function_exists( $type_key ) ) {
 				if ( call_user_func( $type_key ) ) {
 					$match_found = true;
 					break; // One hit is enough for the 'any of' logic

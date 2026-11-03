@@ -55,6 +55,11 @@ const ModalApp = () => {
 		const handleOpenModal = ( event ) => {
 			const {mode = 'edit-entity', context, entityType, entityId, isInlineNavigation} = event.detail;
 
+			// Switching to another entity would discard unsaved changes, so confirm like closing does.
+			if ( modalConfig.isOpen && hasUnsavedChanges && !window.confirm( __( 'You have unsaved changes. Are you sure you want to navigate away?', 'adpresso' ) ) ) {
+				return;
+			}
+
 			// Backwards compatibility for our old "adpresso:openEditModal" event
 			let finalContext = context;
 
@@ -71,6 +76,11 @@ const ModalApp = () => {
 
 			setHasUnsavedChanges( false );
 			setModalConfig( {isOpen: true, mode, context: finalContext || {}} );
+
+			// Only now the entity is really open (a switch can be cancelled above) - the list table syncs its URL on this.
+			if ( mode === 'edit-entity' && finalContext?.entityType && finalContext.entityId !== undefined ) {
+				AdPresso.events.dispatch( 'adpresso:modalEntityOpened', {entityType: finalContext.entityType, entityId: finalContext.entityId} );
+			}
 		};
 
 		AdPresso.events.on( 'adpresso:openModal', handleOpenModal );
@@ -80,7 +90,7 @@ const ModalApp = () => {
 			AdPresso.events.off( 'adpresso:openModal', handleOpenModal );
 			AdPresso.events.off( 'adpresso:openEditModal', handleOpenModal );
 		};
-	}, [modalConfig.context] );
+	}, [modalConfig.context, modalConfig.isOpen, hasUnsavedChanges] );
 
 	const closeModal = useCallback( () => {
 		if ( hasUnsavedChanges && !window.confirm( __( 'You have unsaved changes. Are you sure you want to close?', 'adpresso' ) ) ) {

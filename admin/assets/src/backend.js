@@ -122,6 +122,27 @@
 		return document.getElementById( fieldId ) || document.querySelector( `[name*="[${fieldId}]"]` );
 	}
 
+	// The checkboxes of a checkbox_button_group (name "id[]" in metaboxes, "option[id][]" in settings).
+	function getCheckboxGroupInputs( fieldId ) {
+		return qsa( 'input.adpresso-checkbox-input[type="checkbox"]' ).filter(
+			( input ) => input.name === `${fieldId}[]` || input.name.endsWith( `[${fieldId}][]` )
+		);
+	}
+
+	// Checked keys of a checkbox group value: a key list or a legacy flags object.
+	function getCheckedKeys( value ) {
+		if ( Array.isArray( value ) ) {
+			return value.map( String );
+		}
+		if ( value && typeof value === 'object' ) {
+			return Object.keys( value ).filter( ( key ) => {
+				const flag = value[ key ];
+				return flag === true || flag === 1 || ( typeof flag === 'string' && [ '1', 'true', 'on' ].includes( flag.toLowerCase() ) );
+			} );
+		}
+		return [];
+	}
+
 	function getFieldIdFromElement( element ) {
 		if ( ! element ) {
 			return null;
@@ -132,7 +153,7 @@
 		}
 
 		if ( element.name ) {
-			const match = element.name.match( /\[([^\]]+)\](?:\[\])?$/ );
+			const match = element.name.match( /\[([^\]]+)\](?:\[\])?$/ ) || element.name.match( /^([^\[\]]+)\[\]$/ );
 			if ( match?.[1] ) {
 				return match[1];
 			}
@@ -426,6 +447,12 @@
 
 	function bindConditionalFieldMasterListeners() {
 		state.masterFieldIds.forEach( ( fieldId ) => {
+			const groupInputs = getCheckboxGroupInputs( fieldId );
+			if ( groupInputs.length ) {
+				groupInputs.forEach( ( input ) => input.addEventListener( 'change', handleConditionalMasterFieldChange ) );
+				return;
+			}
+
 			const masterElement = getFieldByIdOrName( fieldId );
 
 			if ( ! masterElement ) {
@@ -479,7 +506,8 @@
 
 	function shouldDependentFieldBeVisible( dependencies ) {
 		for ( const dependency of dependencies ) {
-			const masterInputElement = getFieldByIdOrName( dependency.field_id );
+			const groupInputs = getCheckboxGroupInputs( dependency.field_id );
+			const masterInputElement = groupInputs.length ? groupInputs[ 0 ] : getFieldByIdOrName( dependency.field_id );
 
 			if ( ! masterInputElement ) {
 				debugWarn(
@@ -488,7 +516,9 @@
 				return false;
 			}
 
-			const actualValue = getFieldValue( masterInputElement );
+			const actualValue = groupInputs.length
+				? groupInputs.filter( ( input ) => input.checked ).map( ( input ) => input.value )
+				: getFieldValue( masterInputElement );
 			const expectedValue = dependency.value;
 			const operator = dependency.operator;
 
@@ -524,6 +554,11 @@
 
 			case 'is_checked':
 				return String( actualValue ) === '1';
+
+			case 'contains':
+				return actualValue && typeof actualValue === 'object'
+					? getCheckedKeys( actualValue ).includes( String( expectedValue ) )
+					: String( actualValue ) === String( expectedValue );
 
 			case 'not_empty':
 				return actualValue !== null && actualValue !== '';

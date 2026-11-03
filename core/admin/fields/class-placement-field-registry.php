@@ -54,6 +54,8 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 					],
 				],
 				'box'         => Placement_General_Box::class,
+				// Saved (and deleted when unassigned) by Placement_Type_Box.
+				'sanitize_type' => 'none',
 			],
 			[
 				'id'          => 'placement_type_options_container',
@@ -187,7 +189,7 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'id'          => 'general_fallback',
 				'type'        => 'token_select',
 				'label'       => __( 'General fallback item', 'adpresso' ),
-				'description' => __( 'Choose a fallback for slots where no ad is available due to configuration.', 'adpresso' ),
+				'description' => __( 'Choose a fallback for slots where no ad is available for other reasons, or when the consent fallback cannot be displayed. The selected ad is displayed regardless of privacy settings, so choose an ad that does not require consent, such as a static banner linking to your own content.', 'adpresso' ),
 				'isSingle'    => true,
 				'options'     => [
 					[

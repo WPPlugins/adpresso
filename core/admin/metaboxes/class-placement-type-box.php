@@ -66,15 +66,19 @@ class Placement_Type_Box extends AbstractMetaboxHandler {
 		}
 		$is_saving = true;
 
-		// Save the generic meta fields.
-		parent::save( $post_id, $params_handler );
+		// Release the guard even if saving throws.
+		try {
+			// Save the generic meta fields.
+			parent::save( $post_id, $params_handler );
 
-		$selected_item = $params_handler->getId( 'placement_item_id' );
-		if ( $selected_item > 0 ) {
-			update_post_meta( $post_id, Constants::META_PREFIX . 'placement_item_id', $selected_item );
-		} else {
-			delete_post_meta( $post_id, Constants::META_PREFIX . 'placement_item_id' );
+			$selected_item = $params_handler->getId( 'placement_item_id' );
+			if ( $selected_item > 0 ) {
+				update_post_meta( $post_id, Constants::META_PREFIX . 'placement_item_id', $selected_item );
+			} else {
+				delete_post_meta( $post_id, Constants::META_PREFIX . 'placement_item_id' );
+			}
+		} finally {
+			$is_saving = false;
 		}
-		$is_saving = false;
 	}
 }

@@ -363,7 +363,7 @@ class GeneralTab extends AbstractSettingsTab {
 									'home'    => [ 'label' => __( 'Homepage', 'adpresso' ), 'default' => 1 ],
 									'media'   => [ 'label' => __( 'Media Pages', 'adpresso' ), 'default' => 1 ],
 									'search'  => [ 'label' => __( 'Search Pages', 'adpresso' ), 'default' => 1 ],
-									'archive' => [ 'label' => __( 'Archive Pages', 'adpresso' ), 'default' => 1, 'description' => __( 'Allow ads to be displayed on specific archive and post list pages, such as categories, tags, or authors.', 'adpresso' ), ],
+									'archive' => [ 'label' => __( 'Archive Pages', 'adpresso' ), 'default' => 1, 'description' => __( 'Allow ads to be displayed on specific archive and post list pages, such as the blog page, categories, tags, or authors.', 'adpresso' ), ],
 								],
 							],
 							'custom_post_types' => [

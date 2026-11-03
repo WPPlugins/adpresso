@@ -53,14 +53,14 @@ final class MetaQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
-		// Find the filter key (e.g., ‘type’) by comparing the value.
-		// We iterate through $query_args[‘filters’] (e.g., [‘type’ => [‘dummy’])
-		// and look for the key whose value matches our $value ([‘dummy’]).
+		// Find our filter key (e.g. 'type') by value among the keys we map; a resolved
+		// key is consumed so an equal value on another mapped key resolves to that one.
 		$filter_key = null;
 		if ( ! empty( $query_args['filters'] ) && is_array( $query_args['filters'] ) ) {
 			foreach ( $query_args['filters'] as $key => $val ) {
-				if ( $val === $value ) {
+				if ( $val === $value && $this->supports( (string) $key, $entity_type ) ) {
 					$filter_key = $key;
+					unset( $query_args['filters'][ $key ] );
 					break;
 				}
 			}

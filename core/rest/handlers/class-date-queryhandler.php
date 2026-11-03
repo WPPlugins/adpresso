@@ -49,11 +49,13 @@ final class DateQueryHandler implements QueryHandlerInterface {
 			return $query_args;
 		}
 
+		// Only our own keys; a resolved key is consumed so an equal value on another key maps there.
 		$filter_key = null;
-		if ( ! empty( $query_args['filters'] ) ) {
+		if ( ! empty( $query_args['filters'] ) && is_array( $query_args['filters'] ) ) {
 			foreach ( $query_args['filters'] as $k => $v ) {
-				if ( $v === $value ) {
+				if ( $v === $value && $this->supports( (string) $k, $entity_type ) ) {
 					$filter_key = $k;
+					unset( $query_args['filters'][ $k ] );
 					break;
 				}
 			}

@@ -36,6 +36,8 @@
 
 		.components-button {
 			@include placeholders.btn-reset;
+			// WP 7 gives secondary buttons a border; the pill around them is the only frame.
+			border: 0;
 			color: $color-icon;
 
 			&:hover {

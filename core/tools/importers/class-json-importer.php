@@ -18,6 +18,12 @@ defined( 'ABSPATH' ) || exit;
  */
 class NativeJSONImporter extends AbstractImporter {
 
+	/** Source-site bookkeeping / exporter helper keys that must never be written. */
+	private const SKIPPED_META_KEYS = [
+		Constants::META_PREFIX . 'import_session_key',
+		Constants::META_PREFIX . 'image_id_url',
+	];
+
 	/**
 	 * A map of old post-IDs from the import file to the new post-IDs created on this site.
 	 * Format: [ 'ads' => [old_id => new_id], 'groups' => [...], 'placements' => [...] ]
@@ -149,6 +155,18 @@ class NativeJSONImporter extends AbstractImporter {
 			];
 		}
 
+		foreach ( [ 'ads', 'groups', 'placements', 'settings' ] as $section ) {
+			if ( isset( $data[ $section ] ) && ! is_array( $data[ $section ] ) ) {
+				return [
+					[
+						'type'    => 'error',
+						'message' => __( 'Invalid import file: the data structure is not an AdPresso export.', 'adpresso' ),
+						'slug'    => 'import_error_invalid_structure',
+					],
+				];
+			}
+		}
+
 		$this->update_existing = $params_post->getBool( 'adpresso_import_update_existing' );
 		$result                = $this->import_from_array( $data );
 
@@ -187,21 +205,17 @@ class NativeJSONImporter extends AbstractImporter {
 		$counts                 = [ 'ads' => 0, 'groups' => 0, 'placements' => 0, 'settings' => 0 ];
 
 		// Import Process in correct order
-		if ( ! empty( $data['ads'] ) ) {
-			$this->import_ads( $data['ads'] );
-			$counts['ads'] = count( $this->id_map['ads'] );
+		if ( ! empty( $data['ads'] ) && is_array( $data['ads'] ) ) {
+			$counts['ads'] = $this->import_ads( $data['ads'] );
 		}
-		if ( ! empty( $data['groups'] ) ) {
-			$this->import_groups( $data['groups'] );
-			$counts['groups'] = count( $this->id_map['groups'] );
+		if ( ! empty( $data['groups'] ) && is_array( $data['groups'] ) ) {
+			$counts['groups'] = $this->import_groups( $data['groups'] );
 		}
-		if ( ! empty( $data['placements'] ) ) {
-			$this->import_placements( $data['placements'] );
-			$counts['placements'] = count( $this->id_map['placements'] );
+		if ( ! empty( $data['placements'] ) && is_array( $data['placements'] ) ) {
+			$counts['placements'] = $this->import_placements( $data['placements'] );
 		}
-		if ( ! empty( $data['settings'] ) ) {
-			$this->import_settings( $data['settings'] );
-			$counts['settings'] = count( $data['settings'] );
+		if ( ! empty( $data['settings'] ) && is_array( $data['settings'] ) ) {
+			$counts['settings'] = $this->import_settings( $data['settings'] );
 		}
 
 		$summary = sprintf(
@@ -250,6 +264,37 @@ class NativeJSONImporter extends AbstractImporter {
 		}
 
 		return $meta_value;
+	}
+
+	/**
+	 * Returns the AdPresso-prefixed meta of an entity entry.
+	 *
+	 * @param array $entity_data One entity entry of the import file.
+	 *
+	 * @return array Empty if the entry has no meta or it is malformed.
+	 */
+	private function get_meta_data( array $entity_data ): array {
+		$meta_data = $entity_data['meta_data'] ?? [];
+		if ( ! is_array( $meta_data ) ) {
+			return [];
+		}
+
+		return array_filter( $meta_data, static fn( $key ) => str_starts_with( (string) $key, Constants::META_PREFIX ), ARRAY_FILTER_USE_KEY );
+	}
+
+	/**
+	 * Writes one imported meta value, skipping source-site bookkeeping keys.
+	 *
+	 * @param int    $post_id    Target post.
+	 * @param string $meta_key   Meta key.
+	 * @param mixed  $meta_value Unslashed value.
+	 */
+	private function write_meta( int $post_id, string $meta_key, mixed $meta_value ): void {
+		if ( in_array( $meta_key, self::SKIPPED_META_KEYS, true ) ) {
+			return;
+		}
+		// update_post_meta() unslashes its value; slash it so backslashes in code/regex survive.
+		update_post_meta( $post_id, $meta_key, wp_slash( $meta_value ) );
 	}
 
 	/**
@@ -324,9 +369,10 @@ class NativeJSONImporter extends AbstractImporter {
 				$this->reassigned_count++;
 			}
 
-			wp_update_post( $post_args );
+			// Both expect slashed data.
+			wp_update_post( wp_slash( $post_args ) );
 		} else {
-			$post_id = wp_insert_post( $post_args );
+			$post_id = wp_insert_post( wp_slash( $post_args ) );
 			if ( $post_id > 0 ) {
 				$this->add_session_key( $post_id, $this->session_key );
 			}
@@ -360,33 +406,36 @@ class NativeJSONImporter extends AbstractImporter {
 	 *
 	 * @param array $ads_data
 	 *
-	 * @return void
+	 * @return int Number of imported ads.
 	 */
-	private function import_ads( array $ads_data ): void {
+	private function import_ads( array $ads_data ): int {
 		$custom_code_keys = $this->custom_code_meta_keys( AdFieldRegistry::get() );
+		$imported_count   = 0;
 
 		foreach ( $ads_data as $ad_data ) {
+			if ( ! is_array( $ad_data ) ) {
+				continue;
+			}
 			$post_id = $this->import_entity( $ad_data, Constants::POST_TYPE_AD );
-			if ( $post_id > 0 && ! empty( $ad_data['meta_data'] ) ) {
-				foreach ( $ad_data['meta_data'] as $meta_key => $meta_value ) {
-					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
-						$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
-						// Special handling for media IDs: try to remap by URL.
-						if ( $meta_key === Constants::META_PREFIX . 'image_id' ) {
-							$url = $ad_data['meta_data'][ $meta_key . '_url' ] ?? '';
-							if ( ! empty( $url ) ) {
-								$new_attachment_id = attachment_url_to_postid( $url );
-								if ( $new_attachment_id ) {
-									$meta_value = $new_attachment_id;
-								}
-							}
-						}
+			if ( $post_id <= 0 ) {
+				continue;
+			}
+			++$imported_count;
 
-						update_post_meta( $post_id, $meta_key, $meta_value );
-					}
+			$meta_data = $this->get_meta_data( $ad_data );
+			foreach ( $meta_data as $meta_key => $meta_value ) {
+				$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
+				// Media IDs are site-specific: remap by URL, clear if the image does not exist here.
+				if ( $meta_key === Constants::META_PREFIX . 'image_id' ) {
+					$url        = $meta_data[ $meta_key . '_url' ] ?? '';
+					$meta_value = ! empty( $url ) && is_string( $url ) ? (int) attachment_url_to_postid( $url ) : 0;
 				}
+
+				$this->write_meta( $post_id, $meta_key, $meta_value );
 			}
 		}
+
+		return $imported_count;
 	}
 
 	/**
@@ -394,33 +443,40 @@ class NativeJSONImporter extends AbstractImporter {
 	 *
 	 * @param array $groups_data
 	 *
-	 * @return void
+	 * @return int Number of imported groups.
 	 */
-	private function import_groups( array $groups_data ): void {
+	private function import_groups( array $groups_data ): int {
 		$custom_code_keys = $this->custom_code_meta_keys( GroupFieldRegistry::get() );
+		$imported_count   = 0;
 
 		foreach ( $groups_data as $group_data ) {
+			if ( ! is_array( $group_data ) ) {
+				continue;
+			}
 			$post_id = $this->import_entity( $group_data, Constants::POST_TYPE_GROUP );
-			if ( $post_id > 0 && ! empty( $group_data['meta_data'] ) ) {
-				foreach ( $group_data['meta_data'] as $meta_key => $meta_value ) {
-					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
-						$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
-						// Remap ad IDs within the group
-						if ( $meta_key === Constants::META_PREFIX . 'ads_with_weights' && is_array( $meta_value ) ) {
-							$remapped_ads = [];
-							foreach ( $meta_value as $old_ad_id => $weight ) {
-								$new_ad_id = $this->id_map['ads'][ $old_ad_id ] ?? 0;
-								if ( $new_ad_id ) {
-									$remapped_ads[ $new_ad_id ] = $weight;
-								}
-							}
-							$meta_value = $remapped_ads;
+			if ( $post_id <= 0 ) {
+				continue;
+			}
+			++$imported_count;
+
+			foreach ( $this->get_meta_data( $group_data ) as $meta_key => $meta_value ) {
+				$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
+				// Remap ad IDs within the group
+				if ( $meta_key === Constants::META_PREFIX . 'ads_with_weights' && is_array( $meta_value ) ) {
+					$remapped_ads = [];
+					foreach ( $meta_value as $old_ad_id => $weight ) {
+						$new_ad_id = $this->id_map['ads'][ $old_ad_id ] ?? 0;
+						if ( $new_ad_id ) {
+							$remapped_ads[ $new_ad_id ] = $weight;
 						}
-						update_post_meta( $post_id, $meta_key, $meta_value );
 					}
+					$meta_value = $remapped_ads;
 				}
+				$this->write_meta( $post_id, $meta_key, $meta_value );
 			}
 		}
+
+		return $imported_count;
 	}
 
 	/**
@@ -428,41 +484,51 @@ class NativeJSONImporter extends AbstractImporter {
 	 *
 	 * @param array $placements_data
 	 *
-	 * @return void
+	 * @return int Number of imported placements.
 	 */
-	private function import_placements( array $placements_data ): void {
+	private function import_placements( array $placements_data ): int {
 		$custom_code_keys = $this->custom_code_meta_keys( PlacementFieldRegistry::get() );
+		$imported_count   = 0;
 
 		foreach ( $placements_data as $placement_data ) {
+			if ( ! is_array( $placement_data ) ) {
+				continue;
+			}
 			$post_id = $this->import_entity( $placement_data, Constants::POST_TYPE_PLACEMENT );
-			if ( $post_id > 0 && ! empty( $placement_data['meta_data'] ) ) {
-				foreach ( $placement_data['meta_data'] as $meta_key => $meta_value ) {
-					if ( str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
-						$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
-						// Don't save the placement item type in the DB.
-						if ( $meta_key === Constants::META_PREFIX . 'placement_item_type' ) {
-							continue;
-						}
-						// Remap the assigned item ID.
-						if ( $meta_key === Constants::META_PREFIX . 'placement_item_id' ) {
-							$item_type   = $placement_data['meta_data'][ Constants::META_PREFIX . 'placement_item_type' ] ?? '';
-							$old_item_id = (int) $meta_value;
-							if ( $item_type === 'ad' ) {
-								$meta_value = $this->id_map['ads'][ $old_item_id ] ?? 0;
-							} elseif ( $item_type === 'group' ) {
-								$meta_value = $this->id_map['groups'][ $old_item_id ] ?? 0;
-							}
-						}
-						// Fallbacks reference an ad or a group; old IDs are unique post IDs of the source site.
-						if ( in_array( $meta_key, [ Constants::META_PREFIX . 'general_fallback', Constants::META_PREFIX . 'privacy_fallback' ], true ) ) {
-							$old_item_id = (int) $meta_value;
-							$meta_value  = $this->id_map['ads'][ $old_item_id ] ?? $this->id_map['groups'][ $old_item_id ] ?? 0;
-						}
-						update_post_meta( $post_id, $meta_key, $meta_value );
+			if ( $post_id <= 0 ) {
+				continue;
+			}
+			++$imported_count;
+
+			$meta_data = $this->get_meta_data( $placement_data );
+			foreach ( $meta_data as $meta_key => $meta_value ) {
+				$meta_value = $this->sanitize_meta_value( $meta_key, $meta_value, $custom_code_keys );
+				// Don't save the placement item type in the DB.
+				if ( $meta_key === Constants::META_PREFIX . 'placement_item_type' ) {
+					continue;
+				}
+				// Remap the assigned item ID; without a known type the source ID can't be resolved.
+				if ( $meta_key === Constants::META_PREFIX . 'placement_item_id' ) {
+					$item_type   = $meta_data[ Constants::META_PREFIX . 'placement_item_type' ] ?? '';
+					$old_item_id = (int) $meta_value;
+					if ( $item_type === 'ad' ) {
+						$meta_value = $this->id_map['ads'][ $old_item_id ] ?? 0;
+					} elseif ( $item_type === 'group' ) {
+						$meta_value = $this->id_map['groups'][ $old_item_id ] ?? 0;
+					} else {
+						$meta_value = 0;
 					}
 				}
+				// Fallbacks reference an ad or a group; old IDs are unique post IDs of the source site.
+				if ( in_array( $meta_key, [ Constants::META_PREFIX . 'general_fallback', Constants::META_PREFIX . 'privacy_fallback' ], true ) ) {
+					$old_item_id = (int) $meta_value;
+					$meta_value  = $this->id_map['ads'][ $old_item_id ] ?? $this->id_map['groups'][ $old_item_id ] ?? 0;
+				}
+				$this->write_meta( $post_id, $meta_key, $meta_value );
 			}
 		}
+
+		return $imported_count;
 	}
 
 	/**
@@ -470,13 +536,17 @@ class NativeJSONImporter extends AbstractImporter {
 	 *
 	 * @param array $settings_data
 	 *
-	 * @return void
+	 * @return int Number of imported setting groups.
 	 */
-	private function import_settings( array $settings_data ): void {
+	private function import_settings( array $settings_data ): int {
+		$imported_count = 0;
 		foreach ( $settings_data as $option_name => $option_value ) {
-			if ( str_starts_with( $option_name, Constants::META_PREFIX . 'settings_' ) ) {
+			if ( str_starts_with( (string) $option_name, Constants::META_PREFIX . 'settings_' ) ) {
 				update_option( $option_name, $option_value );
+				++$imported_count;
 			}
 		}
+
+		return $imported_count;
 	}
 }

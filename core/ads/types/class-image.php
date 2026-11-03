@@ -112,7 +112,6 @@ class Image implements AdTypeInterface {
 		}
 
 		$ad_target_blank    = $ad->get_meta( 'target_blank', false );
-		$click_tracking_url = $ad->get_meta( 'click_tracking_url', null );
 		$target_blank       = (bool) ( $ad_target_blank === 'default' ? Settings::get_setting( 'target_blank' ) : $ad_target_blank );
 
 		$size       = $ad->get_meta( 'image_size', 'full' );
@@ -131,7 +130,6 @@ class Image implements AdTypeInterface {
 			'targetUrl'    => $target_url,
 			'altText'      => $alt_text,
 			'openInNewTab' => $target_blank,
-			'trackingUrl'  => $click_tracking_url,
 			'srcset'       => wp_get_attachment_image_srcset( $image_id, $size ) ?: null,
 			'sizes'        => wp_get_attachment_image_sizes( $image_id, $size ) ?: null,
 			'redirectTracked' => $redirect_tracked,

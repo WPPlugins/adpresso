@@ -211,14 +211,14 @@ class ListTableViewScreen extends Screen {
 		foreach ( AdTypeRegistry::get()->get_all_types() as $type ) {
 			$ad_type_options[] = [ 'value' => $type->get_id(), 'label' => $type->get_title() ];
 		}
-		$ad_type_counts  = adpresso_get_ad_repository()->counts_by_type( array_column( $ad_type_options, 'value' ) );
+		$ad_type_counts  = adpresso_get_ad_repository()->counts_by_type( array_column( $ad_type_options, 'value' ), Util::LISTED_POST_STATUSES );
 		$ad_type_options = $this->merge_counts_into_options( $ad_type_options, $ad_type_counts );
 
 		$placement_type_options = [];
 		foreach ( PlacementTypeRegistry::get()->get_all_types() as $type ) {
 			$placement_type_options[] = [ 'value' => $type->get_id(), 'label' => $type->get_title() ];
 		}
-		$placement_type_counts   = adpresso_get_placement_repository()->counts_by_type( array_column( $placement_type_options, 'value' ) );
+		$placement_type_counts   = adpresso_get_placement_repository()->counts_by_type( array_column( $placement_type_options, 'value' ), Util::LISTED_POST_STATUSES );
 		$placement_type_options  = $this->merge_counts_into_options( $placement_type_options, $placement_type_counts );
 		$add_placement_shortcode = ! empty( $placement_type_counts['manual'] ) && $placement_type_counts['manual'] > 0;
 

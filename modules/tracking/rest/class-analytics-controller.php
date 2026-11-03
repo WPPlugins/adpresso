@@ -17,6 +17,17 @@ defined( 'ABSPATH' ) || exit;
  */
 class AnalyticsController {
 
+	/**
+	 * Rows of an ads/groups/placements view, in the requested order. The date view has no limit: its rows are the
+	 * day/week/month/year buckets of the range, so a long range never shows newer buckets as 0.
+	 */
+	public const ENTITY_ROW_LIMIT = 500;
+
+	/**
+	 * A custom range is capped to this many years back from its end, so a typo like 0001-01-01 cannot build a huge timeline.
+	 */
+	public const MAX_RANGE_YEARS = 10;
+
 	protected string $namespace = 'adpresso/v1';
 	protected string $rest_base = 'analytics';
 
@@ -170,6 +181,7 @@ class AnalyticsController {
 		if ( empty( $start_date ) || empty( $end_date ) ) {
 			list( $start_date, $end_date ) = $this->calculate_dates_from_range( $range_key ?: 'last_30_days' );
 		}
+		$start_date = $this->clamp_start_date( $start_date, $end_date );
 		$group_by = sanitize_key( $request->get_param( 'group_by' ) ?: 'day' );
 		$orderby  = sanitize_key( $request->get_param( 'orderby' ) ?: 'impressions' );
 		$order    = ( strtoupper( $request->get_param( 'order' ) ) === 'ASC' ) ? 'ASC' : 'DESC';
@@ -225,8 +237,9 @@ class AnalyticsController {
 		}
 
 		foreach ( $filters as $key => $value_string ) {
-			if ( ! empty( $value_string ) && isset( $filter_map[ $key ] ) ) {
-				$ids = array_map( 'absint', explode( ',', $value_string ) );
+			// '0' is a real filter value (e.g. compare mode asking for "no group" rows), so no empty() here.
+			if ( is_scalar( $value_string ) && '' !== (string) $value_string && isset( $filter_map[ $key ] ) ) {
+				$ids = array_map( 'absint', explode( ',', (string) $value_string ) );
 				if ( empty( $ids ) ) {
 					continue;
 				}
@@ -281,8 +294,10 @@ class AnalyticsController {
              {$join_clause}
              {$where_string}
              {$group_by_clause}
-             {$order_by_clause}
-             LIMIT 500";
+             {$order_by_clause}";
+		if ( $view_mode !== 'date' ) {
+			$sql .= ' LIMIT ' . self::ENTITY_ROW_LIMIT;
+		}
 
 		if ( $view_mode === 'date' ) {
 			array_unshift( $params, $group_by_format );
@@ -313,6 +328,19 @@ class AnalyticsController {
 			$end   = new \DateTime( $end_date );
 			$end->modify( '+1 day' ); // DatePeriod excludes the last day by default
 
+			// Step from the bucket start, or a mid-bucket start skips the last (or a short) bucket.
+			switch ( $group_by ) {
+				case 'week':
+					$start->setISODate( (int) $start->format( 'o' ), (int) $start->format( 'W' ) );
+					break;
+				case 'month':
+					$start->setDate( (int) $start->format( 'Y' ), (int) $start->format( 'm' ), 1 );
+					break;
+				case 'year':
+					$start->setDate( (int) $start->format( 'Y' ), 1, 1 );
+					break;
+			}
+
 			$interval_string = match ( $group_by ) {
 				'week'  => 'P1W',
 				'month' => 'P1M',
@@ -325,7 +353,7 @@ class AnalyticsController {
 			// Fill spaces with nulls
 			foreach ( $period as $dt ) {
 				$date_key = match ( $group_by ) {
-					'week'  => $dt->format( 'Y-W' ),
+					'week'  => $dt->format( 'o-W' ), // ISO year, like MySQL's %x-%v.
 					'month' => $dt->format( 'Y-m' ),
 					'year'  => $dt->format( 'Y' ),
 					default => $dt->format( 'Y-m-d' ),
@@ -362,7 +390,63 @@ class AnalyticsController {
 			return $row;
 		}, $results );
 
+		// The date timeline is rebuilt in date order above, so the requested sort is applied here.
+		if ( 'date' === $view_mode ) {
+			$data = $this->sort_date_rows( $data, (string) $orderby, $order );
+		}
+
 		return new WP_REST_Response( $data, 200 );
+	}
+
+	/**
+	 * Sorts date-view rows by a metric or the date; equal values stay in date order.
+	 *
+	 * @param array  $rows    Rows with 'date' and the metric columns.
+	 * @param string $orderby Requested column.
+	 * @param string $order   'ASC' or 'DESC'.
+	 *
+	 * @return array
+	 */
+	private function sort_date_rows( array $rows, string $orderby, string $order ): array {
+		$metrics = [ 'impressions', 'clicks', 'ctr' ];
+		if ( Util::is_pro_active() ) {
+			$metrics[] = 'impressions_av';
+			$metrics[] = 'viewability';
+		}
+		$key = in_array( $orderby, $metrics, true ) ? $orderby : 'date';
+
+		usort(
+			$rows,
+			static function ( array $a, array $b ) use ( $key, $order ): int {
+				$by_date = strcmp( (string) $a['date'], (string) $b['date'] );
+				$cmp     = 'date' === $key ? $by_date : ( $a[ $key ] ?? 0 ) <=> ( $b[ $key ] ?? 0 );
+				if ( 'DESC' === $order ) {
+					$cmp = -$cmp;
+				}
+
+				return 0 !== $cmp ? $cmp : $by_date;
+			}
+		);
+
+		return $rows;
+	}
+
+	/**
+	 * Caps the start date to MAX_RANGE_YEARS before the end date.
+	 *
+	 * @param string $start_date Y-m-d
+	 * @param string $end_date   Y-m-d
+	 *
+	 * @return string
+	 */
+	private function clamp_start_date( string $start_date, string $end_date ): string {
+		try {
+			$earliest = ( new \DateTimeImmutable( $end_date ) )->modify( '-' . self::MAX_RANGE_YEARS . ' years' )->format( 'Y-m-d' );
+		} catch ( \Exception ) {
+			return $start_date;
+		}
+
+		return $start_date < $earliest ? $earliest : $start_date;
 	}
 
 	/**
@@ -372,44 +456,46 @@ class AnalyticsController {
 	 * @return array
 	 */
 	private function calculate_dates_from_range( string $range_key ): array {
-		$end_date   = gmdate( 'Y-m-d' );
+		// The site's calendar day (stats are stored per site day), as a plain UTC date so day math has no DST.
+		$today    = new \DateTimeImmutable( current_datetime()->format( 'Y-m-d' ), new \DateTimeZone( 'UTC' ) );
+		$end_date = $today->format( 'Y-m-d' );
 
 		switch ( $range_key ) {
 			case 'today':
 				$start_date = $end_date;
 				break;
 			case 'yesterday':
-				$start_date = gmdate( 'Y-m-d', strtotime( '-1 day' ) );
+				$start_date = $today->modify( '-1 day' )->format( 'Y-m-d' );
 				$end_date   = $start_date;
 				break;
 			case 'last_7_days':
-				$start_date = gmdate( 'Y-m-d', strtotime( '-6 days' ) );
+				$start_date = $today->modify( '-6 days' )->format( 'Y-m-d' );
 				break;
 			case 'this_month':
-				$start_date = gmdate( 'Y-m-01' );
+				$start_date = $today->format( 'Y-m-01' );
 				break;
 			case 'last_month':
-				$start_date = gmdate( 'Y-m-01', strtotime( 'first day of last month' ) );
-				$end_date   = gmdate( 'Y-m-t', strtotime( 'last day of last month' ) );
+				$start_date = $today->modify( 'first day of last month' )->format( 'Y-m-01' );
+				$end_date   = $today->modify( 'last day of last month' )->format( 'Y-m-t' );
 				break;
 			case 'this_quarter':
-				$current_month   = (int) gmdate( 'm' );
-				$current_quarter = ceil( $current_month / 3 );
+				$current_month   = (int) $today->format( 'm' );
+				$current_quarter = (int) ceil( $current_month / 3 );
 				$start_month     = ( ( $current_quarter - 1 ) * 3 ) + 1;
-				$start_date      = gmdate( 'Y-m-d', mktime( 0, 0, 0, $start_month, 1, (int) gmdate( 'Y' ) ) );
+				$start_date      = $today->setDate( (int) $today->format( 'Y' ), $start_month, 1 )->format( 'Y-m-d' );
 				break;
 			case 'this_year':
-				$start_date = gmdate( 'Y-01-01' );
+				$start_date = $today->format( 'Y-01-01' );
 				break;
 			case 'last_12_months':
-				$start_date = gmdate( 'Y-m-d', strtotime( '-12 months' ) );
+				$start_date = $today->modify( '-12 months' )->format( 'Y-m-d' );
 				break;
 			case 'ytd': // Year to Date
-				$start_date = gmdate( 'Y-01-01' );
+				$start_date = $today->format( 'Y-01-01' );
 				break;
 			case 'last_30_days':
 			default:
-				$start_date = gmdate( 'Y-m-d', strtotime( '-29 days' ) );
+				$start_date = $today->modify( '-29 days' )->format( 'Y-m-d' );
 				break;
 		}
 

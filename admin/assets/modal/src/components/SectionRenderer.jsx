@@ -46,8 +46,11 @@ const SectionRenderer = forwardRef( ( {sections, allMetaData, onDataChange, avai
 		setCollapsedStates( initial );
 	}, [sections, entityData?.id, storageKey] );
 
-	const handleAdTypeChange = useCallback( ( fieldId, newValue, metaKey ) => {
-		onDataChange( fieldId, newValue, metaKey );
+	const handleAdTypeChange = useCallback( ( fieldId, newValue, metaKey, options ) => {
+		onDataChange( fieldId, newValue, metaKey, options );
+		if ( options?.silent ) {
+			return;
+		}
 		setCollapsedStates( prev => {
 			const next = {...prev, adpresso_ad_content: false};
 			saveSectionState( storageKey, next );

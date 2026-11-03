@@ -2,6 +2,7 @@
 
 namespace AdPresso\Tools;
 
+use AdPresso\Constants;
 use AdPresso\Infrastructure\Params;
 use JetBrains\PhpStorm\NoReturn;
 
@@ -34,6 +35,10 @@ class ImportRollback {
 			wp_die( 'Security check failed.' );
 		}
 
+		if ( ! current_user_can( adpresso_get_capability( 'use_tools' ) ) ) {
+			wp_die( esc_html__( 'You do not have permission to perform this action.', 'adpresso' ), 403 );
+		}
+
 		$success = self::execute_rollback( $session_key );
 
 		if ( $success ) {
@@ -46,7 +51,7 @@ class ImportRollback {
 	}
 
 	/**
-	 * Deletes all posts associated with a specific import session key.
+	 * Deletes all AdPresso entities (ads, groups, placements) associated with a specific import session key.
 	 *
 	 * @param string $session_key
 	 * @return bool
@@ -55,9 +60,15 @@ class ImportRollback {
 		global $wpdb;
 		$meta_key = \AdPresso\Constants::META_PREFIX . 'import_session_key';
 
+		// Imports only tag the entities they create; never delete other post types carrying the key.
+		$post_types = [ Constants::POST_TYPE_AD, Constants::POST_TYPE_GROUP, Constants::POST_TYPE_PLACEMENT ];
+
 		$post_ids_to_delete = $wpdb->get_col( $wpdb->prepare(
-			"SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s AND meta_value = %s",
-			$meta_key, $session_key
+			"SELECT pm.post_id FROM {$wpdb->postmeta} pm INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+			WHERE pm.meta_key = %s AND pm.meta_value = %s AND p.post_type IN (%s, %s, %s)",
+			$meta_key,
+			$session_key,
+			...$post_types
 		) );
 
 		if ( empty( $post_ids_to_delete ) ) {

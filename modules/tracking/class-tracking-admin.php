@@ -8,6 +8,7 @@ use AdPresso\Core\FrontendAssetOptimizer;
 use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
+use AdPresso\Modules\ModuleManager;
 use AdPresso\Plugin;
 use AdPresso\Runtime;
 use WP_Screen;
@@ -18,6 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * Tracking Admin class.
  */
 class TrackingAdmin {
+
+	/** Unprefixed handle of the Pro statistics bundle. */
+	private const PRO_STATS_SCRIPT = 'analytics-app-pro';
 
 	private static ?self $instance        = null;
 	private string       $stats_page_hook = '';
@@ -167,6 +171,9 @@ class TrackingAdmin {
 	 * Add the tracking scripts as dependencies to the main frontend script.
 	 * Makes sure that the tracking system was initialized before events will be fired.
 	 *
+	 * Misleading: only applies without the bundles (FrontendAssetBundles registers 'renderer', not 'rendering-pipeline'),
+	 * and makes the core render chain depend on this module. To be replaced by event replay in the event bus (2.0).
+	 *
 	 * @param array  $deps   The current array of dependencies.
 	 * @param string $handle The handle of the script that is getting registered.
 	 *
@@ -224,26 +231,14 @@ class TrackingAdmin {
 			return;
 		}
 
-		wp_enqueue_script( 'adpresso-tracking' );
-		wp_enqueue_script( 'adpresso-tracking-impressions' );
-
 		$is_premium               = Util::is_pro_active();
-		$active_view              = false;
+		$activate_tracking        = Settings::get_setting( 'activate_tracking', [] );
+		$local_tracking           = TrackingStorage::is_local_tracking_enabled( $activate_tracking );
+		$active_view              = $is_premium && TrackingStorage::is_active_view_enabled( $activate_tracking );
 		$external_tracking_config = [];
 
 		if ( $is_premium ) {
-			$active_view       = (bool) Settings::get_setting( 'activate_active_view', true );
 			$external_settings = Settings::get_setting( 'activate_external', [] );
-
-			if ( $active_view ) {
-				wp_enqueue_script(
-					'adpresso-tracking-pro',
-					FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/impression-tracker-pro.js' ),
-					[ 'adpresso-tracking' ],
-					ADPRESSO_VERSION,
-					true
-				);
-			}
 
 			if ( ! empty( $external_settings['external'] ) ) {
 
@@ -279,23 +274,50 @@ class TrackingAdmin {
 				}
 			}
 
-			if ( ! empty( $external_tracking_config ) ) {
-				wp_enqueue_script(
-					'adpresso-tracking-external',
-					FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/external-tracking.js' ),
-					[ 'adpresso-tracking' ],
-					ADPRESSO_VERSION,
-					true
-				);
+		}
+
+		// Enqueued even with "Local" off: external providers (and other listeners) need its events.
+		wp_enqueue_script( 'adpresso-tracking' );
+		wp_enqueue_script( 'adpresso-tracking-impressions' );
+
+		if ( $active_view ) {
+			wp_enqueue_script(
+				'adpresso-tracking-pro',
+				FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/impression-tracker-pro.js' ),
+				[ 'adpresso-tracking' ],
+				ADPRESSO_VERSION,
+				true
+			);
+		}
+
+		$privacy_active = ModuleManager::is_active( 'privacy' );
+
+		if ( ! empty( $external_tracking_config ) ) {
+			$external_deps = [ 'adpresso-tracking' ];
+			// With the Privacy module on, external providers wait for consent: load the manager also on pages with only SSR ads.
+			if ( $privacy_active && wp_script_is( 'adpresso-privacy', 'registered' ) ) {
+				$external_deps[] = 'adpresso-privacy';
 			}
+
+			wp_enqueue_script(
+				'adpresso-tracking-external',
+				FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/external-tracking.js' ),
+				$external_deps,
+				ADPRESSO_VERSION,
+				true
+			);
 		}
 
 		$tracking_config = [
 			'rest_url'          => esc_url_raw( rest_url( 'adpresso/v1/track' ) ),
 			'prefix'            => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
 			'is_pro'            => $is_premium,
+			// false: events still reach external providers, but are not sent to AdPresso's own statistics.
+			'local'             => $local_tracking,
 			'batch_time'        => 3000,
 			'external_tracking' => $external_tracking_config,
+			// Read by external-tracking.js: a missing privacy manager then means "no consent", not "module off".
+			'privacy_active'    => $privacy_active,
 			'active_view'       => [
 				'enabled'   => $active_view,
 				'threshold' => 0.5,
@@ -341,7 +363,7 @@ class TrackingAdmin {
 		/** @var Assets $assets */
 		$assets = Plugin::get()->globals[ Assets::class ];
 		$script_handle = 'analytics-app';
-		$assets->register_asset_from_manifest( 'modules/tracking/assets/build/', false, [ 'wp-element', 'wp-i18n', 'wp-api-fetch' ], [], $script_handle );
+		$assets->register_asset_from_manifest( 'modules/tracking/assets/build/', false, $this->get_stats_app_dependencies( $assets ), [], $script_handle );
 		$script_handle = 'adpresso-'.$script_handle;
 
 		wp_enqueue_script( $script_handle );
@@ -360,15 +382,48 @@ class TrackingAdmin {
 			'defaultView' => is_array( $default_view ) ? $default_view : null,
 			'logoUrl'     => ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg',
 			'dateFormat'  => get_option( 'date_format' ),
+			'rowLimit'    => AnalyticsController::ENTITY_ROW_LIMIT,
 			'timeFormat'  => get_option( 'time_format' ),
+			// Stats days are site days: client-side range math must use this, never the browser's zone.
+			'timezone'    => wp_timezone_string(),
 			'isPro'       => Util::is_pro_active(),
 			'pricingUrl'  => adpresso_fs()->get_upgrade_url(),
 			'upgradeUrl'  => admin_url( 'admin.php?page=adpresso-pricing' ),
+			'settingsUrl' => admin_url( 'admin.php?page=adpresso' ),
 		];
 
 		wp_localize_script( $script_handle, 'adpressoAnalyticsData', $localise_array );
 
 		// Create the HTML root element for the React script to hook in.
 		echo '<div class="wrap" id="adpresso-analytics-app-root"></div>';
+	}
+
+	/**
+	 * Script dependencies of the statistics app. With Pro active, this registers the Pro statistics
+	 * bundle (compare mode) as one of them, so its wp.hooks filters exist before the app reads them.
+	 *
+	 * @param Assets $assets The assets service.
+	 *
+	 * @return string[]
+	 */
+	public function get_stats_app_dependencies( Assets $assets ): array {
+		$dependencies = [ 'wp-element', 'wp-i18n', 'wp-api-fetch', 'wp-hooks' ];
+		if ( ! Util::is_pro_active() ) {
+			return $dependencies;
+		}
+
+		$pro_handle = 'adpresso-' . self::PRO_STATS_SCRIPT;
+		$assets->register_asset_from_manifest( 'pro/admin/assets/tracking/build/', false, [ 'wp-hooks', 'wp-api-fetch' ], [], self::PRO_STATS_SCRIPT );
+		if ( ! wp_script_is( $pro_handle, 'registered' ) ) {
+			return $dependencies;
+		}
+
+		wp_set_script_translations( $pro_handle, 'adpresso' );
+		if ( wp_style_is( $pro_handle, 'registered' ) ) {
+			wp_enqueue_style( $pro_handle );
+		}
+		$dependencies[] = $pro_handle;
+
+		return $dependencies;
 	}
 }

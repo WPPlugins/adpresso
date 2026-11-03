@@ -75,7 +75,7 @@ class FallbackTab extends AbstractSettingsTab {
 				'type'          => 'placement-item-select',
 				'sanitize_type' => 'key',
 				'default'       => '0',
-				'description'   => __( 'Choose a fallback for slots an ad is not available due to missing consent.', 'adpresso' ),
+				'description'   => __( 'Choose a fallback for slots where no ad is available due to missing consent. The selected ad is still subject to privacy settings. If it also requires consent that has not been given, the general fallback is used instead.', 'adpresso' ),
 				'options'       => [
 					'0' => __( 'No fallback item', 'adpresso' ),
 				],
@@ -88,7 +88,7 @@ class FallbackTab extends AbstractSettingsTab {
 				'type'          => 'placement-item-select',
 				'sanitize_type' => 'key',
 				'default'       => '0',
-				'description'   => __( 'Choose a fallback for slots where no ad is available due to configuration.', 'adpresso' ),
+				'description'   => __( 'Choose a fallback for slots where no ad is available for other reasons, or when the consent fallback cannot be displayed. The selected ad is displayed regardless of privacy settings, so choose an ad that does not require consent, such as a static banner linking to your own content.', 'adpresso' ),
 				'options'       => [
 					'0' => __( 'No fallback item', 'adpresso' ),
 				],

@@ -30,6 +30,7 @@ import ColorPickerField from './form-fields/ColorPickerField';
 import LinkMaskingPreview from './components/LinkMaskingPreview';
 import SlotInfoField from './form-fields/SlotInfoField';
 import DateRangeConditionField from './form-fields/DateRangeConditionField';
+import {getCheckedKeys} from './utils/checkedKeys';
 
 /**
 
@@ -107,6 +108,12 @@ const checkDependencies = ( field, allMetaData, allFields = [] ) => {
 				isMet = expectedList.some( ( option ) => normalizeValue( option ) === safeActual );
 				break;
 			}
+			case 'contains':
+				// Checkbox groups: a key list or a legacy flags object.
+				isMet = (actualValue && typeof actualValue === 'object')
+					? getCheckedKeys( actualValue ).includes( safeExpected )
+					: safeActual === safeExpected;
+				break;
 			default:
 				console.warn( `AdPresso FieldRenderer: Unknown dependency operator "${operator}"` );
 				isMet = false;

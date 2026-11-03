@@ -176,6 +176,8 @@ class Html implements AdTypeInterface {
 
 		$ad_id = (int) ( $data['adId'] ?? 0 );
 		if ( ! isset( self::$rendered_for_config[ $ad_id ] ) ) {
+			// Set first: the ad's own shortcodes can print its placeholder again, which renders this again.
+			self::$rendered_for_config[ $ad_id ] = '';
 			$ad = $ad_id > 0 ? adpresso_get_ad( $ad_id, false ) : null;
 
 			self::$rendered_for_config[ $ad_id ] = $ad ? trim( ( new self() )->render_content( $ad ) ) : '';

@@ -132,7 +132,8 @@ class GroupRepository {
 	 */
 	public function save( Group $group, array $data ): ?Group {
 		// Prepare and sanitize core post data using the Params utility.
-		$params   = new ParamsHandler( $data );
+		// REST params arrive unslashed; ParamsHandler and the boxes expect slashed input like $_POST.
+		$params   = new ParamsHandler( wp_slash( $data ) );
 		$group_id = $group->get_id();
 
 		$post_args = [
@@ -163,7 +164,7 @@ class GroupRepository {
 
 			// Call the public save methods on the orchestrators.
 			if ( method_exists( $metabox_orchestrator, 'process_save' ) ) {
-				$metabox_orchestrator->process_save( $post_id, $meta_data );
+				$metabox_orchestrator->process_save( $post_id, wp_slash( $meta_data ) );
 			}
 		}
 

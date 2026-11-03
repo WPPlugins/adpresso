@@ -151,15 +151,18 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 			document.body.dispatchEvent( openModalEvent );
 		};
 
-		const handleCopyText = ( textToCopy, e ) => {
+		const handleCopyText = ( textToCopy, e, openShortcodeModal = false ) => {
 
-			AdPresso.events.dispatch('adpresso:openModal', {
-					mode: 'shortcode',
-					context: {
-						entityType: 'ads', // 'groups', 'placements'
-						entityId: item.id
-					}
-			});
+			if ( openShortcodeModal ) {
+				AdPresso.events.dispatch('adpresso:openModal', {
+						mode: 'shortcode',
+						context: {
+							entityType: currentTab,
+							entityId: item.id,
+							navigableIds: window.adpressoAdmin?.navigableIds || []
+						}
+				});
+			}
 			if ( e ) {
 				e.preventDefault();
 			}
@@ -387,7 +390,7 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 								className="adpresso-copy-icon-wrapper"
 								style={{display: 'flex', opacity: 0.7, cursor: 'pointer'}}
 								title={__( 'Copy to clipboard', 'adpresso' )}
-								onClick={( e ) => handleCopyText( item.shortcode, e )}
+								onClick={( e ) => handleCopyText( item.shortcode, e, true )}
 							>
 							 	<CopyIcon width="14" height="14" color="#004F66"/>
 							</span>
@@ -582,6 +585,8 @@ const TableHeader = ( {columns, sorting = {}, onSort, filters, onFilterChange, i
 									value={textDrafts[col.key] ?? (filters[col.key] || '')}
 									onChange={( val ) => setTextDrafts( prev => ({...prev, [col.key]: val}) )}
 									placeholder={col.label}
+									// The label is only the placeholder: keep room for it in a squeezed column.
+									style={{minWidth: `${col.label.length + 1}ch`}}
 									icon={isActiveFilter ? 'dashicons-no' : iconClass}
 									onIconClick={( e ) => {
 										if ( isActiveFilter ) {

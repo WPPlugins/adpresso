@@ -37,6 +37,21 @@ final class AssetMaskingAdmin {
 	 */
 	public const REBUILD_AJAX_ACTION = 'adpresso_rebuild_masked_assets';
 
+	/**
+	 * Seconds (7 days) a replaced asset folder is kept, so cached pages that still reference it keep working.
+	 */
+	public const PREVIOUS_FOLDER_GRACE = 7 * 86400;
+
+	/**
+	 * Option used as a lock, so only one request runs a scheduled rebuild or purge.
+	 */
+	public const LOCK_OPTION_NAME = 'asset_masking_lock';
+
+	/**
+	 * Seconds after which a lock left by a crashed request is taken over.
+	 */
+	public const LOCK_TIMEOUT = 300;
+
 	public function get_id(): string {
 		return 'asset_masking';
 	}
@@ -288,7 +303,17 @@ final class AssetMaskingAdmin {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
 		}
 
-		$result = $this->rebuild_assets();
+		// Same lock as the scheduled rebuild and purge, so none of them overwrites the other's config.
+		if ( ! self::acquire_lock() ) {
+			wp_send_json_error( [ 'message' => __( 'Another rebuild is running. Please try again in a few minutes.', 'adpresso' ) ], 409 );
+			return;
+		}
+
+		try {
+			$result = $this->rebuild_assets();
+		} finally {
+			self::release_lock();
+		}
 
 		if ( is_wp_error( $result ) ) {
 			wp_send_json_error( [ 'message' => $result->get_error_message() ], 500 );
@@ -298,34 +323,266 @@ final class AssetMaskingAdmin {
 	}
 
 	/**
-	 * Rebuilds the disguised assets.
+	 * Marks the assets for a rebuild late in a request, once every asset is registered (used by plugin updates).
 	 *
-	 * @return bool|\WP_Error True on success, WP_Error on failure.
+	 * @return void
 	 */
-	public function rebuild_assets() {
-		$upload_dir = wp_upload_dir();
-		if ( ! empty( $upload_dir['error'] ) ) {
-			return new \WP_Error( 'upload_dir_error', $upload_dir['error'] );
+	public static function schedule_rebuild(): void {
+		$config                    = self::stored_config();
+		$config['rebuild_pending'] = true;
+		update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $config, true );
+	}
+
+	/**
+	 * Hooks a pending rebuild to wp_loaded: init has run by then, so every adpresso_register_assets listener exists.
+	 *
+	 * @return void
+	 */
+	public static function maybe_hook_scheduled_rebuild(): void {
+		// Module check first: its option is read on every request anyway, the config option may not exist.
+		if ( ! ModuleManager::is_active( 'asset_masking', Constants::OPTION_PREFIX . 'settings_adblocker' ) ) {
+			return;
+		}
+		// Cached read on this hot path; the hooked callbacks re-check uncached under the lock.
+		$config = get_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, [] );
+		$config = is_array( $config ) ? $config : [];
+		if ( ! empty( $config['rebuild_pending'] ) ) {
+			add_action( 'wp_loaded', [ self::class, 'run_scheduled_rebuild' ], 20 );
+		} elseif ( self::expired_folders( $config ) ) {
+			add_action( 'wp_loaded', [ self::class, 'purge_expired_folders' ], 20 );
+		}
+	}
+
+	/**
+	 * Runs a scheduled rebuild, keeping the previous folder for cached pages.
+	 *
+	 * @return void
+	 */
+	public static function run_scheduled_rebuild(): void {
+		if ( ! self::acquire_lock() ) {
+			return;
 		}
 
-		$config     = Settings::get_direct_option( self::CONFIG_OPTION_NAME, [] );
-		$old_folder = $config['folder_name'] ?? null;
+		try {
+			$config = self::stored_config();
+			if ( empty( $config['rebuild_pending'] ) ) {
+				return;
+			}
 
-		// Initialize WP Filesystem
+			// Cleared first, so a failing rebuild is not retried on every request.
+			unset( $config['rebuild_pending'] );
+			update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $config, true );
+
+			if ( ! ModuleManager::is_active( 'asset_masking', Constants::OPTION_PREFIX . 'settings_adblocker' ) ) {
+				return;
+			}
+
+			$result = self::get_instance()->rebuild_assets( true );
+			if ( is_wp_error( $result ) ) {
+				RuntimeDebugger::add_server_error_log_entry( 'Asset Disguise: scheduled rebuild failed: ' . $result->get_error_message() );
+			}
+		} finally {
+			self::release_lock();
+		}
+	}
+
+	/**
+	 * Deletes replaced folders whose grace period is over, without a rebuild.
+	 *
+	 * @return void
+	 */
+	public static function purge_expired_folders(): void {
+		if ( ! self::acquire_lock() ) {
+			return;
+		}
+
+		try {
+			$config  = self::stored_config();
+			$expired = self::expired_folders( $config );
+			if ( ! $expired ) {
+				return;
+			}
+
+			$upload_dir = wp_upload_dir();
+			if ( ! empty( $upload_dir['error'] ) ) {
+				return;
+			}
+			if ( ! self::init_filesystem() ) {
+				return;
+			}
+			foreach ( $expired as $folder ) {
+				self::delete_folder( trailingslashit( $upload_dir['basedir'] ), $folder );
+			}
+
+			// Re-read: the config may have changed while deleting; only the purged entries are dropped.
+			$config = self::stored_config();
+			foreach ( $expired as $folder ) {
+				unset( $config['previous_folders'][ $folder ] );
+			}
+			if ( empty( $config['previous_folders'] ) ) {
+				unset( $config['previous_folders'] );
+			}
+			update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $config, true );
+		} finally {
+			self::release_lock();
+		}
+	}
+
+	/**
+	 * Uninstall: deletes the current and previous folders recorded in the config and forgets them.
+	 *
+	 * @return void
+	 */
+	public static function delete_recorded_folders(): void {
+		$config  = get_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, [] );
+		$folders = is_array( $config ) ? self::recorded_folders( $config ) : [];
+		if ( ! $folders ) {
+			return;
+		}
+
+		$upload_dir = wp_upload_dir();
+		if ( ! empty( $upload_dir['error'] ) ) {
+			return;
+		}
+		if ( ! self::init_filesystem() ) {
+			return;
+		}
+		foreach ( $folders as $folder ) {
+			self::delete_folder( trailingslashit( $upload_dir['basedir'] ), $folder );
+		}
+
+		// Kept data must not point at deleted folders; a reinstall rebuilds them.
+		update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, [ 'rebuild_pending' => true ], true );
+	}
+
+	/**
+	 * Names of all folders a config records (current and previous).
+	 *
+	 * @param array $config Module config.
+	 *
+	 * @return string[]
+	 */
+	private static function recorded_folders( array $config ): array {
+		$folders = is_array( $config['previous_folders'] ?? null ) ? array_map( 'strval', array_keys( $config['previous_folders'] ) ) : [];
+		if ( ! empty( $config['folder_name'] ) && is_string( $config['folder_name'] ) ) {
+			$folders[] = $config['folder_name'];
+		}
+
+		return array_values( array_unique( $folders ) );
+	}
+
+	/**
+	 * Previous folders whose grace period is over.
+	 *
+	 * @param array $config Module config.
+	 *
+	 * @return string[]
+	 */
+	private static function expired_folders( array $config ): array {
+		$previous = is_array( $config['previous_folders'] ?? null ) ? $config['previous_folders'] : [];
+		$cutoff   = time() - self::PREVIOUS_FOLDER_GRACE;
+
+		return array_map( 'strval', array_keys( array_filter( $previous, static fn( $retired_at ) => (int) $retired_at < $cutoff ) ) );
+	}
+
+	/**
+	 * Takes the lock with an atomic insert; only one concurrent request wins. A stale lock is taken over.
+	 *
+	 * @return bool
+	 */
+	private static function acquire_lock(): bool {
+		global $wpdb;
+
+		$name = Constants::OPTION_PREFIX . self::LOCK_OPTION_NAME;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Atomic lock, like WP_Upgrader::create_lock().
+		if ( $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $name, (string) time() ) ) ) {
+			return true;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must bypass the option cache.
+		$locked_at = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+		if ( null !== $locked_at && (int) $locked_at > time() - self::LOCK_TIMEOUT ) {
+			return false;
+		}
+
+		// Delete only the stale value read above, so a lock another request just took over survives.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( null !== $locked_at && ! $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name = %s AND option_value = %s", $name, $locked_at ) ) ) {
+			return false;
+		}
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (bool) $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'no')", $name, (string) time() ) );
+	}
+
+	/**
+	 * Releases the lock.
+	 *
+	 * @return void
+	 */
+	private static function release_lock(): void {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->delete( $wpdb->options, [ 'option_name' => Constants::OPTION_PREFIX . self::LOCK_OPTION_NAME ] );
+	}
+
+	/**
+	 * The stored module config, read from the database: the autoloaded cache may predate another request's rebuild.
+	 *
+	 * @return array
+	 */
+	private static function stored_config(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Must bypass the option cache.
+		$raw    = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME ) );
+		$config = null === $raw ? [] : maybe_unserialize( $raw );
+
+		return is_array( $config ) ? $config : [];
+	}
+
+	/**
+	 * Initializes WP_Filesystem if needed.
+	 *
+	 * @return bool Whether the filesystem is usable.
+	 */
+	private static function init_filesystem(): bool {
 		global $wp_filesystem;
 		if ( ! $wp_filesystem ) {
 			require_once ABSPATH . 'wp-admin/includes/file.php';
 			WP_Filesystem();
 		}
 
-		// Delete the old directory if it exists
-		if ( $old_folder && $wp_filesystem->is_dir( trailingslashit( $upload_dir['basedir'] ) ) . $old_folder ) {
-			$wp_filesystem->rmdir( trailingslashit( $upload_dir['basedir'] ) . $old_folder, true );
+		// Without direct access (FTP/SSH credentials needed) there is no filesystem object.
+		return (bool) $wp_filesystem;
+	}
+
+	/**
+	 * Rebuilds the disguised assets.
+	 *
+	 * @param bool $keep_previous Keep the replaced folder for PREVIOUS_FOLDER_GRACE instead of deleting it right away.
+	 *
+	 * @return bool|\WP_Error True on success, WP_Error on failure.
+	 */
+	public function rebuild_assets( bool $keep_previous = false ) {
+		$upload_dir = wp_upload_dir();
+		if ( ! empty( $upload_dir['error'] ) ) {
+			return new \WP_Error( 'upload_dir_error', $upload_dir['error'] );
 		}
+
+		$config     = self::stored_config();
+		$old_folder = $config['folder_name'] ?? null;
+		$base_dir   = trailingslashit( $upload_dir['basedir'] );
+
+		if ( ! self::init_filesystem() ) {
+			return new \WP_Error( 'filesystem_error', __( 'Could not access the file system.', 'adpresso' ) );
+		}
+		global $wp_filesystem;
 
 		// Create a new random directory
 		$new_folder_name = 'adpr_assets_' . wp_generate_password( 8, false );
-		$new_folder_path = trailingslashit( $upload_dir['basedir'] ) . $new_folder_name;
+		$new_folder_path = $base_dir . $new_folder_name;
 		if ( ! $wp_filesystem->mkdir( $new_folder_path, FS_CHMOD_DIR ) ) {
 			return new \WP_Error( 'mkdir_error', __( 'Could not create new asset directory.', 'adpresso' ) );
 		}
@@ -371,14 +628,53 @@ final class AssetMaskingAdmin {
 			$lookup_table[ $original_url_path ] = $new_filename;
 		}
 
+		// Old folders go only after the new one is in place; the automatic path keeps them for cached pages.
+		$previous = is_array( $config['previous_folders'] ?? null ) ? $config['previous_folders'] : [];
+		if ( $old_folder && $old_folder !== $new_folder_name ) {
+			if ( $keep_previous ) {
+				$previous[ $old_folder ] = time();
+			} else {
+				self::delete_folder( $base_dir, $old_folder );
+			}
+		}
+		foreach ( $previous as $folder => $retired_at ) {
+			if ( ! $keep_previous || (int) $retired_at < time() - self::PREVIOUS_FOLDER_GRACE ) {
+				self::delete_folder( $base_dir, (string) $folder );
+				unset( $previous[ $folder ] );
+			}
+		}
+
 		// Save the new configuration
 		$new_config = [
 			'folder_name'    => $new_folder_name,
 			'lookup_table'   => $lookup_table,
 			'last_generated' => time(),
 		];
-		update_option( \AdPresso\Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $new_config, true );
+		if ( $previous ) {
+			$new_config['previous_folders'] = $previous;
+		}
+		update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $new_config, true );
 
 		return true;
+	}
+
+	/**
+	 * Deletes one of our asset folders below the uploads dir.
+	 *
+	 * @param string $base_dir Uploads base dir with trailing slash.
+	 * @param string $folder   Folder name.
+	 *
+	 * @return void
+	 */
+	private static function delete_folder( string $base_dir, string $folder ): void {
+		global $wp_filesystem;
+
+		// Only ever our own generated folder names, never a path.
+		if ( ! preg_match( '/^adpr_assets_[A-Za-z0-9]+$/', $folder ) ) {
+			return;
+		}
+		if ( $wp_filesystem->is_dir( $base_dir . $folder ) ) {
+			$wp_filesystem->rmdir( $base_dir . $folder, true );
+		}
 	}
 }

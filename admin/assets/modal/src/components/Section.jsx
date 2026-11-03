@@ -61,6 +61,21 @@ const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, av
 		);
 	}, [availableConditions, compatibleConditions] );
 
+	// Never-saved fields (incl. collapsed sections and type fields after a type switch) get their
+	// registered default into the form state, so a save sends it like the classic form does.
+	useEffect( () => {
+		const allFields = [...(section.fields || []), ...(Array.isArray( injectedFields ) ? injectedFields : [])];
+		allFields.forEach( ( field ) => {
+			if ( !field?.id || field.default === undefined || field.id === 'content' || field.id === 'conditions_tree' ) {
+				return;
+			}
+			const current = field.meta_key ? allMetaData?.[field.meta_key]?.[field.id] : allMetaData?.[field.id];
+			if ( current === undefined ) {
+				onDataChange( field.id, field.default, field.meta_key || null, {silent: true} );
+			}
+		} );
+	}, [section.fields, injectedFields, allMetaData, onDataChange] );
+
 	const conditionsField = useMemo( () => ({id: 'conditions_tree', type: 'conditions'}), [] );
 
 	const renderFieldList = (fields) => {

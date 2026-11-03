@@ -122,7 +122,10 @@ abstract class AbstractMetaboxHandler {
 	 *            capability checks) are handled by the calling orchestrator class (e.g., Metabox_Ad).
 	 */
 	public function save( int $post_id, ParamsHandler $params_handler ): void {
-		$post   = get_post( $post_id );
+		$post = get_post( $post_id );
+		if ( ! $post instanceof WP_Post ) {
+			return;
+		}
 		$entity = Util::get_entity_from_post( $post );
 		if ( ! $entity ) {
 			return;
@@ -164,10 +167,11 @@ abstract class AbstractMetaboxHandler {
 			}
 
 			if ( $sanitized_value !== null ) {
+				// update_post_meta() unslashes; backslashes in code fields must survive.
 				update_post_meta(
 					$post_id,
 					Constants::META_PREFIX . $id,
-					$sanitized_value
+					wp_slash( $sanitized_value )
 				);
 			}
 		}

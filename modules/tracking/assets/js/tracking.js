@@ -14,6 +14,19 @@ window.AdPresso = window.AdPresso || {};
 	const MAX_SEND_ATTEMPTS = 3;
 	const lastClickTimes = new Map();	// debouncing for spam prevention
 	const DEBOUNCE_TIME = 2000;				// Cooldown per ad
+	// Ad elements already announced via adRendered (JS renderer, popup, earlier scan); the SSR scan skips them.
+	const announcedElements = new WeakSet();
+
+	// No JS render is missed because rendering starts on DOMContentLoaded, after all footer scripts ran.
+	// (The renderer's dependency on this script only exists without the bundles, see TrackingAdmin::add_tracking_dependency().)
+	if ( AdPresso.events && typeof AdPresso.events.on === 'function' ) {
+		AdPresso.events.on( 'adpresso:adRendered', ( event ) => {
+			const adElement = event.detail?.adElement;
+			if ( adElement && adElement.nodeType === 1 ) {
+				announcedElements.add( adElement );
+			}
+		} );
+	}
 
 	/**
 	 * Gathers an event and adds it to the queue.
@@ -21,7 +34,10 @@ window.AdPresso = window.AdPresso || {};
 	 * @param eventData
 	 */
 	function pushEvent( eventData ) {
-		batchQueue.push( {event: eventData, attempts: 0} );
+		// "Local" off: listeners (external providers) still get the event, AdPresso's own statistics don't.
+		if ( config.local !== false ) {
+			batchQueue.push( {event: eventData, attempts: 0} );
+		}
 
 		if ( AdPresso.events && typeof AdPresso.events.dispatch === 'function' ) {
 			AdPresso.events.dispatch( 'adpresso:trackEvent', eventData );
@@ -127,7 +143,7 @@ window.AdPresso = window.AdPresso || {};
 		}
 	}
 
-	AdPresso.tracking = {pushEvent};
+	AdPresso.tracking = {pushEvent, scanServerRendered};
 
 	/**
 	 * Whether a clicked URL is the ad's masked redirect URL (query, hash and trailing slash ignored).
@@ -176,6 +192,45 @@ window.AdPresso = window.AdPresso || {};
 		};
 
 		pushEvent( eventData );
+	}
+
+	/**
+	 * Counts the impressions of server-rendered (SSR) ads below root - on load for the page, later for loaded content.
+	 *
+	 * @param {ParentNode} root
+	 * @param {string}     [viewId='page']
+	 */
+	function scanServerRendered( root, viewId = 'page' ) {
+		const prefix = config.prefix || 'adpresso';
+		const selector = `[data-${prefix}-t="1"]`;
+		// root itself counts too: loaded content may be a bare ad (no AdPresso.utils on SSR-only pages).
+		const found = Array.from( root.querySelectorAll( selector ) );
+		( typeof root.matches === 'function' && root.matches( selector ) ? [ root, ...found ] : found ).forEach( adElement => {
+			// JS-rendered ads (announced by the renderer, or inside a -js wrapper) are counted by their own path.
+			if ( adElement.hasAttribute( `data-${prefix}-t-ssr` ) || announcedElements.has( adElement ) || adElement.closest( `.${prefix}-js` ) ) {
+				return;
+			}
+			adElement.setAttribute( `data-${prefix}-t-ssr`, '1' );
+
+			const adId = adElement.getAttribute( `data-${prefix}-item` );
+			const groupId = adElement.getAttribute( `data-${prefix}-c-ctx` ) || 0;
+			const placementId = adElement.getAttribute( `data-${prefix}-w-ctx` ) || 0;
+
+			if ( !adId ) {
+				return;
+			}
+
+			// Fire event for impression tracking, active view and other custom events.
+			if ( AdPresso.events && typeof AdPresso.events.dispatch === 'function' ) {
+				AdPresso.events.dispatch( 'adpresso:adRendered', {
+					adElement,
+					placementId: parseInt( placementId, 10 ) || 0,
+					groupId:     parseInt( groupId, 10 ) || 0,
+					adId:        parseInt( adId, 10 ),
+					viewId
+				} );
+			}
+		} );
 	}
 
 	/**
@@ -260,32 +315,7 @@ window.AdPresso = window.AdPresso || {};
 			}
 		} );
 
-		// Track SSR ad impressions.
-		const ssrAds = document.querySelectorAll( `[data-${prefix}-t="1"]` );
-		ssrAds.forEach( adElement => {
-			if ( adElement.hasAttribute( `data-${prefix}-t-ssr` ) ) {
-				return;
-			}
-			adElement.setAttribute( `data-${prefix}-t-ssr`, '1' );
-
-			const adId = adElement.getAttribute( `data-${prefix}-item` );
-			const groupId = adElement.getAttribute( `data-${prefix}-c-ctx` ) || 0;
-			const placementId = adElement.getAttribute( `data-${prefix}-w-ctx` ) || 0;
-
-			if ( !adId ) {
-				return;
-			}
-
-			// Fire event for impression tracking, active view and other custom events.
-			if ( AdPresso.events && typeof AdPresso.events.dispatch === 'function' ) {
-				AdPresso.events.dispatch( 'adpresso:adRendered', {
-					adElement,
-					placementId: parseInt( placementId, 10 ) || 0,
-					groupId:     parseInt( groupId, 10 ) || 0,
-					adId:        parseInt( adId, 10 )
-				} );
-			}
-		} );
+		scanServerRendered( document, 'page' );
 
 		// Batch Sending ---
 		setInterval( () => sendBatch(), config.batch_time );

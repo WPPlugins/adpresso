@@ -8,7 +8,7 @@ import './StatisticsApp.scss';
 import {__} from '@wordpress/i18n';
 import DrilldownStatus from './DrilldownStatus';
 
-import useProDataFetching from '../../../../pro/admin/assets/tracking/src/useProDataFetching';
+import {applyFilters} from '@wordpress/hooks';
 import AppHeader from '../../../../admin/assets/header/src/AppHeader';
 import TokenSelectField from '../../../../admin/assets/design/form-fields/TokenSelectField';
 import MetricToggles from './MetricToggles';
@@ -16,7 +16,6 @@ import Button from '../../../../admin/assets/design/components/Button';
 import CloseIcon from '../../../../admin/assets/design/icons/CloseIcon';
 import TabNav from '../../../../admin/assets/design/components/TabNav';
 
-const proComponents = window.adpresso?.proComponents || [];
 const AnalyticsContext = createContext( null );
 export const useAnalyticsContext = () => useContext( AnalyticsContext );
 if ( typeof window !== 'undefined' ) {
@@ -26,7 +25,28 @@ if ( typeof window !== 'undefined' ) {
 const rawData = window.adpressoAnalyticsData || {};
 const isPro = rawData.isPro === '1';
 const {restUrl, apiNonce, defaultView, logoUrl} = rawData;
-const {applyFilters} = (window.adpresso && window.adpresso.hooks) || {applyFilters: ( name, val ) => val};
+// Compare modes of the Pro compare toggle; the `compare` URL/default-view param is ignored on Free.
+const COMPARE_MODES = ['previous_period', 'yoy'];
+
+// The saved default view as this tier sees it (Free ignores a saved Pro compare mode).
+const tierView = ( view ) => {
+	if ( isPro || !view || !('compare' in view) ) {
+		return view;
+	}
+	const {compare, ...rest} = view;
+	return rest;
+};
+
+/**
+ * Wraps setters so a superseded request (filters changed while it ran) cannot overwrite newer data.
+ *
+ * @param {object} setters
+ * @param {object} request - {current: bool}, set to false by the effect cleanup.
+ * @returns {object}
+ */
+const guardSetters = ( setters, request ) => Object.fromEntries(
+	Object.entries( setters ).map( ( [name, setter] ) => [name, ( value ) => request.current && setter( value )] )
+);
 
 /**
  * Compares to flat objects with each other.
@@ -59,16 +79,42 @@ const areObjectsEqual = ( objA, objB ) => {
 	return true;
 };
 
-const buildCurrentParams = ( dateRange, grouping, viewMode, sorting, filters ) => {
+// A real Y-m-d calendar date, or null.
+const parseYmd = ( value ) => {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec( typeof value === 'string' ? value : '' );
+	if ( !match ) {
+		return null;
+	}
+	const date = new Date( Date.UTC( Number( match[1] ), Number( match[2] ) - 1, Number( match[3] ) ) );
+	return date.getUTCMonth() === Number( match[2] ) - 1 && date.getUTCDate() === Number( match[3] ) ? value : null;
+};
+
+/**
+ * A valid custom range ({start, end}, swapped if reversed), or null.
+ */
+export const normalizeCustomRange = ( start, end ) => {
+	const from = parseYmd( start );
+	const to = parseYmd( end );
+	if ( !from || !to ) {
+		return null;
+	}
+	return from <= to ? {start: from, end: to} : {start: to, end: from};
+};
+
+const buildCurrentParams = ( dateRange, grouping, viewMode, sorting, filters, compareMode = null, customStartDate = null, customEndDate = null ) => {
+	const isCustom = dateRange === 'custom';
 	const currentParams = {
 		range:             dateRange,
+		start_date:        isCustom ? customStartDate : null,
+		end_date:          isCustom ? customEndDate : null,
 		group_by:          grouping,
 		view_mode:         viewMode,
 		orderby:           sorting.orderBy,
 		order:             sorting.order,
 		filter_ads:        filters.ads.join( ',' ),
 		filter_groups:     filters.groups.join( ',' ),
-		filter_placements: filters.placements.join( ',' )
+		filter_placements: filters.placements.join( ',' ),
+		compare:           isPro ? compareMode : null
 	};
 
 	// Remove empty parameters for clean comparing.
@@ -80,8 +126,20 @@ const buildCurrentParams = ( dateRange, grouping, viewMode, sorting, filters ) =
 	return currentParams;
 };
 
+/**
+ * Keeps the sort column valid for a view: the date view sorts by date instead of name, entity views
+ * by impressions instead of date. Metric sorts carry over.
+ */
+export const sortingForView = ( mode, sorting ) => {
+	if ( mode === 'date' ) {
+		return sorting.orderBy === 'name' ? {orderBy: 'date', order: 'asc'} : sorting;
+	}
+	return sorting.orderBy === 'date' ? {orderBy: 'impressions', order: 'desc'} : sorting;
+};
+
 const getInitialStateFromURL = () => {
 	const urlParams = getQueryArgs( window.location.search );
+	const isDateView = ( urlParams.view_mode || 'date' ) === 'date';
 
 	const parseArrayParam = ( param ) => (param ? param.split( ',' ) : []);
 
@@ -89,20 +147,29 @@ const getInitialStateFromURL = () => {
 	if ( typeof initRange === 'object' ) {
 		initRange = 'last_30_days';
 	}
+	// A custom range only with valid dates; otherwise the server would show the last 30 days anyway.
+	const customRange = initRange === 'custom' ? normalizeCustomRange( urlParams.start_date, urlParams.end_date ) : null;
+	if ( initRange === 'custom' && !customRange ) {
+		initRange = 'last_30_days';
+	}
 
 	return {
 		dateRange: initRange || 'last_30_days',
+		customStartDate: customRange ? customRange.start : null,
+		customEndDate:   customRange ? customRange.end : null,
 		grouping:  urlParams.group_by || 'day',
 		viewMode:  urlParams.view_mode || 'date',
 		sorting:   {
-			orderBy: urlParams.orderby || 'impressions',
-			order:   urlParams.order || 'desc'
+			// The date view starts in date order, entity views by impressions.
+			orderBy: urlParams.orderby || ( isDateView ? 'date' : 'impressions' ),
+			order:   urlParams.order || ( isDateView ? 'asc' : 'desc' )
 		},
 		filters:   {
 			ads:        parseArrayParam( urlParams.filter_ads ),
 			groups:     parseArrayParam( urlParams.filter_groups ),
 			placements: parseArrayParam( urlParams.filter_placements )
-		}
+		},
+		compareMode: isPro && COMPARE_MODES.includes( urlParams.compare ) ? urlParams.compare : null
 		// visibleMetrics is local for the moment, but could be added here too.
 	};
 };
@@ -111,20 +178,22 @@ const StatisticsApp = () => {
 	const [previousState, setPreviousState] = useState( null );
 	const [chartData, setChartData] = useState( [] );
 	const [tableData, setTableData] = useState( [] );
-	const [compareData, setCompareData] = useState( null );
-	const [compareMode, setCompareMode] = useState( null );
+	// Chart (date timeline) and table (current view mode) each get their own compare rows.
+	const [chartCompareData, setChartCompareData] = useState( null );
+	const [tableCompareData, setTableCompareData] = useState( null );
 	const [isChartLoading, setIsChartLoading] = useState( true );
 	const [isTableLoading, setIsTableLoading] = useState( true );
-	const [customStartDate, setCustomStartDate] = useState( null );
-	const [customEndDate, setCustomEndDate] = useState( null );
 	const [visibleMetrics, setVisibleMetrics] = useState( ['impressions', 'clicks'] );
 	const [filterOptions, setFilterOptions] = useState( {ads: [], groups: [], placements: []} );
 	const initialState = getInitialStateFromURL();
 	const [dateRange, setDateRange] = useState( initialState.dateRange );
+	const [customStartDate, setCustomStartDate] = useState( initialState.customStartDate );
+	const [customEndDate, setCustomEndDate] = useState( initialState.customEndDate );
 	const [grouping, setGrouping] = useState( initialState.grouping );
 	const [viewMode, setViewMode] = useState( initialState.viewMode );
 	const [sorting, setSorting] = useState( initialState.sorting );
 	const [filters, setFilters] = useState( initialState.filters );
+	const [compareMode, setCompareMode] = useState( initialState.compareMode );
 	const [savedDefaultView, setSavedDefaultView] = useState( defaultView || null );
 
 	const contextValue = useMemo( () => ({
@@ -139,8 +208,11 @@ const StatisticsApp = () => {
 		apiNonce,
 		restUrl
 	}), [dateRange, customStartDate, customEndDate, filters, grouping, viewMode, compareMode, apiNonce, restUrl] );
-	const chartPayload = {dateRange, filters, grouping, setChartData, setCompareData, setIsChartLoading, customStartDate, customEndDate, ...contextValue};
-	const tablePayload = {dateRange, viewMode, filters, grouping, sorting, setTableData, setCompareData, setIsTableLoading, customStartDate, customEndDate, ...contextValue};
+	// Components registered via this filter are rendered in the filter bar (Pro: the compare toggle).
+	const filterBarComponents = useMemo( () => {
+		const components = applyFilters( 'adpresso.analytics.filterBarComponents', [] );
+		return Array.isArray( components ) ? components : [];
+	}, [] );
 
 	// STICKY OBSERVER LOGIC ---
 	const sentinelRef = useRef( null );
@@ -225,10 +297,6 @@ const StatisticsApp = () => {
 
 	}, [isChartLoading, isTableLoading] );
 
-	if ( isPro ) {
-		useProDataFetching( chartPayload, tablePayload );
-	}
-
 	// Effect to write the state back in the URL.
 	useEffect( () => {
 		const currentUrlParams = getQueryArgs( window.location.search );
@@ -236,23 +304,26 @@ const StatisticsApp = () => {
 		// Create the query object.
 		const queryArgs = {
 			page:      currentUrlParams.page || 'adpresso-statistics',
-			range:     dateRange,
-			group_by:  grouping,
-			view_mode: viewMode,
-			orderby:   sorting.orderBy,
-			order:     sorting.order,
+			range:      dateRange,
+			start_date: dateRange === 'custom' && customStartDate ? customStartDate : undefined,
+			end_date:   dateRange === 'custom' && customEndDate ? customEndDate : undefined,
+			group_by:   grouping,
+			view_mode:  viewMode,
+			orderby:    sorting.orderBy,
+			order:      sorting.order,
 
 			// Add filters when they aren't empty.
 			filter_ads:        filters.ads.length ? filters.ads.join( ',' ) : undefined,
 			filter_groups:     filters.groups.length ? filters.groups.join( ',' ) : undefined,
-			filter_placements: filters.placements.length ? filters.placements.join( ',' ) : undefined
+			filter_placements: filters.placements.length ? filters.placements.join( ',' ) : undefined,
+			compare:           isPro && compareMode ? compareMode : undefined
 		};
 
 		// Create the new URL.
 		const newUrl = addQueryArgs( window.location.pathname, queryArgs );
 		window.history.pushState( {path: newUrl}, '', newUrl );
 
-	}, [dateRange, grouping, viewMode, sorting, filters] );
+	}, [dateRange, customStartDate, customEndDate, grouping, viewMode, sorting, filters, compareMode] );
 
 	useEffect( () => {
 		const endpoint = `adpresso/v1/analytics/filter-options`;
@@ -263,8 +334,14 @@ const StatisticsApp = () => {
 
 	// Loading effect for the chart.
 	useEffect( () => {
+		const request = {current: true};
+		const {setChartData: storeChartData, setCompareData: storeCompareData, setIsChartLoading: storeChartLoading} = guardSetters(
+			{setChartData, setCompareData: setChartCompareData, setIsChartLoading},
+			request
+		);
+
 		const defaultChartLogic = () => {
-			setIsChartLoading( true );
+			storeChartLoading( true );
 
 			let queryArgs = {
 				range:     dateRange,
@@ -273,10 +350,6 @@ const StatisticsApp = () => {
 				orderby:   'date',
 				order:     'asc'
 			};
-
-			if ( compareMode ) {
-				queryArgs.compare = compareMode;
-			}
 
 			// Add Custom Dates
 			if ( dateRange === 'custom' && customStartDate && customEndDate ) {
@@ -297,22 +370,25 @@ const StatisticsApp = () => {
 			const endpoint = addQueryArgs( `adpresso/v1/analytics/overview`, queryArgs );
 			wp.apiFetch( {path: endpoint, headers: {'X-WP-Nonce': apiNonce}} )
 			  .then( data => {
-				  setChartData( data || data.main );
-				  if ( data.compare ) {
-					  setCompareData( data.compare );
-				  }
+				  storeChartData( data );
+				  // Also clears stale compare data after compare mode was switched off.
+				  storeCompareData( null );
 			  } )
 			  .catch( error => {
 				  console.error( 'Failed to load analytics data:', error );
-				  setChartData( [] );
+				  storeChartData( [] );
+				  storeCompareData( null );
 			  } )
 			  .finally( () => {
-				  setIsChartLoading( false );
+				  storeChartLoading( false );
 			  } );
 		};
 
+		// Everything a replacement fetch needs; the chart is always a date timeline.
 		const proFilterPayload = {
-			dateRange, filters, grouping, setChartData, setCompareData, setIsChartLoading,
+			dateRange, customStartDate, customEndDate, compareMode, filters, grouping,
+			viewMode: 'date', sorting: {orderBy: 'date', order: 'asc'},
+			setChartData: storeChartData, setCompareData: storeCompareData, setIsChartLoading: storeChartLoading,
 			apiNonce, restUrl
 		};
 		const logicToRun = applyFilters( 'adpresso.analytics.fetchChartData', defaultChartLogic, proFilterPayload );
@@ -320,12 +396,21 @@ const StatisticsApp = () => {
 			logicToRun();
 		}
 
-	}, [dateRange, filters, grouping, customStartDate, customEndDate] );
+		return () => {
+			request.current = false;
+		};
+	}, [dateRange, filters, grouping, customStartDate, customEndDate, compareMode] );
 
 	// Data hook for the table.
 	useEffect( () => {
+		const request = {current: true};
+		const {setTableData: storeTableData, setCompareData: storeCompareData, setIsTableLoading: storeTableLoading} = guardSetters(
+			{setTableData, setCompareData: setTableCompareData, setIsTableLoading},
+			request
+		);
+
 		const defaultTableLogic = () => {
-			setIsTableLoading( true );
+			storeTableLoading( true );
 			let queryArgs = {
 				range:     dateRange,
 				view_mode: viewMode,
@@ -351,14 +436,20 @@ const StatisticsApp = () => {
 
 			const endpoint = addQueryArgs( `adpresso/v1/analytics/overview`, queryArgs );
 			wp.apiFetch( {path: endpoint, headers: {'X-WP-Nonce': apiNonce}} )
-			  .then( data => setTableData( data ) )
-			  .catch( error => setTableData( [] ) )
-			  .finally( () => setIsTableLoading( false ) );
+			  .then( data => {
+				  storeTableData( data );
+				  storeCompareData( null );
+			  } )
+			  .catch( error => {
+				  storeTableData( [] );
+				  storeCompareData( null );
+			  } )
+			  .finally( () => storeTableLoading( false ) );
 		};
 
 		const proFilterPayload = {
-			dateRange, viewMode, filters, grouping, sorting,
-			setTableData, setCompareData, setIsTableLoading,
+			dateRange, customStartDate, customEndDate, compareMode, viewMode, filters, grouping, sorting,
+			setTableData: storeTableData, setCompareData: storeCompareData, setIsTableLoading: storeTableLoading,
 			apiNonce, restUrl
 		};
 
@@ -367,19 +458,26 @@ const StatisticsApp = () => {
 			logicToRun();
 		}
 
-	}, [dateRange, viewMode, filters, sorting, customStartDate, customEndDate, grouping] );
+		return () => {
+			request.current = false;
+		};
+	}, [dateRange, viewMode, filters, sorting, customStartDate, customEndDate, grouping, compareMode] );
 
 	const handleSaveView = useCallback( () => {
-		const currentParams = buildCurrentParams( dateRange, grouping, viewMode, sorting, filters );
+		const currentParams = buildCurrentParams( dateRange, grouping, viewMode, sorting, filters, compareMode, customStartDate, customEndDate );
 
 		// Check if the current state is already the saved one.
-		const isCurrentlyDefault = areObjectsEqual( currentParams, savedDefaultView );
+		const isCurrentlyDefault = areObjectsEqual( currentParams, tierView( savedDefaultView ) );
 
 		let payload = {};
 
 		// Set the current view, if it's not the saved one.
 		if ( !isCurrentlyDefault ) {
 			payload = currentParams;
+			// Free keeps a compare mode saved while Pro was active, for when Pro returns.
+			if ( !isPro && savedDefaultView?.compare ) {
+				payload = {...currentParams, compare: savedDefaultView.compare};
+			}
 		}
 
 		wp.apiFetch( {
@@ -409,7 +507,12 @@ const StatisticsApp = () => {
 			  }
 		  } );
 
-	}, [dateRange, grouping, viewMode, sorting, filters, apiNonce, savedDefaultView] );
+	}, [dateRange, customStartDate, customEndDate, grouping, viewMode, sorting, filters, compareMode, apiNonce, savedDefaultView] );
+
+	const changeViewMode = ( mode ) => {
+		setViewMode( mode );
+		setSorting( prev => sortingForView( mode, prev ) );
+	};
 
 	const handleDrilldown = ( drilldownParams ) => {
 		setPreviousState( {
@@ -417,7 +520,7 @@ const StatisticsApp = () => {
 			filters:  filters
 		} );
 
-		setViewMode( drilldownParams.viewMode );
+		changeViewMode( drilldownParams.viewMode );
 		setFilters( prevFilters => ({
 			...prevFilters,
 			...drilldownParams.filters
@@ -429,7 +532,7 @@ const StatisticsApp = () => {
 			return;
 		}
 
-		setViewMode( previousState.viewMode );
+		changeViewMode( previousState.viewMode );
 		setFilters( previousState.filters );
 
 		setPreviousState( null );
@@ -444,9 +547,12 @@ const StatisticsApp = () => {
 			setCustomEndDate( null );
 		} else if ( typeof newRange === 'object' && newRange !== null ) {
 			// Case B: Custom Range Object from the calendar.
-			setDateRange( 'custom' );
-			setCustomStartDate( newRange.start );
-			setCustomEndDate( newRange.end );
+			const custom = normalizeCustomRange( newRange.start, newRange.end );
+			if ( custom ) {
+				setDateRange( 'custom' );
+				setCustomStartDate( custom.start );
+				setCustomEndDate( custom.end );
+			}
 		}
 	};
 
@@ -457,8 +563,8 @@ const StatisticsApp = () => {
 		{key: 'placements', label: __( 'By Placement', 'adpresso' )}
 	];
 
-	const currentParams = buildCurrentParams( dateRange, grouping, viewMode, sorting, filters );
-	const isDefaultView = areObjectsEqual( currentParams, savedDefaultView );
+	const currentParams = buildCurrentParams( dateRange, grouping, viewMode, sorting, filters, compareMode, customStartDate, customEndDate );
+	const isDefaultView = areObjectsEqual( currentParams, tierView( savedDefaultView ) );
 	const adFilterField = useMemo( () => ({
 		id:          'ads',
 		placeholder: __( 'Filter by Ads...', 'adpresso' ),
@@ -524,7 +630,7 @@ const StatisticsApp = () => {
 				<div className="screen-reader-text" role="heading" aria-level="1">{__( 'AdPresso Statistics', 'adpresso' )}</div>
 				<nav className="adpresso-tab-navigation adpresso-settings-nav">
 					<div className="adpresso-tab-item adpresso-settings-arrow">
-						<a href="/wp-admin/admin.php?page=adpresso" aria-label={__( 'Back to settings', 'adpresso' )}>
+						<a href={rawData.settingsUrl || 'admin.php?page=adpresso'} aria-label={__( 'Back to settings', 'adpresso' )}>
 							<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" aria-hidden="true">
 								<path d="M16.5 3L6.5 13L16.5 23" strokeWidth="4" strokeLinecap="square" strokeLinejoin="miter"></path>
 							</svg>
@@ -539,7 +645,7 @@ const StatisticsApp = () => {
 						currentRange={rangeParamForView}
 						onRangeChange={handleRangeChange}
 						currentViewMode={viewMode}
-						onViewModeChange={setViewMode}
+						onViewModeChange={changeViewMode}
 						filterOptions={filterOptions}
 						currentFilters={filters}
 						onFiltersChange={setFilters}
@@ -547,7 +653,9 @@ const StatisticsApp = () => {
 						onGroupingChange={setGrouping}
 						visibleMetrics={visibleMetrics}
 						onMetricsChange={setVisibleMetrics}
-						proComponents={proComponents}
+						proComponents={filterBarComponents}
+						compareMode={compareMode}
+						onCompareModeChange={setCompareMode}
 						onSaveView={handleSaveView}
 						isDefaultView={isDefaultView}
 					/>
@@ -596,16 +704,16 @@ const StatisticsApp = () => {
 								</div>
 							)}
 							{chartData.length > 0 ? (
-								<ChartRenderer chartData={chartData} visibleMetrics={visibleMetrics} compareData={compareData}/>
+								<ChartRenderer chartData={chartData} visibleMetrics={visibleMetrics} compareData={chartCompareData} compareMode={compareMode} grouping={grouping}/>
 							) : (
-								!isChartLoading && <p>No data found for this period.</p>
+								!isChartLoading && <p>{__( 'No data found for this period.', 'adpresso' )}</p>
 							)}
 						</div>
 						<div className="adpresso-analytics-table-container">
 							<TabNav
 								options={viewModeOptions}
 								value={viewMode}
-								onChange={setViewMode}
+								onChange={changeViewMode}
 							/>
 							{/*<DrilldownStatus*/}
 							{/*	filters={filters}*/}
@@ -621,13 +729,14 @@ const StatisticsApp = () => {
 							)}
 							<DataTable
 								tableData={tableData}
-								compareData={compareData}
+								compareData={tableCompareData}
 								viewMode={viewMode}
 								sorting={sorting}
 								onSort={setSorting}
 								onDrilldown={handleDrilldown}
 								visibleColumns={visibleColumns}
 								isPro={isPro}
+								grouping={grouping}
 							/>
 						</div>
 					</div>

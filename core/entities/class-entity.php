@@ -118,8 +118,10 @@ abstract class Entity {
 	/**
 	 * Marks this entity as rendered for the current request.
 	 * Used to prevent multiple outputs of the same ad if 'display_only_once' is active.
+	 *
+	 * @param bool $client_side True when only its JS config was shipped - the browser decides whether it shows.
 	 */
-	public function mark_as_rendered(): void {
+	public function mark_as_rendered( bool $client_side = false ): void {
 
 	}
 
@@ -174,6 +176,9 @@ abstract class Entity {
 		if ( ! $post_type_object || ! current_user_can( $post_type_object->cap->create_posts ) ) {
 			return new WP_Error( 'permission_denied', 'User cannot create posts of this type.' );
 		}
+		if ( ! current_user_can( 'edit_post', $this->get_id() ) ) {
+			return new WP_Error( 'permission_denied', 'User cannot edit the source item.' );
+		}
 
 		$current_time  = current_time( 'mysql' );
 		$new_post_data = [
@@ -204,7 +209,8 @@ abstract class Entity {
 
 		$final_post_data = wp_parse_args( $new_post_args, $new_post_data );
 
-		$new_post_id = wp_insert_post( $final_post_data, true );
+		// wp_insert_post() and add_post_meta() expect slashed data.
+		$new_post_id = wp_insert_post( wp_slash( $final_post_data ), true );
 		if ( is_wp_error( $new_post_id ) ) {
 			return $new_post_id;
 		}
@@ -214,8 +220,12 @@ abstract class Entity {
 			if ( str_starts_with( $meta_key, '_' ) && ! str_starts_with( $meta_key, Constants::META_PREFIX ) ) {
 				continue;
 			}
+			// The copy is not part of the import; rolling that back must not delete it.
+			if ( Constants::META_PREFIX . 'import_session_key' === $meta_key ) {
+				continue;
+			}
 			foreach ( $meta_values as $meta_value ) {
-				add_post_meta( $new_post_id, $meta_key, maybe_unserialize( $meta_value ) );
+				add_post_meta( $new_post_id, $meta_key, wp_slash( maybe_unserialize( $meta_value ) ) );
 			}
 		}
 
@@ -274,24 +284,6 @@ abstract class Entity {
 			case 'none':
 			default:
 				break;
-		}
-
-		// Handle the dimensions of the entity.
-		$apply_dimensions = $this->get_meta( Constants::META_PREFIX . 'apply_dimensions', false );
-		if ( $apply_dimensions ) {
-			$width = $this->get_meta( Constants::META_PREFIX . 'width' );
-			if ( is_numeric( $width ) ) {
-				$styles[] = "width: {$width}px;";
-			} elseif ( is_string( $width ) && ( str_ends_with( $width, '%' ) || $width === 'auto' ) ) {
-				$styles[] = "width: {$width};";
-			}
-
-			$height = $this->get_meta( Constants::META_PREFIX . 'height' );
-			if ( is_numeric( $height ) ) {
-				$styles[] = "height: {$height}px;";
-			} elseif ( is_string( $height ) && ( str_ends_with( $height, '%' ) || $height === 'auto' ) ) {
-				$styles[] = "height: {$height};";
-			}
 		}
 
 		return trim( implode( ' ', $styles ) );

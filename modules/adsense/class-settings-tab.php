@@ -16,11 +16,14 @@ class SettingsTab extends AbstractSettingsTab {
 
 	public const CREATE_ENTITIES_AJAX_ACTION = 'adpresso_adsense_create_entities';
 
+	private const AUTO_ADS_ID_KEYS = [ 'auto_ads_ad_id', 'auto_ads_placement_id' ];
+
 	/**
 	 * Constructor.
 	 */
 	public function __construct() {
-		add_action( 'wp_ajax_' . self::CREATE_ENTITIES_AJAX_ACTION, [ AdSenseService::get(), 'create_entities' ] );
+		// Lazy: the tab is registered even while the module is inactive.
+		add_action( 'wp_ajax_' . self::CREATE_ENTITIES_AJAX_ACTION, static fn() => AdSenseService::get()->create_entities() );
 		add_action( 'admin_enqueue_scripts', function( $hook_suffix ) {
 			$tab = Params::get()->getKey( 'tab' );
 			if ( $tab !== 'adsense' ) {
@@ -164,7 +167,7 @@ class SettingsTab extends AbstractSettingsTab {
 		if ( $adstxt_src === 'physical' ) {
 			$ads_txt_records = AdsTxtService::parse_physical_ads_txt();
 			foreach ( $ads_txt_records as $record ) {
-				if ( $record['domain'] === 'google.com' && $record['publisher_id'] === $adsense_settings['adsense_publisher_id'] ) {
+				if ( $record['domain'] === 'google.com' && $record['publisher_id'] === ( $adsense_settings['adsense_publisher_id'] ?? '' ) ) {
 					$is_pub_id_found = true;
 					break;
 				}
@@ -248,7 +251,48 @@ class SettingsTab extends AbstractSettingsTab {
 			],
 		];
 
+		// Managed by AdSenseService, never rendered (no section). Registered so get_setting() resolves them.
+		foreach ( self::AUTO_ADS_ID_KEYS as $key ) {
+			$options[ $key ] = [
+				'type'          => 'html-content',
+				'section'       => '',
+				'sanitize_type' => 'id',
+			];
+		}
+
 		return $options;
+	}
+
+	/**
+	 * The form never posts the Auto Ads IDs (nor a usable Auto Ads toggle while it's disabled),
+	 * so keep the stored ones unless they are written explicitly.
+	 *
+	 * @param mixed $options Submitted tab options.
+	 *
+	 * @return array
+	 */
+	public function sanitize_settings( $options ): array {
+		$sanitized = parent::sanitize_settings( $options );
+		$stored    = (array) get_option( 'adpresso_settings_adsense', [] );
+
+		foreach ( self::AUTO_ADS_ID_KEYS as $key ) {
+			if ( ! isset( $sanitized[ $key ] ) && isset( $stored[ $key ] ) ) {
+				$sanitized[ $key ] = absint( $stored[ $key ] );
+			}
+		}
+
+		// A disabled toggle only posts its hidden "0", so keep the stored value instead.
+		// Writes that bring a ready setup along (Auto Ads entity creation) are taken as-is.
+		$fields         = $this->get_options();
+		$incoming_ready = ! empty( $sanitized['auto_ads_placement_id'] ) && ! empty( $sanitized['auto_ads_ad_id'] );
+		if ( ! empty( $fields['adsense_enable_auto_ads']['disabled'] ) && ! $incoming_ready ) {
+			unset( $sanitized['adsense_enable_auto_ads'] );
+			if ( isset( $stored['adsense_enable_auto_ads'] ) ) {
+				$sanitized['adsense_enable_auto_ads'] = absint( $stored['adsense_enable_auto_ads'] );
+			}
+		}
+
+		return $sanitized;
 	}
 
 	/**

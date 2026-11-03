@@ -50,6 +50,27 @@ class Group extends Entity {
 	}
 
 	/**
+	 * Whether Refresh can never change what is shown: fixed order and no tie between the last shown and the first hidden ad.
+	 *
+	 * @return bool
+	 */
+	public function has_static_refresh(): bool {
+		if ( ! $this->get_meta( 'refresh', false ) || $this->get_meta( 'random', false ) ) {
+			return false;
+		}
+
+		$weights = array_map( static fn( $weight ) => max( 1, $weight ), array_values( $this->get_raw_ad_data() ) );
+		$limit   = (int) $this->get_meta( 'visible_ads', 1 );
+		if ( ! $weights || $limit <= 0 || $limit >= count( $weights ) ) {
+			return (bool) $weights;
+		}
+
+		rsort( $weights );
+
+		return $weights[ $limit - 1 ] > $weights[ $limit ];
+	}
+
+	/**
 	 * Gets the processed and backend-valid Ad objects for this group.
 	 * This cache is populated by processBackendData().
 	 *
@@ -99,11 +120,47 @@ class Group extends Entity {
 	}
 
 	/**
+	 * Whether the group is output as a slider ('flex' is its legacy key).
+	 *
+	 * @return bool
+	 */
+	public function is_slider(): bool {
+		return in_array( $this->get_meta( 'output', 'default' ), [ 'slider', 'flex' ], true );
+	}
+
+	/**
+	 * Autoplay interval of the slider in ms, shared by SSR and the JS config.
+	 *
+	 * @return int
+	 */
+	public function get_slider_interval(): int {
+		return max( 1000, (int) $this->get_meta( 'slider_interval', 3000 ) );
+	}
+
+	/**
+	 * Slider CSS (same for every slider), shared by SSR and the JS config.
+	 *
+	 * @return string CSS rules without <style> tag.
+	 */
+	public static function get_slider_css(): string {
+		$prefix = sanitize_html_class( Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ) );
+
+		return str_replace(
+			'.adpresso-',
+			'.' . $prefix . '-',
+			'.adpresso-slider-wrapper{position:relative;width:100%;overflow:hidden}'
+			. '.adpresso-slider-container{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}'
+			. '.adpresso-slider-container::-webkit-scrollbar{display:none}'
+			. '.adpresso-slider-slide{flex:0 0 100%;scroll-snap-align:start;display:flex;justify-content:center;align-items:center}'
+		);
+	}
+
+	/**
 	 * Marks all winning ads of this group as rendered.
 	 */
-	public function mark_as_rendered(): void {
+	public function mark_as_rendered( bool $client_side = false ): void {
 		foreach ( $this->last_rendered_ads as $ad ) {
-			$ad->mark_as_rendered();
+			$ad->mark_as_rendered( $client_side );
 		}
 	}
 
@@ -204,6 +261,10 @@ class Group extends Entity {
 		if ( $this->frontend_config_data['output_mode'] === 'grid' ) {
 			$this->frontend_config_data['grid_limit'] = $this->get_grid_limit();
 			$this->frontend_config_data['grid_css']   = $this->get_grid_css();
+		}
+		if ( $this->is_slider() ) {
+			$this->frontend_config_data['slider_interval'] = $this->get_slider_interval();
+			$this->frontend_config_data['slider_css']      = self::get_slider_css();
 		}
 
 		if ( $this->get_meta( 'refresh', false ) ) {
@@ -345,7 +406,11 @@ class Group extends Entity {
 			count( $raw_ad_data ),
 			$random ? __( 'Random', 'adpresso' ) : __( 'Weighted', 'adpresso' )
 		);
-		$data['output']   = $data['meta_data']['output'] === '0' || $data['meta_data']['output'] === 'default' ? __( 'Sequence', 'adpresso' ) : __( 'Grid', 'adpresso' );
+		$data['output']   = match ( $data['meta_data']['output'] ?? 'default' ) {
+			'slider' => __( 'Slider', 'adpresso' ),
+			'grid' => __( 'Grid', 'adpresso' ),
+			default => __( 'Sequence', 'adpresso' ),
+		};
 
 		$data['image']                         = SvgLoader::get( ADPRESSO_ABSPATH . $this->get_image(), [ 'class' => 'adpresso-icon-main' ] );
 		$data['preview']                       = null;

@@ -65,29 +65,34 @@ window.AdPresso = window.AdPresso || {};
 	 */
 	function writeReferrerWhenConsentAllows( externalReferrer ) {
 		const isAllowedStatus = ( status ) => status === 'accepted' || status === 'partial' || status === 'not_needed';
+		// Timeout rejections are re-evaluated by privacy-manager.js, not a decision (same sources it does not persist).
+		const isDefinitiveRejection = ( details ) => details.status === 'rejected'
+			&& ![ 'timeout', 'getEffectiveTimeout', 'tcf-init-timeout' ].includes( details.source );
 
-		if ( !AdPresso.privacy || typeof AdPresso.privacy.getCurrentConsentDetails !== 'function' ) {
+		const privacyLoaded = AdPresso.privacy && typeof AdPresso.privacy.getCurrentConsentDetails === 'function';
+		if ( !privacyLoaded && !window.adpressoData?.privacyConfig ) {
 			sessionStorage.setItem( SESSION_STORAGE_REFERRER_KEY, externalReferrer ); // Privacy module inactive - nothing to gate on.
 			return;
 		}
 
-		const current = AdPresso.privacy.getCurrentConsentDetails();
+		// Privacy module active but privacy-manager.js not loaded yet: pending, wait for its first state.
+		const current = privacyLoaded ? AdPresso.privacy.getCurrentConsentDetails() : {status: 'unknown'};
 		if ( isAllowedStatus( current.status ) ) {
 			sessionStorage.setItem( SESSION_STORAGE_REFERRER_KEY, externalReferrer );
 			return;
 		}
-		if ( current.status === 'rejected' ) {
+		if ( isDefinitiveRejection( current ) ) {
 			return; // Consent declined - do not store.
 		}
 
 		if ( AdPresso.events && typeof AdPresso.events.on === 'function' ) {
 			const listener = ( event ) => {
-				const status = event.detail.status;
-				if ( status === 'unknown' ) {
-					return; // Still pending, keep waiting.
+				const details = event.detail || {};
+				if ( !isAllowedStatus( details.status ) && !isDefinitiveRejection( details ) ) {
+					return; // Still pending (unknown or a timeout), keep waiting.
 				}
 				AdPresso.events.off( 'adpresso:privacyStateChange', listener );
-				if ( isAllowedStatus( status ) ) {
+				if ( isAllowedStatus( details.status ) ) {
 					sessionStorage.setItem( SESSION_STORAGE_REFERRER_KEY, externalReferrer );
 				}
 			};
@@ -218,9 +223,10 @@ window.AdPresso = window.AdPresso || {};
 				return navigator.userAgentData.mobile;
 			}
 
-			if ( window.matchMedia && window.matchMedia( '(any-pointer: coarse)' ).matches ) {
+			// The primary input decides: a touchscreen laptop (any-pointer coarse, but a fine pointer that hovers) is a desktop.
+			if ( window.matchMedia && window.matchMedia( '(pointer: coarse) and (hover: none)' ).matches ) {
 				if ( IS_DEBUG_MODE ) {
-					console.log( 'AdPresso Device Check: Using window.matchMedia (any-pointer: coarse)' );
+					console.log( 'AdPresso Device Check: Using window.matchMedia (pointer: coarse, hover: none)' );
 				}
 				return true;
 			}

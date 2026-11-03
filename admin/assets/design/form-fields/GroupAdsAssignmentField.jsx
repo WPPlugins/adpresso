@@ -11,6 +11,21 @@ import './GroupAdsAssignmentField.scss';
 import PlusIcon from '../icons/PlusIcon';
 import AdFallbackIcon from '../icons/AdFallbackIcon';
 
+/**
+ * Every ad, page by page: per_page=-1 is not supported by the endpoint (absint turned it into 1, so only one ad loaded).
+ *
+ * @return {Promise<Object[]>}
+ */
+export async function fetchAllAds() {
+	const all = [];
+	for ( let page = 1, totalPages = 1; page <= totalPages; page++ ) {
+		const response = await apiFetch( {path: `/adpresso/v1/ads?per_page=100&page=${page}`, parse: false} );
+		totalPages = parseInt( response.headers.get( 'X-WP-TotalPages' ), 10 ) || 1;
+		all.push( ...await response.json() );
+	}
+	return all;
+}
+
 const GroupAdsAssignmentField = ( {field, value, onChange, allMetaData} ) => {
 	const [assignedAds, setAssignedAds] = useState( () => {
 		if ( Array.isArray( value ) && value.length > 0 && value[0].title ) {
@@ -45,7 +60,7 @@ const GroupAdsAssignmentField = ( {field, value, onChange, allMetaData} ) => {
 	useEffect( () => {
 		if ( isAssigning && availableAds.length === 0 ) {
 			setIsLoadingAds( true );
-			apiFetch( {path: '/adpresso/v1/ads?per_page=-1&status=publish,draft'} )
+			fetchAllAds()
 				.then( ads => {
 					setAvailableAds( ads );
 					setIsLoadingAds( false );

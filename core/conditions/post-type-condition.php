@@ -116,7 +116,7 @@ class Post_Type_Condition extends AbstractCondition {
 	 * @return bool True, if the condition is met.
 	 */
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
-		$current_post_type = Plugin::get()->context['post_type'];
+		$current_post_type = Plugin::get()->context['post_type'] ?? null;
 		if ( ! $current_post_type ) {
 			$queried_object = get_queried_object();
 			if ( $queried_object instanceof WP_Post_Type ) {

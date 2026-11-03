@@ -15,7 +15,8 @@
 				"scheduling-check": "scheduling-check.js",
 				"impression-capping": "impression-capping.js",
 				"placement-controller": "placement-controller.js",
-				"rendering-pipeline": "rendering-pipeline.js"
+				"rendering-pipeline": "rendering-pipeline.js",
+				"dynamic-content": "dynamic-content.js"
 			}
 		}
 	}

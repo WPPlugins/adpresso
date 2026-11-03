@@ -164,6 +164,11 @@ final class PlacementController extends AbstractEntityController {
 		$previous_data = $placement->prepare_for_rest_response();
 		$force         = (bool) $request['force'];
 
+		// Same answer as WP core's posts endpoint: trashing twice is a client error, not a server failure.
+		if ( ! $force && get_post_status( $placement->get_id() ) === 'trash' ) {
+			return new WP_Error( 'rest_already_trashed', __( 'The placement has already been moved to the trash.', 'adpresso' ), [ 'status' => 410 ] );
+		}
+
 		$result = adpresso_get_placement_repository()->delete( $placement, $force );
 
 		if ( ! $result ) {

@@ -100,14 +100,14 @@ class PlacementRepository {
 	}
 
 	/**
-	 * Count ads for multiple ad_types in one query.
+	 * Count placements for multiple placement types in one query.
 	 *
-	 * @param array  $types
-	 * @param string $status
+	 * @param array           $types  Placement type IDs.
+	 * @param string|string[] $status One status or several.
 	 *
-	 * @return array<string,int> Map: ad_type => count
+	 * @return array<string,int> Map: placement_type => count
 	 */
-	public function counts_by_type( array $types, string $status = 'publish' ): array {
+	public function counts_by_type( array $types, string|array $status = 'publish' ): array {
 		global $wpdb;
 
 		$types = array_values( array_unique( array_map( 'strval', array_filter( $types, 'strlen' ) ) ) );
@@ -115,10 +115,13 @@ class PlacementRepository {
 			return [];
 		}
 
-		$placeholders = implode( ',', array_fill( 0, count( $types ), '%s' ) );
-		$params       = array_merge( [ Constants::META_PREFIX . 'placement_type', Constants::POST_TYPE_PLACEMENT, $status ], $types );
+		$statuses            = array_values( array_map( 'strval', (array) $status ) );
+		$placeholders        = implode( ',', array_fill( 0, count( $types ), '%s' ) );
+		$status_placeholders = implode( ',', array_fill( 0, count( $statuses ), '%s' ) );
+		$params              = array_merge( [ Constants::META_PREFIX . 'placement_type', Constants::POST_TYPE_PLACEMENT ], $statuses, $types );
 
-		// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Sniff can't count placeholders passed via ...$params spread (count always matches: 3 fixed + one %s per $type); $placeholders itself is only the literal "%s,%s,..." placeholder syntax, built with no user input.
+		// Sniff can't count placeholders passed via ...$params (2 fixed + one %s per status + one per type); both lists are only literal "%s,%s,...".
+		// phpcs:disable WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$sql = $wpdb->prepare(
 			"
 		SELECT pm.meta_value AS type, COUNT(DISTINCT p.ID) AS cnt
@@ -127,12 +130,13 @@ class PlacementRepository {
 			ON pm.post_id = p.ID
 		   AND pm.meta_key = %s
 		WHERE p.post_type  = %s
-		  AND p.post_status = %s
+		  AND p.post_status IN ($status_placeholders)
 		  AND pm.meta_value IN ($placeholders)
 		GROUP BY pm.meta_value
 		",
 			...$params
 		);
+		// phpcs:enable
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Query prepared above using dynamic placeholders.
 		$rows = $wpdb->get_results( $sql, ARRAY_A );
@@ -348,7 +352,8 @@ class PlacementRepository {
 	 * @return Placement|null The saved and re-fetched Placement object, or null on failure.
 	 */
 	public function save( Placement $placement, array $data ): ?Placement {
-		$params       = new ParamsHandler( $data );
+		// REST params arrive unslashed; ParamsHandler and the boxes expect slashed input like $_POST.
+		$params       = new ParamsHandler( wp_slash( $data ) );
 		$placement_id = $placement->get_id();
 
 		$post_args = [
@@ -375,7 +380,7 @@ class PlacementRepository {
 
 		if ( ! empty( $meta_data ) ) {
 			$metabox_orchestrator = new Placement_Metaboxes_Orchestrator();
-			$metabox_orchestrator->process_save( $post_id, $meta_data );
+			$metabox_orchestrator->process_save( $post_id, wp_slash( $meta_data ) );
 		}
 
 		// Clear Caches and Return the fresh, fully processed object.

@@ -11,6 +11,7 @@ use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 
 /**
  * Registry for ad-related fields.
@@ -59,11 +60,11 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 	 * @return void
 	 */
 	protected function load_default_fields(): void {
-		$target_blank         = (bool) Settings::get_setting( 'target_blank' );
-		$link_attributes      = Settings::get_setting( 'add_link_attributes', [] );
-		$add_sponsored        = (bool) ( $link_attributes['add_sponsored'] ?? false );
-		$add_nofollow         = (bool) ( $link_attributes['add_nofollow'] ?? false );
-		$current_user_id      = get_current_user_id();
+		$target_blank    = (bool) Settings::get_setting( 'target_blank' );
+		$link_attributes = Util::get_checked_keys( Settings::get_setting( 'add_link_attributes', [] ) );
+		$add_sponsored   = in_array( 'add_sponsored', $link_attributes, true );
+		$add_nofollow    = in_array( 'add_nofollow', $link_attributes, true );
+		$current_user_id = get_current_user_id();
 
 		// UI notice: only catches __return_true/__return_false
 		$link_masking_forced_notice = null;

@@ -113,6 +113,16 @@ const GlobalSearch = () => {
 
 	// Handle keyboard navigation
 	const handleKeyDown = ( e ) => {
+		// Hidden results (panel closed, e.g. after Escape) must not be navigable or selectable.
+		if ( !isPanelOpen ) {
+			return;
+		}
+		// Escape also closes the "No results found." panel.
+		if ( e.key === 'Escape' ) {
+			setIsPanelOpen( false );
+			setActiveIndex( - 1 );
+			return;
+		}
 		if ( results.length === 0 ) {
 			return;
 		}
@@ -128,12 +138,9 @@ const GlobalSearch = () => {
 				break;
 			case 'Enter':
 				e.preventDefault();
-				if ( activeIndex >= 0 && results[activeIndex] ) {
+				if ( !isLoading && activeIndex >= 0 && results[activeIndex] ) {
 					handleItemSelect( results[activeIndex] );
 				}
-				break;
-			case 'Escape':
-				setIsPanelOpen( false );
 				break;
 		}
 	};

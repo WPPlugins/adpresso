@@ -58,14 +58,14 @@ class ConditionHelper {
 				}
 			}
 		} elseif ( isset( $node['groups'] ) ) { // It's the new "Mailchimp-style" root node
-			foreach ( $node['groups'] as $group_node ) {
-				if ( self::check_node_for_frontend_conditions( $group_node ) ) {
+			foreach ( (array) $node['groups'] as $group_node ) {
+				if ( is_array( $group_node ) && self::check_node_for_frontend_conditions( $group_node ) ) {
 					return true; // Found one in a subgroup
 				}
 			}
 		} elseif ( isset( $node['conditions'] ) ) { // It's a group node
-			foreach ( $node['conditions'] as $condition_node ) {
-				if ( self::check_node_for_frontend_conditions( $condition_node ) ) {
+			foreach ( (array) $node['conditions'] as $condition_node ) {
+				if ( is_array( $condition_node ) && self::check_node_for_frontend_conditions( $condition_node ) ) {
 					return true; // Found one in a child condition
 				}
 			}

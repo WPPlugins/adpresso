@@ -149,9 +149,9 @@ final class AdController extends AbstractEntityController {
 			return new WP_Error( 'rest_cannot_create', __( 'Failed to create ad.', 'adpresso' ), [ 'status' => 500 ] );
 		}
 
-		$this->apply_assignment_changes( $request->get_param( 'assignment_changes' ), $saved_ad->get_id() );
+		$skipped = $this->apply_assignment_changes( $request->get_param( 'assignment_changes' ), $saved_ad->get_id() );
 
-		$response = new WP_REST_Response( $saved_ad->prepare_for_rest_response(), 201 );
+		$response = new WP_REST_Response( $this->with_skipped_assignments( $saved_ad->prepare_for_rest_response(), $skipped ), 201 );
 		$response->header( 'Location', rest_url( sprintf( '%s/%s/%d', $this->namespace, $this->rest_base, $saved_ad->get_id() ) ) );
 
 		return $response;
@@ -171,7 +171,7 @@ final class AdController extends AbstractEntityController {
 		}
 		$ad_id = $ad->get_id();
 
-		$this->apply_assignment_changes( $request->get_param( 'assignment_changes' ), $ad_id );
+		$skipped = $this->apply_assignment_changes( $request->get_param( 'assignment_changes' ), $ad_id );
 
 		$saved_ad = adpresso_get_ad_repository()->save( $ad, $request->get_params() );
 
@@ -179,7 +179,35 @@ final class AdController extends AbstractEntityController {
 			return new WP_Error( 'rest_cannot_update', __( 'Failed to update ad.', 'adpresso' ), [ 'status' => 500 ] );
 		}
 
-		return new WP_REST_Response( $saved_ad->prepare_for_rest_response(), 200 );
+		return new WP_REST_Response( $this->with_skipped_assignments( $saved_ad->prepare_for_rest_response(), $skipped ), 200 );
+	}
+
+	/**
+	 * Adds the assignment changes that were not applied to the response data.
+	 *
+	 * @param mixed $data    Response data.
+	 * @param array $skipped Changes that were not applied.
+	 *
+	 * @return mixed
+	 */
+	private function with_skipped_assignments( mixed $data, array $skipped ): mixed {
+		if ( $skipped && is_array( $data ) ) {
+			$data['skipped_assignments'] = $skipped;
+		}
+
+		return $data;
+	}
+
+	/**
+	 * Whether the current user may edit the given post, and it is of one of the given types.
+	 *
+	 * @param int      $post_id    Target post.
+	 * @param string[] $post_types Allowed post types.
+	 *
+	 * @return bool
+	 */
+	private function can_edit_target( int $post_id, array $post_types ): bool {
+		return $post_id > 0 && in_array( get_post_type( $post_id ), $post_types, true ) && current_user_can( 'edit_post', $post_id );
 	}
 
 	/**
@@ -188,11 +216,11 @@ final class AdController extends AbstractEntityController {
 	 * @param mixed $assignment_changes Raw value of the 'assignment_changes' request param.
 	 * @param int   $ad_id
 	 *
-	 * @return void
+	 * @return array The changes skipped because the target is not editable for the user (or of the wrong type).
 	 */
-	private function apply_assignment_changes( mixed $assignment_changes, int $ad_id ): void {
+	private function apply_assignment_changes( mixed $assignment_changes, int $ad_id ): array {
 		if ( empty( $assignment_changes ) || ! is_array( $assignment_changes ) ) {
-			return;
+			return [];
 		}
 
 		/** @var GroupRepository $group_repository */
@@ -200,20 +228,30 @@ final class AdController extends AbstractEntityController {
 		/** @var PlacementRepository $placement_repository */
 		$placement_repository = adpresso_get_placement_repository();
 
+		$skipped = [];
 		foreach ( $assignment_changes as $change ) {
+			if ( ! is_array( $change ) ) {
+				continue;
+			}
 			$action = sanitize_key( $change['action'] ?? '' );
 
 			switch ( $action ) {
 				case 'add_to_group':
-					$group_id = absint( $change['groupId'] ?? 0 );
-					if ( $group_id > 0 ) {
-						$group_repository->add_ad_to_group( $group_id, $ad_id );
-					}
-					break;
-
 				case 'remove_from_group':
 					$group_id = absint( $change['groupId'] ?? 0 );
-					if ( $group_id > 0 ) {
+					if ( $group_id <= 0 ) {
+						break;
+					}
+					if ( ! $this->can_edit_target( $group_id, [ Constants::POST_TYPE_GROUP ] ) ) {
+						$skipped[] = [
+							'action'  => $action,
+							'groupId' => $group_id,
+						];
+						break;
+					}
+					if ( 'add_to_group' === $action ) {
+						$group_repository->add_ad_to_group( $group_id, $ad_id );
+					} else {
 						$group_repository->remove_ad_from_group( $group_id, $ad_id );
 					}
 					break;
@@ -221,20 +259,44 @@ final class AdController extends AbstractEntityController {
 				case 'assign_to_placement':
 					$placement_id = absint( $change['placementId'] ?? 0 );
 					$context_id   = absint( $change['context']['id'] ?? 0 );
-
-					if ( $placement_id > 0 && $context_id > 0 ) {
-						$placement_repository->assign_item_to_placement( $placement_id, $context_id );
+					// The ad's own context has no ID yet when a new ad is saved for the first time.
+					if ( $context_id <= 0 && 'group' !== ( $change['context']['type'] ?? '' ) ) {
+						$context_id = $ad_id;
 					}
+
+					if ( $placement_id <= 0 || $context_id <= 0 ) {
+						break;
+					}
+					// Both the placement and the assigned item (this ad, or a group) must be editable.
+					if ( ! $this->can_edit_target( $placement_id, [ Constants::POST_TYPE_PLACEMENT ] )
+						|| ! $this->can_edit_target( $context_id, [ Constants::POST_TYPE_AD, Constants::POST_TYPE_GROUP ] ) ) {
+						$skipped[] = [
+							'action'      => $action,
+							'placementId' => $placement_id,
+						];
+						break;
+					}
+					$placement_repository->assign_item_to_placement( $placement_id, $context_id );
 					break;
 
 				case 'unassign_from_placement':
 					$placement_id = absint( $change['placementId'] ?? 0 );
-					if ( $placement_id > 0 ) {
-						$placement_repository->unassign_item_from_placement( $placement_id );
+					if ( $placement_id <= 0 ) {
+						break;
 					}
+					if ( ! $this->can_edit_target( $placement_id, [ Constants::POST_TYPE_PLACEMENT ] ) ) {
+						$skipped[] = [
+							'action'      => $action,
+							'placementId' => $placement_id,
+						];
+						break;
+					}
+					$placement_repository->unassign_item_from_placement( $placement_id );
 					break;
 			}
 		}
+
+		return $skipped;
 	}
 
 	/**
@@ -252,6 +314,11 @@ final class AdController extends AbstractEntityController {
 
 		$previous_data = $ad->prepare_for_rest_response();
 		$force         = (bool) $request['force'];
+
+		// Same answer as WP core's posts endpoint: trashing twice is a client error, not a server failure.
+		if ( ! $force && get_post_status( $ad->get_id() ) === 'trash' ) {
+			return new WP_Error( 'rest_already_trashed', __( 'The ad has already been moved to the trash.', 'adpresso' ), [ 'status' => 410 ] );
+		}
 
 		$result = adpresso_get_ad_repository()->delete( $ad, $force );
 

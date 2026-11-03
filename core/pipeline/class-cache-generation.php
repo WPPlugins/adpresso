@@ -28,10 +28,11 @@ class CacheGeneration {
 		add_action( 'wp_trash_post', [ $this, 'maybe_bump_for_post' ], 10, 1 );
 		add_action( 'untrash_post', [ $this, 'maybe_bump_for_post' ], 10, 1 );
 
-		// Settings tabs (Free and Pro alike, both go through SettingsTab::get_id()) register their own update_option_adpresso_settings_{tab} hook name only once created.
+		// Settings tabs (Free and Pro alike, both go through SettingsTab::get_id()) register their own hook names only once created. The first save of a tab is an add_option.
 		add_action(
 			'adpresso_after_settings_tab_registered',
 			function ( $tab ): void {
+				add_action( 'add_option_adpresso_settings_' . $tab->get_id(), [ $this, 'bump' ], 10, 0 );
 				add_action( 'update_option_adpresso_settings_' . $tab->get_id(), [ $this, 'bump' ], 10, 0 );
 			}
 		);

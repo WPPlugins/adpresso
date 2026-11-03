@@ -9,6 +9,8 @@
 namespace AdPresso\Installation;
 
 use AdPresso\Admin\MediaIntegration;
+use AdPresso\Install\Installer;
+use AdPresso\Modules\AdblockerAssetMasking\AssetMaskingAdmin;
 use AdPresso\Pro\Installation\CapabilityManager;
 
 defined( 'ABSPATH' ) || exit;
@@ -27,6 +29,13 @@ class Uninstall {
 	 * @var string
 	 */
 	private string $plugin_id = '20563';
+
+	/**
+	 * Whether Traffic Guard storage was found under the generic tg_* names during this uninstall.
+	 *
+	 * @var bool
+	 */
+	private bool $found_interim_tg = false;
 
 	/**
 	 * Initializes the Freemius uninstall hook.
@@ -120,7 +129,12 @@ class Uninstall {
 		// Role capabilities are not "data" - they go regardless of the toggles below.
 		if ( class_exists( CapabilityManager::class ) ) {
 			CapabilityManager::remove_capabilities();
+			// Caps are gone, so a reinstall with kept data must apply the full set again.
+			delete_option( CapabilityManager::APPLIED_OPTION );
 		}
+
+		// Copied plugin assets are useless without the plugin, whatever the toggles say.
+		AssetMaskingAdmin::delete_recorded_folders();
 
 		// Independent toggles - a user can keep ad setup data but still want media cleaned up, or the other way round.
 		if ( ! self::keep_data_is_enabled() ) {
@@ -197,6 +211,8 @@ class Uninstall {
 	private function delete_tables(): void {
 		global $wpdb;
 
+		$this->found_interim_tg = false;
+
 		// Every custom table this plugin (Free or Pro) can create, anywhere in the codebase.
 		$tables = [
 			'adpresso_notifications',
@@ -211,12 +227,45 @@ class Uninstall {
 			'adpresso_hd_rate_limit',
 		];
 
+		// guard_* and the interim tg_* names are generic: drop only tables with Traffic Guard's columns.
+		foreach ( array_keys( Installer::TG_TABLE_SIGNATURES ) as $suffix ) {
+			if ( $this->is_traffic_guard_table( $suffix, $suffix ) ) {
+				$tables[] = $suffix;
+			}
+			$interim = 'tg_' . substr( $suffix, strlen( 'guard_' ) );
+			if ( $this->is_traffic_guard_table( $interim, $suffix ) ) {
+				$tables[]               = $interim;
+				$this->found_interim_tg = true;
+			}
+		}
+
 		foreach ( $tables as $table ) {
 			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . $table ) );
 		}
 
 		wp_clear_scheduled_hook( 'adpresso_traffic_guard_cleanup' );
 		wp_clear_scheduled_hook( 'adpresso_traffic_guard_daily' );
+		wp_clear_scheduled_hook( 'guard_cleanup' );
+		wp_clear_scheduled_hook( 'guard_daily' );
+	}
+
+	/**
+	 * Whether {prefix}$table exists and has Traffic Guard's columns.
+	 *
+	 * @param string $table  Table suffix.
+	 * @param string $suffix Current TG suffix, the signature key.
+	 *
+	 * @return bool
+	 */
+	private function is_traffic_guard_table( string $table, string $suffix ): bool {
+		global $wpdb;
+
+		$name = $wpdb->prefix . $table;
+		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $name ) ) ) !== $name ) {
+			return false;
+		}
+
+		return Installer::has_traffic_guard_signature( $name, $suffix );
 	}
 
 	/**
@@ -264,7 +313,7 @@ class Uninstall {
 	}
 
 	/**
-	 * Removes all options and transients that start with "adpresso_".
+	 * Removes all options and transients that start with "adpresso_", plus Traffic Guard's guard_* / tg_* ones.
 	 *
 	 * @return void
 	 */
@@ -277,5 +326,36 @@ class Uninstall {
 		// Remove transients
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", '_transient_adpresso\_%' ) );
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", '_transient_timeout_adpresso\_%' ) );
+
+		// Traffic Guard's guard_* names: exact names only, the short prefixes are too generic to wildcard.
+		$tg_options = [
+			'guard_settings',
+			'guard_secret',
+			'guard_identity_secret',
+			'guard_risk_history',
+			'guard_snoozes',
+			'guard_alert_state',
+		];
+		// Interim tg_* options only when their value has Traffic Guard's shape.
+		foreach ( $tg_options as $option ) {
+			$interim = 'tg_' . substr( $option, strlen( 'guard_' ) );
+			if ( Installer::is_traffic_guard_option_value( $option, get_option( $interim ) ) ) {
+				$tg_options[]           = $interim;
+				$this->found_interim_tg = true;
+			}
+		}
+		$placeholders = implode( ', ', array_fill( 0, count( $tg_options ), '%s' ) );
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders holds only %s placeholders.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name IN ($placeholders)", ...$tg_options ) );
+
+		$transients = [ 'guard\_stats\_%', 'guard\_rdns\_%' ];
+		if ( $this->found_interim_tg ) {
+			$transients = array_merge( $transients, [ 'tg\_stats\_%', 'tg\_rdns\_%' ] );
+			wp_clear_scheduled_hook( 'tg_cleanup' );
+			wp_clear_scheduled_hook( 'tg_daily' );
+		}
+		foreach ( $transients as $transient ) {
+			$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", '_transient_' . $transient, '_transient_timeout_' . $transient ) );
+		}
 	}
 }

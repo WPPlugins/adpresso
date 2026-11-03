@@ -51,6 +51,36 @@ final class Assets {
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_admin_assets' ] );
 		add_action( 'wp_print_styles', [ $this, 'requeue_style_carrier' ] );
 		add_action( 'wp_print_footer_scripts', [ $this, 'requeue_script_carrier' ], 5 );
+		add_filter( 'adpresso_dynamic_content_support', [ self::class, 'support_jetpack_infinite_scroll' ] );
+		add_filter( 'adpresso_dynamic_content_support', [ self::class, 'support_ajax_load_more' ] );
+	}
+
+	/**
+	 * Ajax Load More can sit in any template, so its pages can't be told apart before they render.
+	 *
+	 * @param bool $supported
+	 *
+	 * @return bool
+	 */
+	public static function support_ajax_load_more( $supported ): bool {
+		return $supported || class_exists( 'AjaxLoadMore', false );
+	}
+
+	/**
+	 * Jetpack Infinite Scroll loads more posts into home, archive and search pages (handled in dynamic-content.js).
+	 *
+	 * @param bool $supported
+	 *
+	 * @return bool
+	 */
+	public static function support_jetpack_infinite_scroll( $supported ): bool {
+		if ( $supported ) {
+			return true;
+		}
+
+		return class_exists( 'The_Neverending_Home_Page', false )
+			&& current_theme_supports( 'infinite-scroll' )
+			&& ( is_home() || is_archive() || is_search() );
 	}
 
 	/**
@@ -99,7 +129,7 @@ final class Assets {
 		$this->enqueue_style( 'main-frontend' );
 
 		// Conditionally enqueue the client rendering engine.
-		if ( Runtime::render_chain_required() ) {
+		if ( Runtime::render_chain_required() || Runtime::dynamic_content_support() ) {
 			self::enqueue_render_chain();
 		}
 
@@ -114,7 +144,7 @@ final class Assets {
 	 *
 	 */
 	public static function enqueue_render_chain(): void {
-		foreach ( [ 'rendering-pipeline', 'condition-evaluator', 'scheduling-check', 'placement-controller', 'impression-capping' ] as $handle ) {
+		foreach ( [ 'rendering-pipeline', 'condition-evaluator', 'scheduling-check', 'placement-controller', 'impression-capping', 'dynamic-content' ] as $handle ) {
 			wp_enqueue_script( 'adpresso-' . $handle );
 		}
 	}
@@ -193,6 +223,7 @@ final class Assets {
 			$this->register_script( 'placement-controller', 'frontend/assets/js/placement-controller.js', [ 'adpresso-core-events', 'adpresso-condition-evaluator', 'adpresso-global-gates', 'adpresso-scheduling-check' ], true );
 			$this->register_script( 'impression-capping', 'frontend/assets/js/impression-capping.js', [ 'adpresso-core-events' ], true );
 			$this->register_script( 'rendering-pipeline', 'frontend/assets/js/rendering-pipeline.js', [ 'adpresso-core-events', 'adpresso-core-utils', 'adpresso-condition-evaluator', 'adpresso-placement-controller' ], true );
+			$this->register_script( 'dynamic-content', 'frontend/assets/js/dynamic-content.js', [ 'adpresso-rendering-pipeline' ], true );
 		}
 
 		$this->register_script( 'adminbar', 'frontend/assets/js/adminbar.js', [ 'adpresso-core-events' ], true );

@@ -269,7 +269,7 @@ class DefaultGroup {
 					return '';
 				}
 
-				$interval = max( 1000, (int) $group->get_meta( 'slider_interval', 3000 ) );
+				$interval = $group->get_slider_interval();
 
 				$output_html .= sprintf( '<div class="%s-slider-wrapper">', $css_prefix );
 				$output_html .= sprintf( '<div class="%s-slider-container" data-interval="%d">', $css_prefix, $interval );
@@ -304,12 +304,7 @@ class DefaultGroup {
 	 */
 	private function get_slider_assets(): string {
 		$css_prefix = self::get_prefix();
-		$inline_css = str_replace( '.adpresso-', '.' . $css_prefix . '-', '
-			.adpresso-slider-wrapper { position: relative; width: 100%; overflow: hidden; }
-			.adpresso-slider-container { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
-			.adpresso-slider-container::-webkit-scrollbar { display: none; }
-			.adpresso-slider-slide { flex: 0 0 100%; scroll-snap-align: start; display: flex; justify-content: center; align-items: center; }
-		' );
+		$inline_css = Group::get_slider_css();
 
 		// Printed once per request; the init guard keeps sliders inserted later from being started twice.
 		$inline_js = "
@@ -345,6 +340,8 @@ class DefaultGroup {
 				} else {
 					init();
 				}
+				// Sliders in content loaded after page load (dynamic-content.js).
+				document.addEventListener('adpresso:contentScanned', init);
 			})();
 		";
 
