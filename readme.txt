@@ -3,7 +3,7 @@ Contributors: adpresso, stephde123, schmidt25
 Tags: ads, banner, adsense, affiliate, ad manager, amazon, click fraud protection, lazy loading, tracking, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.8.0
+Stable tag: 1.8.1
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -168,6 +168,10 @@ With AdPresso Pro, create a Popup placement and choose when it opens: after a de
 
 
 == Changelog ==
+
+= 1.8.1 =
+- Fix: show the full AdPresso menu right after activation
+- Fix: stop repeated "registered in multiple tabs" notices in the debug log
 
 = 1.8.0 =
 - Feature: add Popup placement with delay, scroll, exit-intent and interstitial triggers (Pro)

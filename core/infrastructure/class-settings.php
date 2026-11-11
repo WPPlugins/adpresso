@@ -35,6 +35,13 @@ final class Settings {
 	private array $cache = [];
 
 	/**
+	 * Keys the tabs registered in this request, with their option group. The map alone can't tell a
+	 * duplicate: outside the admin it starts out filled from the stored copy.
+	 * @var array<string, string>
+	 */
+	private array $registered = [];
+
+	/**
 	 * Cache key for the map of settings.
 	 */
 	private const MAP_CACHE_KEY = 'adpresso_settings_map';
@@ -82,8 +89,9 @@ final class Settings {
 	 * Runs on every admin request; update_option() only writes when the map changed.
 	 */
 	public function regenerate_map_cache(): void {
-		$this->map     = [];
-		$settings_page = SettingsPage::get();
+		$this->map        = [];
+		$this->registered = [];
+		$settings_page    = SettingsPage::get();
 
 		foreach ( $settings_page->get_tabs() as $tab ) {
 			$this->register_options_from_tab( $tab->get_id(), $tab->get_options() );
@@ -112,12 +120,14 @@ final class Settings {
 		$option_group_name = 'adpresso_settings_' . $tab_id;
 
 		foreach ( array_keys( $options ) as $option_key ) {
-			if ( isset( $this->map[ $option_key ] ) ) {
+			// Only a second tab claiming the key is a mistake, not the stored map or the same tab again.
+			if ( isset( $this->registered[ $option_key ] ) && $this->registered[ $option_key ] !== $option_group_name ) {
 				RuntimeDebugger::add_doing_it_wrong_entry(
 					sprintf( 'Settings Warning: Option key "%s" is registered in multiple tabs. The value will be read from the last registered tab\'s option group ("%s").', esc_html( $option_key ), esc_html( $option_group_name ) )
 				);
 			}
-			$this->map[ $option_key ] = $option_group_name;
+			$this->registered[ $option_key ] = $option_group_name;
+			$this->map[ $option_key ]        = $option_group_name;
 		}
 	}
 
