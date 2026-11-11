@@ -5,6 +5,7 @@ namespace AdPresso\Core\Blocks;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Group;
 use AdPresso\Frontend\FrontendHooks;
+use AdPresso\Core\Tools\Importers\A2BlockTakeover;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Placements\PlacementRepository;
 use AdPresso\Entities\Placement;
@@ -59,7 +60,6 @@ class AdInserterBlock {
 
 		$script_asset_path = ADPRESSO_ABSPATH . 'admin/assets/block/build/index.asset.php';
 		$script_url        = ADPRESSO_BASE_URL . 'admin/assets/block/build/index.js';
-		$style_url         = ADPRESSO_BASE_URL . 'admin/assets/block/build/index.css';
 
 		if ( ! file_exists( $script_asset_path ) ) {
 			RuntimeDebugger::add_doing_it_wrong_entry(
@@ -78,13 +78,6 @@ class AdInserterBlock {
 			true
 		);
 
-		// Optional: Editor specific styles
-		wp_enqueue_style(
-			'adpresso-ad-inserter-block-editor-style',
-			$style_url,
-			[ 'wp-edit-blocks' ],
-			$script_asset['version']
-		);
 
 		// Prepare data for the block editor select field.
 		$data_for_js = [
@@ -104,6 +97,8 @@ class AdInserterBlock {
 				'placementsOptgroup' => __( 'Manual Placements', 'adpresso' ),
 			],
 		];
+
+		$data_for_js['legacyAdvads'] = A2BlockTakeover::get_editor_data();
 
 		wp_localize_script( 'adpresso-ad-inserter-block-editor', 'adpressoBlockAdInserterData', $data_for_js );
 	}
@@ -142,12 +137,55 @@ class AdInserterBlock {
 		}
 
 		$entity = Util::get_entity_from_post( $item_id );
+		$atts   = self::attributes_to_atts( $attributes );
 
 		if ( $entity instanceof Ad || $entity instanceof Group ) {
-			return FrontendHooks::render_virtual_entity( $entity, 'manual_block' );
+			return FrontendHooks::render_virtual_entity( $entity, 'manual_block', $atts );
 		}
 
-		// If it's not an ad or group, we assume that it's a manual placement.
-		return FrontendHooks::render_manual_placement( $item_id, 'manual_block' );
+		// If it's not an ad or group, we assume that it's a manual placement. It keeps its own layout.
+		return FrontendHooks::render_manual_placement( $item_id, 'manual_block', array_intersect_key( $atts, array_flip( [ 'class', 'inline' ] ) ) );
+	}
+
+	/**
+	 * Maps the block's layout attributes onto the shortcode attributes, so both share one render path.
+	 *
+	 * @param array $attributes The saved block attributes.
+	 *
+	 * @return array Shortcode attributes for FrontendHooks::apply_shortcode_overrides().
+	 */
+	public static function attributes_to_atts( array $attributes ): array {
+		$atts = [];
+
+		$position = (string) ( $attributes['position'] ?? 'none' );
+		if ( '' !== $position && 'none' !== $position ) {
+			$atts['align'] = $position;
+		}
+
+		$margin = is_array( $attributes['margin'] ?? null ) ? $attributes['margin'] : [];
+		$sides  = [];
+		foreach ( [ 'top', 'right', 'bottom', 'left' ] as $side ) {
+			$sides[] = is_numeric( $margin[ $side ] ?? null ) ? (int) $margin[ $side ] . 'px' : null;
+		}
+		if ( array_filter( $sides, 'is_string' ) ) {
+			// Unset sides become 0, the shorthand needs all four.
+			$atts['margin'] = implode( ' ', array_map( static fn( ?string $side ): string => $side ?? '0', $sides ) );
+		}
+
+		if ( ! empty( $attributes['className'] ) ) {
+			$atts['class'] = (string) $attributes['className'];
+		}
+
+		foreach ( [ 'width', 'height' ] as $size ) {
+			if ( ! empty( $attributes[ $size ] ) && absint( $attributes[ $size ] ) > 0 ) {
+				$atts[ $size ] = absint( $attributes[ $size ] );
+			}
+		}
+
+		if ( ! empty( $attributes['inline'] ) ) {
+			$atts['inline'] = 'true';
+		}
+
+		return $atts;
 	}
 }

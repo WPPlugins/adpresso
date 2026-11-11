@@ -44,10 +44,9 @@ class SettingsPage extends Screen {
 
 	/**
 	 * Get screen unique ID.
-	 * TODO: Rename ID to 'adpresso_settings' as soon as we have a dashboard.
 	 */
 	public function get_id(): string {
-		return 'adpresso';
+		return Constants::SETTINGS_SLUG;
 	}
 
 	/**
@@ -56,7 +55,7 @@ class SettingsPage extends Screen {
 	 * @return int
 	 */
 	public function get_order(): int {
-		return 0;
+		return 40;
 	}
 
 	/**
@@ -68,8 +67,7 @@ class SettingsPage extends Screen {
 			__( 'AdPresso Settings', 'adpresso' ),
 			__( 'Settings', 'adpresso' ),
 			adpresso_get_capability( 'manage_settings' ),
-//			$this->get_id(),
-			Constants::ADPRESSO_SLUG,
+			$this->get_id(),
 			[ $this, 'render' ]
 		);
 	}
@@ -232,6 +230,8 @@ class SettingsPage extends Screen {
 						'key'           => $key,
 						'tab_id'        => $tab_id,
 						'option_config' => $option,
+						// The row class hides it from the first paint, backend.js toggles the same class later.
+						'class'         => FieldRenderer::is_hidden_by_dependency( $option ) ? 'adpresso-field-hidden-by-dependency' : '',
 					]
 				);
 			}
@@ -344,9 +344,7 @@ class SettingsPage extends Screen {
 		if ( ! $assets_manager ) {
 			return;
 		}
-		$settings_page_hook = 'toplevel_page_' . Constants::ADPRESSO_SLUG;
-
-		if ( $current_screen->id === $settings_page_hook ) {
+		if ( $current_screen->id === $this->hook ) {
 			$assets_manager->enqueue_script( 'header' );
 			$assets_manager->enqueue_style( 'header' );
 			wp_set_script_translations( 'adpresso-header', 'adpresso' );

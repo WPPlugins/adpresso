@@ -86,6 +86,42 @@ final class AssetMaskingAdmin {
 			wp_add_inline_script( 'adpresso-admin-main', $this->inline_js );
 		} );
 		add_action( 'admin_init', [ $this, 'maybe_notify_unconfigured' ] );
+		// A module switched on or off brings or drops its frontend scripts: the lookup table has to follow.
+		add_action( 'updated_option', [ self::class, 'maybe_schedule_on_module_change' ], 10, 3 );
+	}
+
+	/**
+	 * Schedules a rebuild when a settings save switches a module on or off.
+	 *
+	 * @param string $option    Option name.
+	 * @param mixed  $old_value Previous value.
+	 * @param mixed  $value     New value.
+	 *
+	 * @return void
+	 */
+	public static function maybe_schedule_on_module_change( string $option, mixed $old_value, mixed $value ): void {
+		if ( ! str_starts_with( $option, Constants::OPTION_PREFIX . 'settings_' ) ) {
+			return;
+		}
+		$old_value = is_array( $old_value ) ? $old_value : [];
+		$value     = is_array( $value ) ? $value : [];
+		foreach ( array_unique( array_merge( array_keys( $old_value ), array_keys( $value ) ) ) as $key ) {
+			if ( str_starts_with( (string) $key, 'enable_module_' ) && ! empty( $old_value[ $key ] ) !== ! empty( $value[ $key ] ) ) {
+				self::schedule_rebuild_if_active();
+				return;
+			}
+		}
+	}
+
+	/**
+	 * Schedules a rebuild while the module is on (plugin updates, module switches, Pro license activation).
+	 *
+	 * @return void
+	 */
+	public static function schedule_rebuild_if_active(): void {
+		if ( ModuleManager::is_active( 'asset_masking', Constants::OPTION_PREFIX . 'settings_adblocker' ) ) {
+			self::schedule_rebuild();
+		}
 	}
 
 	/**
@@ -110,7 +146,7 @@ final class AssetMaskingAdmin {
 			sprintf(
 				/* translators: %1$s/%2$s wrap a link to the Adblocker settings tab. */
 				__( 'Asset Masking is enabled but not yet configured - your ads aren\'t hidden from ad blockers until you %1$srebuild the asset folder%2$s.', 'adpresso' ),
-				'<a href="' . esc_url( admin_url( 'admin.php?page=adpresso&tab=adblocker' ) ) . '">',
+				'<a href="' . esc_url( \AdPresso\Infrastructure\Util::get_settings_url( 'adblocker' ) ) . '">',
 				'</a>'
 			),
 			[
@@ -599,9 +635,8 @@ final class AssetMaskingAdmin {
 
 		$assets_to_mask = $assets_service->get_disguisable_assets();
 
-		foreach ( $assets_to_mask as $asset_data ) {
-			$original_path = $asset_data['path'] ?? null;
-			if ( ! $original_path || ! $wp_filesystem->is_file( $original_path ) ) {
+		foreach ( self::asset_variants( $assets_to_mask ) as $original_path ) {
+			if ( ! $wp_filesystem->is_file( $original_path ) ) {
 				continue;
 			}
 
@@ -656,6 +691,36 @@ final class AssetMaskingAdmin {
 		update_option( Constants::OPTION_PREFIX . self::CONFIG_OPTION_NAME, $new_config, true );
 
 		return true;
+	}
+
+	/**
+	 * The files to mask: each registered asset plus its minified or source twin, so the lookup table covers
+	 * normal pages and debug sessions (SCRIPT_DEBUG, debugger level 2) whichever mode the rebuild ran in.
+	 *
+	 * @param array $assets Disguisable assets (handle => ['path' => ...]).
+	 *
+	 * @return string[] Absolute file paths.
+	 */
+	public static function asset_variants( array $assets ): array {
+		$paths = [];
+		foreach ( $assets as $asset_data ) {
+			$path = isset( $asset_data['path'] ) ? wp_normalize_path( (string) $asset_data['path'] ) : '';
+			if ( '' === $path ) {
+				continue;
+			}
+			$paths[ $path ] = $path;
+			if ( ! str_ends_with( $path, '.js' ) ) {
+				continue;
+			}
+			$dir  = dirname( $path );
+			$file = basename( $path );
+			$twin = 'build' === basename( $dir ) ? dirname( $dir ) . '/' . $file : $dir . '/build/' . $file;
+			if ( is_file( $twin ) ) {
+				$paths[ $twin ] = $twin;
+			}
+		}
+
+		return array_values( $paths );
 	}
 
 	/**

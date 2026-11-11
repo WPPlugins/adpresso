@@ -2,6 +2,8 @@
 
 namespace AdPresso\Modules\Tracking;
 
+use AdPresso\Infrastructure\DeliveryCounters;
+
 use AdPresso\Constants;
 use AdPresso\Infrastructure\Util;
 use WP_Error;
@@ -55,6 +57,19 @@ class AnalyticsController {
 			],
 		] );
 
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/fallbacks',
+			[
+				[
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => [ $this, 'get_fallback_data' ],
+					'permission_callback' => [ $this, 'permissions_check' ],
+					'args'                => $this->get_collection_params(),
+				],
+			]
+		);
+
 		register_rest_route( $this->namespace, '/' . $this->rest_base . '/filter-options', [
 			[
 				'methods'             => WP_REST_Server::READABLE,
@@ -103,6 +118,59 @@ class AnalyticsController {
 		update_user_meta( $user_id, 'adpresso_stats_default_view', $sanitized_params );
 
 		return new WP_REST_Response( [ 'success' => true, 'action' => 'saved', 'saved_view' => $sanitized_params ], 200 );
+	}
+
+	/**
+	 * Pro: how often a fallback stood in, by reason and placement (DeliveryCounters, written by TrackingStorage).
+	 *
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public function get_fallback_data( WP_REST_Request $request ): WP_REST_Response|WP_Error {
+		if ( ! Util::is_pro_active() ) {
+			return new WP_Error( 'rest_forbidden', 'Fallback statistics need AdPresso Pro.', [ 'status' => 403 ] );
+		}
+
+		$range_key  = sanitize_key( (string) $request->get_param( 'range' ) );
+		$start_date = sanitize_text_field( (string) $request->get_param( 'start_date' ) );
+		$end_date   = sanitize_text_field( (string) $request->get_param( 'end_date' ) );
+		if ( empty( $start_date ) || empty( $end_date ) ) {
+			list( $start_date, $end_date ) = $this->calculate_dates_from_range( '' !== $range_key ? $range_key : 'last_30_days' );
+		}
+		$start_date = $this->clamp_start_date( $start_date, $end_date );
+
+		$metrics    = array_map( static fn( string $reason ): string => 'fallback_' . $reason, TrackingStorage::FALLBACK_REASONS );
+		$reasons    = array_fill_keys( TrackingStorage::FALLBACK_REASONS, 0 );
+		$placements = [];
+		foreach ( DeliveryCounters::totals_per_placement( $start_date, $end_date, $metrics ) as $placement_id => $hits ) {
+			$title = (string) get_the_title( $placement_id );
+			$row   = [
+				'id'    => (int) $placement_id,
+				/* translators: %d: placement ID */
+				'name'  => '' !== $title ? $title : sprintf( __( 'Placement #%d', 'adpresso' ), $placement_id ),
+				'total' => 0,
+			];
+			foreach ( TrackingStorage::FALLBACK_REASONS as $reason ) {
+				$count               = (int) ( $hits[ 'fallback_' . $reason ] ?? 0 );
+				$row[ $reason ]      = $count;
+				$row['total']       += $count;
+				$reasons[ $reason ] += $count;
+			}
+			$placements[] = $row;
+		}
+		usort( $placements, static fn( array $a, array $b ): int => $b['total'] <=> $a['total'] );
+
+		return new WP_REST_Response(
+			[
+				'start_date' => $start_date,
+				'end_date'   => $end_date,
+				'total'      => array_sum( $reasons ),
+				'reasons'    => $reasons,
+				'placements' => $placements,
+			],
+			200
+		);
 	}
 
 	/**

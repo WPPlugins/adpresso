@@ -20,6 +20,23 @@ const ModalEntityEditor = ( {context = {}, closeModal, setModalTitle, setHasUnsa
 	const [isSaving, setIsSaving] = useState( false );
 	const [isDirty, setIsDirty] = useState( false );
 	const assignmentFieldRef = useRef( null );
+	const editingEntityRef = useRef( editingEntity );
+	editingEntityRef.current = editingEntity;
+	const isFirstContext = useRef( true );
+	useEffect( () => {
+		if ( isFirstContext.current ) {
+			isFirstContext.current = false;
+			return;
+		}
+		const current = editingEntityRef.current;
+		if ( current?.entityType === context.entityType && current?.entityId === context.entityId ) {
+			return;
+		}
+		const isInline = ( context.navigationStack || [] ).length > 0;
+		setNavigationStack( stack => isInline ? [...stack, current] : [] );
+		setEditingEntity( {entityType: context.entityType, entityId: context.entityId} );
+		setIsDirty( false );
+	}, [context.entityType, context.entityId] );
 
 	// Communicate unsaved changes to the modal
 	useEffect( () => {

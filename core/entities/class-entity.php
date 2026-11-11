@@ -265,14 +265,23 @@ abstract class Entity {
 
 		switch ( $position ) {
 			case 'left_float':
-			case 'left_nofloat': // 'left_nofloat' can also be display: block; margin-right: auto;
 				$styles[]                = 'float: left;';
 				$needs_clearfix_behavior = true;
 				break;
 			case 'right_float':
-			case 'right_nofloat':
 				$styles[]                = 'float: right;';
 				$needs_clearfix_behavior = true;
+				break;
+			// Block positions must not float, the following content starts below.
+			case 'left_nofloat':
+				$styles[] = 'display: block;';
+				$styles[] = 'margin-right: auto;';
+				$styles[] = 'text-align: left;';
+				break;
+			case 'right_nofloat':
+				$styles[] = 'display: block;';
+				$styles[] = 'margin-left: auto;';
+				$styles[] = 'text-align: right;';
 				break;
 			case 'center_nofloat':
 				$styles[] = 'display: block;';
@@ -368,6 +377,7 @@ abstract class Entity {
 			'date_modified'   => $this->post ? mysql2date( 'Y-m-d\TH:i:s', $this->post->post_modified ) : current_time( 'Y-m-d\TH:i:s' ),
 			'author'          => $this->post ? get_the_author_meta( 'display_name', $this->post->post_author ) : '',
 			'edit_link'       => $this->post ? html_entity_decode( Util::get_entity_edit_url($this->get_list_slug(), $this->get_id(), $this->get_list_slug() ) ) : '',
+			'can_edit'        => $this->can_edit(),
 		];
 
 		$conditions_summary = [];
@@ -433,6 +443,17 @@ abstract class Entity {
 	}
 
 	/**
+	 * Whether the current user may edit this entity (false for virtual ones).
+	 *
+	 * @return bool
+	 */
+	public function can_edit(): bool {
+		$post_type_object = $this->post ? get_post_type_object( $this->post->post_type ) : null;
+
+		return $post_type_object && current_user_can( $post_type_object->cap->edit_post, $this->get_id() );
+	}
+
+	/**
 	 * Creates quick links for the list table.
 	 * Get extended by the child classes.
 	 *
@@ -450,7 +471,7 @@ abstract class Entity {
 		}
 
 		$links = [];
-		if ( current_user_can( $post_type_object->cap->edit_post, $post_id ) ) {
+		if ( $this->can_edit() ) {
 			$links['edit'] = [
 				'key'     => 'edit',
 				'label'   => __( 'Edit', 'adpresso' ),
@@ -468,7 +489,7 @@ abstract class Entity {
 			];
 		}
 
-		if ( current_user_can( $post_type_object->cap->edit_post, $post_id ) ) {
+		if ( $this->can_edit() ) {
 			$links['duplicate'] = [
 				'key'      => 'duplicate',
 				'label'    => __( 'Clone', 'adpresso' ),
@@ -525,6 +546,35 @@ abstract class Entity {
 				'receives_dependencies' => $metabox->receives_dependencies(),
 			];
 		}
+
+		return self::conditions_after_basics( $sections, $orchestrator );
+	}
+
+	/**
+	 * Display order only: Conditions right after the basic sections. The box list itself keeps its order, it is
+	 * also the save order (Scheduling writes into the conditions tree before Conditions saves it).
+	 *
+	 * @param array  $sections     Sections in box order.
+	 * @param object $orchestrator The entity's metabox orchestrator.
+	 *
+	 * @return array
+	 */
+	private static function conditions_after_basics( array $sections, object $orchestrator ): array {
+		$anchors    = [
+			Ad_Metaboxes_Orchestrator::class        => 'adpresso_ad_assignment',
+			Group_Metaboxes_Orchestrator::class     => 'adpresso_group_banner_blindness',
+			Placement_Metaboxes_Orchestrator::class => 'adpresso_placement_general',
+		];
+		$ids        = array_column( $sections, 'id' );
+		$conditions = array_search( 'adpresso_conditions', $ids, true );
+		$anchor     = array_search( $anchors[ get_class( $orchestrator ) ] ?? '', $ids, true );
+		if ( false === $conditions || false === $anchor ) {
+			return $sections;
+		}
+
+		$moved = array_splice( $sections, $conditions, 1 );
+		$ids   = array_column( $sections, 'id' );
+		array_splice( $sections, (int) array_search( $anchors[ get_class( $orchestrator ) ], $ids, true ) + 1, 0, $moved );
 
 		return $sections;
 	}

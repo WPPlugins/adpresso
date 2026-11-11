@@ -88,6 +88,11 @@ class FrontendAttributes {
 					$attrs["data-{$prefix}-{$safe_key}"] = $context[ $key ];
 				}
 			}
+
+			// A fallback rendered on the server: tracking.js hands the reason on with the render event.
+			if ( ! empty( $context['fallback'] ) && is_string( $context['fallback'] ) ) {
+				$attrs[ "data-{$prefix}-fb" ] = sanitize_key( $context['fallback'] );
+			}
 		}
 
 		return self::render_attributes( $attrs );

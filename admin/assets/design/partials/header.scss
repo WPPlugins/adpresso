@@ -64,6 +64,19 @@
 	}
 }
 
+// Phones: logo and pills wrap instead of overflowing the viewport.
+@media (max-width: 600px) {
+	.adpresso-app-header {
+		flex-wrap: wrap;
+		gap: 1em;
+
+		.adpresso-header-right {
+			gap: 1em;
+			padding-right: 1em;
+		}
+	}
+}
+
 .adpresso-screen-options-popover {
 	padding: 2em 4em;
 	width: 100%;

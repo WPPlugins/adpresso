@@ -52,7 +52,7 @@ class AdsTxtService {
 				/* translators: %1$s is "Virtual" or "External", %2$s/%3$s wrap a link to the ads.txt settings tab. */
 				__( 'A physical ads.txt file exists in your site root, but your ads.txt source is set to %1$s - most servers serve the physical file directly, so this configuration may never be applied. %2$sReview ads.txt settings%3$s.', 'adpresso' ),
 				$source === 'virtual' ? __( 'Virtual', 'adpresso' ) : __( 'External', 'adpresso' ),
-				'<a href="' . esc_url( admin_url( 'admin.php?page=adpresso&tab=ads_txt' ) ) . '">',
+				'<a href="' . esc_url( \AdPresso\Infrastructure\Util::get_settings_url( 'ads_txt' ) ) . '">',
 				'</a>'
 			),
 			[
@@ -74,7 +74,7 @@ class AdsTxtService {
 		$page   = $params->getKey( 'page' );
 		$tab    = $params->getKey( 'tab' );
 
-		if ( $page !== 'adpresso' || $tab !== 'ads_txt' ) {
+		if ( Constants::SETTINGS_SLUG !== $page || 'ads_txt' !== $tab ) {
 			return $data;
 		}
 		$data['adsTxtNonce'] = wp_create_nonce( 'adpresso_backup_ads_txt_action' );
@@ -92,7 +92,7 @@ class AdsTxtService {
 		$page   = $params->getKey( 'page' );
 		$tab    = $params->getKey( 'tab' );
 
-		if ( $page !== 'adpresso' || $tab !== 'ads_txt' ) {
+		if ( Constants::SETTINGS_SLUG !== $page || 'ads_txt' !== $tab ) {
 			return;
 		}
 		wp_enqueue_script(

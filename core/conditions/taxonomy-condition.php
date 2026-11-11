@@ -105,7 +105,8 @@ class Taxonomy_Condition extends AbstractCondition {
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
 		$context = Plugin::get()->context;
 		if ( isset( $context['is_singular'] ) && ! $context['is_singular'] ) {
-			return false;
+			// A list page shows none of the selected items.
+			return 'is_not' === $operator;
 		}
 
 		$current_id = get_queried_object_id();

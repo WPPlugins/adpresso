@@ -5,6 +5,7 @@ namespace AdPresso\Conditions;
 use WP_Post;
 use AdPresso\Conditions\Abstracts\AbstractCondition;
 use AdPresso\Entities\Entity;
+use AdPresso\Plugin;
 
 /**
  * Author condition class.
@@ -114,11 +115,19 @@ class Author_Condition extends AbstractCondition {
 	public function evaluate( string $operator, mixed $value, Entity $entity ): bool {
 		global $post;
 
-		if ( ! $post instanceof WP_Post ) {
+		$context = Plugin::get()->context;
+		if ( isset( $context['is_singular'] ) && ! $context['is_singular'] ) {
+			// A list page has no single author, except an author archive. $post is just its first post.
+			if ( empty( $context['is_author'] ) ) {
+				return 'is_not' === $operator;
+			}
+			$current_author_id = (int) get_queried_object_id();
+		} elseif ( $post instanceof WP_Post ) {
+			$current_author_id = (int) $post->post_author;
+		} else {
 			return false;
 		}
 
-		$current_author_id   = (int) $post->post_author;
 		$selected_author_ids = array_map( 'intval', (array) $value );
 
 		if ( empty( $selected_author_ids ) ) {

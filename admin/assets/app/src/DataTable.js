@@ -137,6 +137,8 @@ const UsedInCell = ( {usedInData} ) => {
  */
 const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSelected, isSelected, handleSelectRow, onAction} ) => {
 		const activeSet = new Set( activeColumns );
+		// Rows the user may not edit show plain text instead of edit links (the quick links are already filtered server-side).
+		const canEdit = item.can_edit !== false;
 
 		const handleEditClick = ( e ) => {
 			e.preventDefault();
@@ -192,29 +194,36 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 
 			switch ( col.key ) {
 				case 'id':
-					return (
-						<>
-							<a href={item.edit_link} onClick={handleEditClick}>
-								{value}
-							</a>
-						</>
-					);
+					return canEdit ? (
+						<a href={item.edit_link} onClick={handleEditClick}>
+							{value}
+						</a>
+					) : value;
 				case 'type':
 					return (
 						<>
 						<span className="adpresso-tooltip-wrapper">
-							<a
-								href={item.edit_link}
-								onClick={handleEditClick}
-								className="adpresso-tooltip"
-								/* translators: 1: entity title, 2: entity type */
-								aria-label={sprintf( __( 'Edit %1$s (%2$s)', 'adpresso' ), item.title || __( '(No Title)', 'adpresso' ), value )}
-							>
-								<span
-									className="adpresso-type-image"
-									dangerouslySetInnerHTML={{__html: item.image}}
-								/>
-							</a>
+							{canEdit ? (
+								<a
+									href={item.edit_link}
+									onClick={handleEditClick}
+									className="adpresso-tooltip"
+									/* translators: 1: entity title, 2: entity type */
+									aria-label={sprintf( __( 'Edit %1$s (%2$s)', 'adpresso' ), item.title || __( '(No Title)', 'adpresso' ), value )}
+								>
+									<span
+										className="adpresso-type-image"
+										dangerouslySetInnerHTML={{__html: item.image}}
+									/>
+								</a>
+							) : (
+								<span className="adpresso-tooltip" aria-label={value}>
+									<span
+										className="adpresso-type-image"
+										dangerouslySetInnerHTML={{__html: item.image}}
+									/>
+								</span>
+							)}
 							<span className="adpresso-tooltip-text">{value}</span>
 						</span>
 						</>
@@ -223,9 +232,11 @@ const TableRow = memo( ( {item, columns, activeColumns = [], currentTab, isAllSe
 					return (
 						<div>
 							<strong>
-								<a href={item.edit_link} onClick={handleEditClick}>
-									{value || __( '(No Title)', 'adpresso' )}
-								</a>
+								{canEdit ? (
+									<a href={item.edit_link} onClick={handleEditClick}>
+										{value || __( '(No Title)', 'adpresso' )}
+									</a>
+								) : ( value || __( '(No Title)', 'adpresso' ) )}
 							</strong>
 							<div className="row-actions">
 								{item.quick_links && Object.values( item.quick_links ).map( link => {

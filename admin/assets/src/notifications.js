@@ -1,4 +1,4 @@
-(function ( AdPresso, initialNotices, config ) {
+(function ( AdPresso, initialNotices ) {
 	'use strict';
 
 	if ( !AdPresso ) {
@@ -273,11 +273,13 @@
 	 * @param {HTMLElement} notice
 	 */
 	function moveFocusAwayFrom( notice ) {
+		// A row of the Notifications page or a notice box.
+		const isRow = notice.classList.contains( 'adpresso-notice-row' );
 		let next = notice.nextElementSibling;
-		while ( next && !( next.classList.contains( 'notice' ) && next.offsetParent !== null ) ) {
+		while ( next && !( ( isRow || next.classList.contains( 'notice' ) ) && next.offsetParent !== null ) ) {
 			next = next.nextElementSibling;
 		}
-		const nextButton = next ? next.querySelector( '.notice-dismiss' ) : null;
+		const nextButton = next ? next.querySelector( isRow ? '.adpresso-dismiss-button' : '.notice-dismiss' ) : null;
 		if ( nextButton ) {
 			nextButton.focus();
 			return;
@@ -299,44 +301,40 @@
 				return;
 			}
 
-			if ( typeof config === 'undefined' || !config ) {
-				console.warn( 'AdPresso: Dismiss config not found.' );
+			if ( !window.wp || !wp.apiFetch ) {
+				console.warn( 'AdPresso: apiFetch not available.' );
 				return;
 			}
 
 			e.preventDefault();
 
 			const slug = button.dataset.slug;
-			const nonce = button.dataset.nonce;
-			const noticeContainer = button.closest( '.adpresso-notice' );
+			const noticeContainer = button.closest( '.adpresso-notice, .adpresso-notice-row' );
+			const count = noticeContainer && noticeContainer.matches( '.adpresso-notice-row' ) ? document.querySelector( '.adpresso-notification-center .adpresso-tab-count' ) : null;
+			const shiftCount = ( delta ) => {
+				const value = count ? parseInt( count.textContent.replace( /\D/g, '' ), 10 ) : NaN;
+				if ( !isNaN( value ) ) {
+					count.textContent = String( Math.max( 0, value + delta ) );
+				}
+			};
 
 			// Hides the notice immediately, optimistically
 			if ( noticeContainer ) {
 				moveFocusAwayFrom( noticeContainer );
 				noticeContainer.style.display = 'none';
+				shiftCount( -1 );
 				if ( window.wp && wp.a11y && wp.a11y.speak ) {
 					wp.a11y.speak( wp.i18n ? wp.i18n.__( 'Notice dismissed.', 'adpresso' ) : 'Notice dismissed.' );
 				}
 			}
 
-			// Send the AJAX call
-			fetch( config.ajax_url, {
-				method:  'POST',
-				headers: {
-					'Content-Type': 'application/x-www-form-urlencoded'
-				},
-				body:    new URLSearchParams( {action: config.action, slug: slug || '', nonce: nonce || ''} ).toString()
-			} )
-				// A rejected nonce or missing capability answers 403 with success:false - not a network error.
-				.then( response => response.json().catch( () => ( {} ) ).then( data => {
-					if ( !response.ok || !data || data.success !== true ) {
-						throw new Error( ( data && data.data && data.data.message ) || `HTTP ${response.status}` );
-					}
-				} ) )
+			// A refused dismissal (expired session, missing capability) rejects like a network error.
+			wp.apiFetch( {path: '/adpresso/v1/notifications/dismiss', method: 'POST', data: {slug: slug || ''}} )
 				.catch( err => {
 					// Show again when there is an error
 					if ( noticeContainer ) {
-						noticeContainer.style.display = 'block';
+						noticeContainer.style.display = '';
+						shiftCount( 1 );
 					}
 					console.error( 'AdPresso: Failed to dismiss notice.', err );
 				} );
@@ -348,4 +346,4 @@
 		initDismissHandlers();
 	} );
 
-})( window.AdPresso, window.adpressoInitialNotices, window.adpressoNoticeConfig );
+})( window.AdPresso, window.adpressoInitialNotices );

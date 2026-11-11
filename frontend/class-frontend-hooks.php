@@ -378,7 +378,7 @@ class FrontendHooks {
 	}
 
 	/**
-	 * Applies shortcode attributes (margin, alignment, inline) to the placement at runtime.
+	 * Applies shortcode attributes (class, margin, alignment, width, height, inline) to the placement at runtime.
 	 */
 	public static function apply_shortcode_overrides( Placement $placement, array $atts ): void {
 		if ( empty( $atts ) ) {
@@ -400,13 +400,30 @@ class FrontendHooks {
 			if ( in_array( $align, [ 'center', 'center_nofloat' ], true ) ) {
 				$css[] = 'margin-left: auto !important; margin-right: auto !important; display: block !important;';
 				$placement->classes_override .= ' adpresso-align-center';
-			} elseif ( in_array( $align, [ 'left', 'left_float', 'left_nofloat' ], true ) ) {
+			} elseif ( in_array( $align, [ 'left', 'left_float' ], true ) ) {
 				$css[] = 'float: left !important;';
 				$placement->classes_override .= ' adpresso-align-left';
-			} elseif ( in_array( $align, [ 'right', 'right_float', 'right_nofloat' ], true ) ) {
+			} elseif ( in_array( $align, [ 'right', 'right_float' ], true ) ) {
 				$css[] = 'float: right !important;';
 				$placement->classes_override .= ' adpresso-align-right';
+			} elseif ( 'left_nofloat' === $align ) {
+				// Block positions don't float, the following content starts below.
+				$css[]                        = 'display: block !important; margin-right: auto !important; text-align: left !important;';
+				$placement->classes_override .= ' adpresso-align-left';
+			} elseif ( 'right_nofloat' === $align ) {
+				$css[]                        = 'display: block !important; margin-left: auto !important; text-align: right !important;';
+				$placement->classes_override .= ' adpresso-align-right';
 			}
+		}
+
+		// Reserved space: a fixed width, and a min-height so taller ads aren't cut off.
+		$width = absint( $atts['width'] ?? 0 );
+		if ( $width > 0 ) {
+			$css[] = 'width: ' . $width . 'px !important; max-width: 100% !important;';
+		}
+		$height = absint( $atts['height'] ?? 0 );
+		if ( $height > 0 ) {
+			$css[] = 'min-height: ' . $height . 'px !important;';
 		}
 
 		if ( ! empty( $css ) ) {

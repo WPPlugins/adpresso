@@ -1,6 +1,5 @@
 document.addEventListener( 'DOMContentLoaded', () => {
 
-	console.log("hier2");
 	const counter = document.querySelector( '.adpresso-adblocker-counter' );
 	if ( !counter ) {
 		return;

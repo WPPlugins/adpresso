@@ -227,7 +227,9 @@ window.AdPresso = window.AdPresso || {};
 					placementId: parseInt( placementId, 10 ) || 0,
 					groupId:     parseInt( groupId, 10 ) || 0,
 					adId:        parseInt( adId, 10 ),
-					viewId
+					viewId,
+					// A fallback rendered on the server (FrontendAttributes); null for the assigned item.
+					fallback:    adElement.getAttribute( `data-${prefix}-fb` ) || null
 				} );
 			}
 		} );

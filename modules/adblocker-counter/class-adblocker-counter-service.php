@@ -2,8 +2,8 @@
 
 namespace AdPresso\Modules\AdblockerCounter;
 
+use AdPresso\Core\AdblockDetection;
 use AdPresso\Core\Assets;
-use AdPresso\Core\FrontendAssetOptimizer;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use Jaybizzle\CrawlerDetect\CrawlerDetect;
@@ -27,6 +27,8 @@ class AdblockerCounterService {
 	 */
 	public static function init(): void {
 		add_action( 'rest_api_init', [ self::class, 'register_routes' ] );
+		// Through the Assets catalogue, so the Asset Masking module masks it: a blocked counter misses exactly the visitors it counts.
+		add_action( 'adpresso_register_assets', [ self::class, 'register_assets' ] );
 		add_action( 'wp_enqueue_scripts', [ self::class, 'enqueue_scripts' ] );
 		add_action( 'adpresso/settings/section/adblocker/before', [ self::class, 'show_adblocker_counter_stats' ] );
 	}
@@ -49,14 +51,24 @@ class AdblockerCounterService {
 	}
 
 	/**
+	 * Registers the counter script with the Assets catalogue.
+	 *
+	 * @param Assets $assets Asset catalogue.
+	 *
+	 * @return void
+	 */
+	public static function register_assets( Assets $assets ): void {
+		$assets->register_script( 'adblocker-counter', 'modules/adblocker-counter/assets/js/adblocker-counter.js', [ 'adpresso-adblocker-check' ], true );
+	}
+
+	/**
 	 * Enqueues the necessary scripts for the adblocker counter.
 	 *
 	 * @return void
 	 */
 	public static function enqueue_scripts(): void {
-		Assets::get()->enqueue_script( 'adblocker-check' );
-		Assets::get()->enqueue_script( 'advertisement' );
-		wp_enqueue_script( 'adpresso-adblocker-counter', FrontendAssetOptimizer::url( 'modules/adblocker-counter/assets/js/adblocker-counter.js' ), [ 'adpresso-adblocker-check', 'adpresso-advertisement' ], '1.0', true );
+		AdblockDetection::enqueue();
+		wp_enqueue_script( 'adpresso-adblocker-counter' );
 		wp_localize_script( 'adpresso-adblocker-counter', 'adpresso_adblocker_counter_config', [
 			'rest_url' => esc_url_raw( rest_url( 'adpresso/v1/adblock-count' ) ),
 		] );

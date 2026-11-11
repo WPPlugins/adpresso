@@ -3,6 +3,9 @@ import {__, _x} from '@wordpress/i18n';
 import {speak} from '@wordpress/a11y';
 import {Spinner} from '@wordpress/components';
 import PositioningField from '../../../design/form-fields/PositioningField';
+import SpacingField from '../../../design/form-fields/SpacingField';
+import TextField from '../../../design/form-fields/TextField';
+import {buildShortcode} from '../../../design/utils/layoutOverrides';
 import Toggle from '../../../design/components/Toggle';
 import Button from '../../../design/components/Button';
 import ModalHeader from './ModalHeader';
@@ -19,6 +22,9 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 
 	const [alignment, setAlignment] = useState( 'none' );
 	const [isInline, setIsInline] = useState( false );
+	const [margin, setMargin] = useState( {} );
+	const [className, setClassName] = useState( '' );
+	const [size, setSize] = useState( {width: '', height: ''} );
 	const [copied, setCopied] = useState( false );
 
 	useEffect( () => {
@@ -71,15 +77,27 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 		}
 	};
 
-	// Shortcode Live-Generation
-	let shortcode = `[adpresso_${typeSingular} id="${editingEntityId}"`;
-	if ( alignment !== 'none' ) {
-		shortcode += ` align="${alignment}"`;
-	}
-	if ( isInline ) {
-		shortcode += ` inline="true"`;
-	}
-	shortcode += `]`;
+	const spacingFieldMock = {
+		id:      'shortcode_margin',
+		options: {
+			top:    {label: __( 'Top', 'adpresso' )},
+			right:  {label: __( 'Right', 'adpresso' )},
+			bottom: {label: __( 'Bottom', 'adpresso' )},
+			left:   {label: __( 'Left', 'adpresso' )},
+		},
+	};
+
+	// Placements bring their own layout, only ads and groups get layout overrides.
+	const hasLayout = entityType !== 'placements';
+
+	const shortcode = buildShortcode( typeSingular, editingEntityId, {
+		position: hasLayout ? alignment : 'none',
+		margin:   hasLayout ? margin : {},
+		width:    hasLayout ? size.width : '',
+		height:   hasLayout ? size.height : '',
+		className,
+		inline:   isInline,
+	} );
 
 	const handleCopy = () => {
 		navigator.clipboard.writeText( shortcode );
@@ -152,7 +170,7 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 					</div>
 				</div>
 
-				{entityType !== 'placements' && (
+				{hasLayout && (
 					<div className="adpresso-modal-section">
 						<h2>{__( 'Positioning & Layout', 'adpresso' )}</h2>
 						<div className="adpresso-section-fields">
@@ -163,9 +181,43 @@ const ShortcodeBuilder = ( {context, closeModal, setModalTitle, setIsFullscreen,
 									onChange={setAlignment}
 								/>
 							</div>
+							<div className="adpresso-field-control">
+								<h3>{__( 'Margin (px)', 'adpresso' )}</h3>
+								<SpacingField
+									field={spacingFieldMock}
+									value={margin}
+									onChange={( direction, value ) => setMargin( ( prev ) => ( {...prev, [direction]: value} ) )}
+								/>
+							</div>
+							<div className="adpresso-field-control">
+								<h3>{__( 'Reserve space (px)', 'adpresso' )}</h3>
+								<TextField
+									field={{id: 'shortcode_width', type: 'number', label: __( 'Width', 'adpresso' )}}
+									value={size.width}
+									onChange={( id, value ) => setSize( ( prev ) => ( {...prev, width: value} ) )}
+								/>
+								<TextField
+									field={{id: 'shortcode_height', type: 'number', label: __( 'Minimum height', 'adpresso' )}}
+									value={size.height}
+									onChange={( id, value ) => setSize( ( prev ) => ( {...prev, height: value} ) )}
+								/>
+							</div>
 						</div>
 					</div>
 				)}
+
+				<div className="adpresso-modal-section">
+					<h2>{__( 'CSS class', 'adpresso' )}</h2>
+					<div className="adpresso-section-fields">
+						<div className="adpresso-field-control">
+							<TextField
+								field={{id: 'shortcode_class', label: __( 'Additional CSS class(es)', 'adpresso' )}}
+								value={className}
+								onChange={( id, value ) => setClassName( value )}
+							/>
+						</div>
+					</div>
+				</div>
 
 				<div className="adpresso-modal-section">
 					<h2>{__( 'Inline', 'adpresso' )}</h2>

@@ -3,10 +3,11 @@
 namespace AdPresso\Install;
 
 use AdPresso\Constants;
+use AdPresso\Infrastructure\DeliveryCounters;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\AdblockerAssetMasking\AssetMaskingAdmin;
-use AdPresso\Modules\ModuleManager;
 use AdPresso\Modules\Tracking\TrackingAdmin;
+use AdPresso\Notifications\Notification_Center;
 use AdPresso\Pro\Installation\CapabilityManager;
 use AdPresso\Pro\Modules\TrafficGuard\TrafficGuardService;
 
@@ -164,6 +165,7 @@ class Installer {
 	private function create_tables(): void {
 		$this->create_notification_table();
 		$this->create_import_log_table();
+		DeliveryCounters::create_table();
 
 		// Traffic Guard is Pro-only; don't create its tables on Free-only installs.
 		// pro-gate: pre-boot
@@ -532,6 +534,8 @@ class Installer {
 			'lazy_load_default_threshold' => 'migrate_lazy_load_default_threshold',
 			'a2_conditions_tree'          => 'migrate_a2_conditions_meta',
 			'a2_expiry_end_date'          => 'migrate_a2_expiry_date_meta',
+			'stacked_notifications'       => 'migrate_stacked_notifications',
+			'global_notifications'        => 'migrate_global_notifications',
 		];
 
 		$changed = false;
@@ -547,6 +551,24 @@ class Installer {
 		if ( $changed ) {
 			update_option( self::DATA_MIGRATIONS_OPTION, $done, false );
 		}
+	}
+
+	/**
+	 * Up to 1.7 every import and block conversion added its own notice; the fixed-slug one now holds the last result.
+	 *
+	 * @return void
+	 */
+	private function migrate_stacked_notifications(): void {
+		Notification_Center::get()->delete_stacked_notices();
+	}
+
+	/**
+	 * Up to 1.7 a notice was stored per user who triggered it; now one global row per slug, dismissals per user.
+	 *
+	 * @return void
+	 */
+	private function migrate_global_notifications(): void {
+		Notification_Center::get()->globalize_notices();
 	}
 
 	/**
@@ -662,9 +684,7 @@ class Installer {
 	 * @return void
 	 */
 	private function handle_asset_masking_rebuild(): void {
-		if ( ModuleManager::is_active( 'asset_masking', \AdPresso\Constants::OPTION_PREFIX . 'settings_adblocker' ) ) {
-			AssetMaskingAdmin::schedule_rebuild();
-		}
+		AssetMaskingAdmin::schedule_rebuild_if_active();
 	}
 
 	/**
@@ -833,9 +853,8 @@ class Installer {
           importer_id VARCHAR(100) NOT NULL,
           user_id BIGINT(20) UNSIGNED NOT NULL,
           summary_message TEXT NOT NULL,
-          status VARCHAR(20) NOT NULL DEFAULT 'active', -- 'active' or 'rolled_back'
+          status VARCHAR(20) NOT NULL DEFAULT 'active',
           imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
           PRIMARY KEY (id),
           KEY session_key (session_key),
           KEY user_id (user_id)

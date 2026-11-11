@@ -120,8 +120,10 @@ class SettingsTab extends AbstractSettingsTab {
 						'description' => __( 'Allow ads to be tracked via external services.', 'adpresso' ),
 						'children'    => [
 							'google_analytics' => [ 'label' => __( 'Google Analytics', 'adpresso' ), 'default' => 0 ],
-							//										'matomo' => ['label' => __('Matomo', 'adpresso'), 'default' => 1],
-							//										'clarity' => ['label' => __('Clarity', 'adpresso'), 'default' => 1],
+							'matomo'           => [
+								'label'   => __( 'Matomo', 'adpresso' ),
+								'default' => 0,
+							],
 						],
 					],
 				],
@@ -141,6 +143,25 @@ class SettingsTab extends AbstractSettingsTab {
 				'label'         => __( 'Analytics IDs', 'adpresso' ),
 				'description'   => __( 'One or more Google Analytics properties to which you want the data to be sent. Separate multiple properties with commas. G-A12BC3D456', 'adpresso' ),
 				'placeholder'   => 'G-A12BC3D456, G-A12BC3D457',
+				'premium'       => true,
+			],
+			'matomo_url'                       => [
+				'section'       => 'tracking_external',
+				'type'          => 'url',
+				'sanitize_type' => 'url',
+				'label'         => __( 'Matomo URL', 'adpresso' ),
+				'description'   => __( 'Leave empty if Matomo is already on your site (Matomo plugin, Tag Manager or your own code): AdPresso then sends the ad data to that tracker. Fill in the address of your Matomo installation together with the site ID only if AdPresso should load Matomo itself.', 'adpresso' ),
+				'placeholder'   => 'https://matomo.example.com/',
+				'premium'       => true,
+			],
+			'matomo_site_id'                   => [
+				'section'       => 'tracking_external',
+				'type'          => 'number',
+				'sanitize_type' => 'uint',
+				'min'           => 1,
+				'label'         => __( 'Matomo site ID', 'adpresso' ),
+				'description'   => __( 'Impressions and clicks show up in Matomo under Behaviour > Contents, one entry per ad.', 'adpresso' ),
+				'placeholder'   => '1',
 				'premium'       => true,
 			],
 		];

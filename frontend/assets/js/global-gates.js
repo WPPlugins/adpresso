@@ -35,7 +35,6 @@
 
 		const formData = new URLSearchParams();
 		formData.append( 'action', 'adpresso_check_global_gates' );
-		formData.append( '_ajax_nonce', window.adpressoData?.conditionNonce || '' );
 
 		gatesPromise = fetch( window.adpressoData?.ajaxURL, {
 			method: 'POST',

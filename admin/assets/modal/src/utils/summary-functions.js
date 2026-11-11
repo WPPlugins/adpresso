@@ -1,4 +1,4 @@
-import {__} from '@wordpress/i18n';
+import {__, _n, sprintf} from '@wordpress/i18n';
 import {Fragment} from '@wordpress/element';
 import {getCheckedKeys} from '../../../design/utils/checkedKeys';
 
@@ -302,14 +302,19 @@ const getConditionsSummary = ( section, allMetaData, entityData, i18n, available
 	return outputFragments( summaryParts );
 };
 
-const getAssignmentSummary = ( section, allMetaData, entityData, i18n ) => {
-	const placementsLabel = 'Placements';
-	const groupsLabel = 'Groups';
-	const summaryParts = [];
-	summaryParts.push( `0 ${placementsLabel}` );
-	summaryParts.push( `0 ${groupsLabel}` );
+// Counts from the ad's REST payload (used_in): the assignment field itself only loads while the section is open.
+const getAssignmentSummary = ( section, allMetaData, entityData ) => {
+	const placements = entityData?.used_in?.placements?.length || 0;
+	const groups = entityData?.used_in?.groups?.length || 0;
+	/* translators: %d: number of placements */
+	const placementsLabel = sprintf( _n( '%d Placement', '%d Placements', placements, 'adpresso' ), placements );
+	/* translators: %d: number of groups */
+	const groupsLabel = sprintf( _n( '%d Group', '%d Groups', groups, 'adpresso' ), groups );
 
-	return summaryParts.join( ' • ' );
+	return outputFragments( [
+		<span key="placements" className={placements ? 'is-set' : 'is-not-set'}>{placementsLabel}</span>,
+		<span key="groups" className={groups ? 'is-set' : 'is-not-set'}>{groupsLabel}</span>
+	] );
 };
 
 const getGroupBannerBlindnessSummary = ( section, allMetaData, entityData, i18n ) => {

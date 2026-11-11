@@ -28,7 +28,7 @@ const SelectField = ( {field, value, onChange, variantClass} ) => {
 	// Synchronise data state
 	useEffect( () => {
 		if ( value === undefined && field.default !== undefined ) {
-			onChange( field.id, field.default );
+			onChange( field.id, field.default, {silent: true} );
 		}
 	}, [value, field.default, field.id, onChange] );
 

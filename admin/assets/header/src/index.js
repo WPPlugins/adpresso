@@ -5,12 +5,21 @@ document.addEventListener('DOMContentLoaded', () => {
 	const rootElement = document.getElementsByClassName('adpresso-app-container')[0];
 
 	if (rootElement) {
-		const { logoUrl } = rootElement.dataset;
+		// Defaults.
+		const {
+			logoUrl,
+			dashboardUrl = 'admin.php?page=adpresso',
+			settingsUrl = 'admin.php?page=adpresso-settings',
+			manualUrl = 'https://wpadpresso.com/docs/',
+		} = rootElement.dataset;
 
 		const root = createRoot(rootElement);
 		root.render(
 			<AppHeader
 				logoUrl={logoUrl}
+				dashboardUrl={dashboardUrl}
+				settingsUrl={settingsUrl}
+				manualUrl={manualUrl}
 				allColumns={{}}
 				visibleColumns={{}}
 				setVisibleColumns={() => {}}

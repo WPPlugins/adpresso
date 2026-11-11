@@ -20,6 +20,9 @@ class Notification_Center {
 	/**
 	 * @return self
 	 */
+	/** User meta: global notices this user dismissed (slug => until). */
+	public const DISMISSED_META = 'adpresso_dismissed_notices';
+
 	public static function get(): self {
 		if ( self::$instance === null ) {
 			self::$instance = new self();
@@ -101,7 +104,7 @@ class Notification_Center {
 			$location,
 			$user_id
 		);
-		return $this->db->get_results( $sql );
+		return $this->without_dismissed( (array) $this->db->get_results( $sql ), $user_id );
 	}
 
 	/**
@@ -122,15 +125,16 @@ class Notification_Center {
 			$user_id
 		);
 
-		return $this->db->get_results( $sql );
+		return $this->without_dismissed( (array) $this->db->get_results( $sql ), $user_id );
 	}
 
 	/**
-	 * Dismiss a notification by its slug.
+	 * Dismisses a notice for one user: a notice addressed to the user is marked in its row,
+	 * a global one is noted in the user's meta, so every user hides it on their own.
 	 *
-	 * @param string      $slug
-	 * @param int|null    $user_id
-	 * @param string|null $until
+	 * @param string      $slug    Notice slug.
+	 * @param int|null    $user_id User, default the current one.
+	 * @param string|null $until   Dismissed until (MySQL datetime), default for good.
 	 *
 	 * @return void
 	 */
@@ -138,7 +142,7 @@ class Notification_Center {
 		$user_id = $user_id ?? get_current_user_id();
 		$until   = $until ?? '9999-12-31 23:59:59';
 
-		$this->db->update(
+		$updated = $this->db->update(
 			$this->table,
 			[
 				'status'          => 'dismissed',
@@ -151,6 +155,90 @@ class Notification_Center {
 			[ '%s', '%s' ],
 			[ '%s', '%d' ]
 		);
+
+		if ( ! $updated && $user_id > 0 ) {
+			$dismissed          = $this->user_dismissals( $user_id );
+			$dismissed[ $slug ] = $until;
+			update_user_meta( $user_id, self::DISMISSED_META, $dismissed );
+		}
+	}
+
+	/**
+	 * Turns the per-user rows written before 1.8 into one global row per slug; every user's dismissal moves to their meta.
+	 *
+	 * @return void
+	 */
+	public function globalize_notices(): void {
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Own table, one-time migration.
+		$global_slugs = (array) $this->db->get_col( "SELECT slug FROM `{$this->table}` WHERE user_id IS NULL" );
+		$rows         = (array) $this->db->get_results( $this->db->prepare( "SELECT id, slug, user_id, status, dismissed_until FROM `{$this->table}` WHERE user_id > %d ORDER BY id ASC", 0 ) );
+
+		$by_slug = [];
+		foreach ( $rows as $row ) {
+			$by_slug[ $row->slug ][] = $row;
+		}
+
+		foreach ( $by_slug as $slug => $slug_rows ) {
+			// A global row exists already: the per-user rows only hand over their dismissals.
+			$keep   = in_array( $slug, $global_slugs, true ) ? null : $slug_rows[0];
+			$active = false;
+			foreach ( $slug_rows as $row ) {
+				if ( 'dismissed' === $row->status && (int) $row->user_id > 0 ) {
+					$dismissed          = $this->user_dismissals( (int) $row->user_id );
+					$dismissed[ $slug ] = '' !== (string) $row->dismissed_until ? (string) $row->dismissed_until : '9999-12-31 23:59:59';
+					update_user_meta( (int) $row->user_id, self::DISMISSED_META, $dismissed );
+				}
+				$active = $active || 'active' === $row->status;
+				if ( null === $keep || (int) $row->id !== (int) $keep->id ) {
+					$this->db->delete( $this->table, [ 'id' => (int) $row->id ], [ '%d' ] );
+				}
+			}
+			if ( $keep ) {
+				$this->db->update(
+					$this->table,
+					[
+						'user_id'         => null,
+						'status'          => $active ? 'active' : 'resolved',
+						'dismissed_until' => null,
+					],
+					[ 'id' => (int) $keep->id ],
+					[ '%d', '%s', '%s' ],
+					[ '%d' ]
+				);
+			}
+		}
+		// phpcs:enable
+	}
+
+	/**
+	 * Global notices the user dismissed: slug => dismissed until.
+	 *
+	 * @param int $user_id User.
+	 *
+	 * @return array<string, string>
+	 */
+	private function user_dismissals( int $user_id ): array {
+		$dismissed = $user_id > 0 ? get_user_meta( $user_id, self::DISMISSED_META, true ) : [];
+
+		return is_array( $dismissed ) ? $dismissed : [];
+	}
+
+	/**
+	 * Drops the global notices the user dismissed (until the dismissal runs out).
+	 *
+	 * @param object[] $rows    Notice rows.
+	 * @param int      $user_id User.
+	 *
+	 * @return object[]
+	 */
+	private function without_dismissed( array $rows, int $user_id ): array {
+		$dismissed = $this->user_dismissals( $user_id );
+		if ( empty( $dismissed ) ) {
+			return $rows;
+		}
+		$now = current_time( 'mysql' );
+
+		return array_values( array_filter( $rows, static fn( $row ) => ! isset( $dismissed[ $row->slug ] ) || $dismissed[ $row->slug ] <= $now ) );
 	}
 
 	/**
@@ -167,6 +255,17 @@ class Notification_Center {
 		);
 
 		return $this->db->get_col( $sql );
+	}
+
+	/**
+	 * Deletes the notices imports and block conversions stacked before 1.8 (one per run, slug ending in a timestamp).
+	 * The fixed-slug notice holds the last result.
+	 *
+	 * @return int Deleted rows.
+	 */
+	public function delete_stacked_notices(): int {
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Own table, no user input.
+		return (int) $this->db->query( "DELETE FROM `{$this->table}` WHERE slug REGEXP '-[0-9]{10}$'" );
 	}
 
 	/**

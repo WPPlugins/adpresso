@@ -112,7 +112,7 @@ function App() {
 	};
 	const currentManualUrl = manualUrls[currentTab] || manualUrls.default;
 	const dashboardUrl = 'admin.php?page=adpresso';
-	const settingsUrl = 'admin.php?page=adpresso';
+	const settingsUrl = 'admin.php?page=adpresso-settings';
 
 	// Looks for screen option changes
 	useEffect( () => {

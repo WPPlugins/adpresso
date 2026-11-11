@@ -2,6 +2,7 @@
 
 namespace AdPresso\Core\Rest;
 
+use AdPresso\Entities\Group;
 use AdPresso\Infrastructure\SvgLoader;
 use WP_Error;
 use WP_REST_Request;
@@ -101,6 +102,16 @@ class AssignmentController {
 		// Get all available groups
 		$all_groups = $group_repository->get_all();
 
+		// Placements per group, from the same placement list the target column needs anyway (no extra queries).
+		$placements             = $placement_repository->get_all( [ 'any' ], false );
+		$group_placement_counts = [];
+		foreach ( $placements as $placement ) {
+			$item = $placement->get_item();
+			if ( $item instanceof Group ) {
+				$group_placement_counts[ $item->get_id() ] = ( $group_placement_counts[ $item->get_id() ] ?? 0 ) + 1;
+			}
+		}
+
 		// Get the IDs of groups this ad is assigned to
 		$assigned_group_ids = [];
 		if ( $ad_id > 0 ) {
@@ -113,7 +124,7 @@ class AssignmentController {
 			$groups_response[] = [
 				'id'                => $group->get_id(),
 				'title'             => $group->get_title(),
-				//				'placement_count'   => $placement_repository->count_placements_for_group( $group->get_id() ),
+				'placement_count'   => $group_placement_counts[ $group->get_id() ] ?? 0,
 				'is_assigned_to_ad' => in_array( $group->get_id(), $assigned_group_ids, true ),
 				'image'             => SvgLoader::get( ADPRESSO_ABSPATH . $group->get_image(), [ 'class' => 'adpresso-icon-main' ] ),
 			];
@@ -130,7 +141,6 @@ class AssignmentController {
 
 		// Get the placement IDs for the singular ad context
 		$start                  = microtime( true );
-		$placements             = $placement_repository->get_all( [ 'any' ], false );
 		$assigned_placement_ids = [];
 		if ( $ad_id > 0 ) {
 			$assigned_placement_ids = $placement_repository->get_by_using_item( $ad_id, 'ad', [ 'any' ], false, true );
@@ -165,6 +175,8 @@ class AssignmentController {
 			'placements'              => $placements_response,
 			'singular_ad_assignments' => [
 				'placement_ids' => $assigned_placement_ids,
+				// The "single" icon of the group list for the "Singular ad" card.
+				'image'         => SvgLoader::get( ADPRESSO_ABSPATH . 'admin/assets/img/groups/ap-ui-grp-single.svg', [ 'class' => 'adpresso-icon-main' ] ),
 			],
 			'total_time'              => ( $end - $start ) * 1000 . 'ms',
 		];

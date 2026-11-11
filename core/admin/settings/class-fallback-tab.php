@@ -82,6 +82,32 @@ class FallbackTab extends AbstractSettingsTab {
 				'premium'       => true,
 				'disabled'      => true,
 			],
+			'adblocker_fallback'               => [
+				'section'       => 'activate_fallback',
+				'label'         => __( 'Ad blocker fallback item', 'adpresso' ),
+				'type'          => 'placement-item-select',
+				'sanitize_type' => 'key',
+				'default'       => '0',
+				'description'   => __( 'Choose a fallback for slots whose ad an ad blocker stops, such as ad network code or AdSense units. Pick an item without external scripts, for example an image from your media library or an HTML text ad. The selected item is still subject to privacy settings; without consent the general fallback is used instead.', 'adpresso' ),
+				'options'       => [
+					'0' => __( 'No fallback item', 'adpresso' ),
+				],
+				'premium'       => true,
+				'disabled'      => true,
+			],
+			'adsense_fallback'                 => [
+				'section'       => 'activate_fallback',
+				'label'         => __( 'AdSense fallback item', 'adpresso' ),
+				'type'          => 'placement-item-select',
+				'sanitize_type' => 'key',
+				'default'       => '0',
+				'description'   => __( 'Choose a fallback for AdSense ad units that return no ad (unfilled). Works for ad units in your ads, not for Auto Ads. The selected item is still subject to privacy settings; without consent the general fallback is used instead.', 'adpresso' ),
+				'options'       => [
+					'0' => __( 'No fallback item', 'adpresso' ),
+				],
+				'premium'       => true,
+				'disabled'      => true,
+			],
 			'general_fallback'                 => [
 				'section'       => 'activate_fallback',
 				'label'         => __( 'General fallback item', 'adpresso' ),

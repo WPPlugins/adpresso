@@ -224,6 +224,7 @@ class Uninstall {
 			'adpresso_import_log',
 			'adpresso_clicks_log',
 			'adpresso_stats',
+			'adpresso_delivery',
 			'adpresso_hd_rate_limit',
 		];
 

@@ -390,7 +390,8 @@
 						adId:        adId,
 						rid:         rid,
 						instance:    controller, // Impressions are counted once per instance, so a refresh rotation doesn't recount.
-						viewId:      controller.viewId || 'page'
+						viewId:      controller.viewId || 'page',
+						fallback:    controller.renderedFallbackReason || null // Why a fallback stands in; null for the primary item.
 					};
 
 					// Only a live wrapper (refresh) is on the page already; everything else waits for the insertion below.

@@ -3,6 +3,7 @@
 namespace AdPresso\Core\Tools;
 
 use AdPresso\Core\Tools\Exporters\JSONExporter;
+use AdPresso\Core\Tools\Importers\A2BlockConverter;
 use AdPresso\Core\Tools\Importers\AbstractImporter;
 use AdPresso\Core\Tools\Importers\AdvancedAdsImporter;
 use AdPresso\Core\Tools\Importers\NativeJSONImporter;
@@ -138,7 +139,7 @@ class ImportExportManager {
 	 */
 	public function render_migration_ui(): void {
 		?>
-		<div class="adpresso-tools-section">
+		<div class="adpresso-tools-section adpresso-tools-section--inline-submit">
 			<p><?php esc_html_e( 'Switching from another ad manager? Seamlessly migrate your existing ads, groups, and placements to AdPresso.', 'adpresso' ); ?></p>
 			<?php
 			$migration_found = false;
@@ -152,7 +153,59 @@ class ImportExportManager {
 			if ( ! $migration_found ) {
 				echo '<div style="margin: 20px 0;" class="adpresso-notification-box adpresso-warning"><em>' . esc_html__( 'No migration tools are currently active or no third-party plugins were detected.', 'adpresso' ) . '</em></div>';
 			}
+
+			$this->render_a2_block_conversion();
 			?>
+		</div>
+		<?php
+	}
+
+	/**
+	 * Renders the conversion of saved Advanced Ads blocks, once anything was imported from Advanced Ads.
+	 *
+	 * @return void
+	 */
+	private function render_a2_block_conversion(): void {
+		if ( ! get_option( 'adpresso_a2_ad_map' ) && ! get_option( 'adpresso_a2_group_map' ) && ! get_option( 'adpresso_a2_placement_map' ) ) {
+			return;
+		}
+
+		$scan = ( new A2BlockConverter() )->scan();
+		?>
+		<div class="adpresso-tools-form-wrapper" style="margin-bottom: 30px; padding-bottom: 20px; border-bottom: 1px solid #ddd;">
+			<form method="POST">
+				<input type="hidden" name="adpresso_action" value="convert_a2_blocks"/>
+				<?php wp_nonce_field( 'adpresso_convert_a2_blocks', 'adpresso_convert_a2_blocks_nonce' ); ?>
+				<h2 style="font-size:1.6em;"><?php esc_html_e( 'Advanced Ads blocks', 'adpresso' ); ?></h2>
+				<p><?php esc_html_e( 'AdPresso already renders the blocks Advanced Ads saved in your content. Converting them turns them into AdPresso blocks, so you can edit them in the block editor and the content no longer depends on the import.', 'adpresso' ); ?></p>
+				<p><strong>
+				<?php
+				printf(
+					/* translators: 1: number of blocks, 2: number of posts/templates, 3: number of block widgets. */
+					esc_html__( 'Found %1$d convertible blocks in %2$d posts or templates and %3$d widgets.', 'adpresso' ),
+					(int) $scan['convertible'],
+					(int) $scan['posts'],
+					(int) $scan['widgets']
+				);
+				?>
+				</strong>
+				<?php
+				if ( $scan['unmapped'] > 0 ) {
+					echo ' ' . esc_html(
+						sprintf(
+							/* translators: %d: number of blocks whose ad, group or placement was not imported. */
+							_n( '%d block points to an item that was not imported and stays as it is.', '%d blocks point to items that were not imported and stay as they are.', (int) $scan['unmapped'], 'adpresso' ),
+							(int) $scan['unmapped']
+						)
+					);
+				}
+				?>
+				</p>
+				<?php if ( $scan['convertible'] > 0 ) : ?>
+					<p class="description"><?php esc_html_e( 'A revision of every changed post is kept, block widgets are backed up once. Placements keep the layout set in the placement itself, the alignment and size of a block are not carried over to them.', 'adpresso' ); ?></p>
+					<?php submit_button( __( 'Convert blocks', 'adpresso' ), 'adpresso-btn adpresso-btn-action adpresso-color-accent', 'submit', true ); ?>
+				<?php endif; ?>
+			</form>
 		</div>
 		<?php
 	}
@@ -281,6 +334,47 @@ class ImportExportManager {
 			$exporter->download_export_file();
 		}
 
+		if ( 'convert_a2_blocks' === $action ) {
+			if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['adpresso_convert_a2_blocks_nonce'] ?? '' ) ), 'adpresso_convert_a2_blocks' ) ) {
+				wp_die( 'Security check failed.' );
+			}
+
+			$result  = ( new A2BlockConverter() )->convert();
+			$message = sprintf(
+				/* translators: 1: number of converted blocks, 2: number of posts/templates, 3: number of block widgets. */
+				__( 'Converted %1$d Advanced Ads blocks in %2$d posts or templates and %3$d widgets.', 'adpresso' ),
+				$result['converted'],
+				$result['posts'],
+				$result['widgets']
+			);
+			if ( $result['remaining'] > 0 ) {
+				/* translators: %d: number of posts still to convert. */
+				$message .= ' ' . sprintf( __( '%d more posts are left, run the conversion again.', 'adpresso' ), $result['remaining'] );
+			}
+			set_transient(
+				'adpresso_import_messages',
+				[
+					[
+						'type'    => 'success',
+						'message' => $message,
+					],
+				],
+				60
+			);
+			// Shown once on the tools page (transient above), the last result is kept in the Notification Center.
+			NotificationManager::get()->register(
+				'a2-block-conversion',
+				$message,
+				[
+					'type'     => 'success',
+					'location' => 'dashboard',
+				]
+			);
+
+			wp_safe_redirect( admin_url( 'admin.php?page=adpresso-tools&tab=migration' ) );
+			exit;
+		}
+
 		if ( $action === 'import_data' ) {
 			if ( ! isset( $_POST['adpresso_import_nonce_field'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['adpresso_import_nonce_field'] ) ), 'adpresso_import_nonce' ) ) {
 				wp_die( 'Security check failed.' );
@@ -292,18 +386,17 @@ class ImportExportManager {
 				$messages = $importer->import();
 				set_transient( 'adpresso_import_messages', $messages, 60 );
 
-				// Register persistent notifications for each message.
+				// Shown once on the tools page (transient above). The last result per message is kept in the
+				// Notification Center; a fixed slug replaces it instead of adding one notice per import.
 				foreach ( $messages as $index => $message ) {
 					$slug = ! empty( $message['slug'] ) ? $message['slug'] : 'import-notice-' . $index;
-					// Add importer ID and timestamp to ensure uniqueness and history.
-					$unique_slug = $importer->get_id() . '-' . $slug . '-' . time();
 
 					NotificationManager::get()->register(
-						$unique_slug,
+						$importer->get_id() . '-' . $slug,
 						$message['message'],
 						[
 							'type'     => $message['type'] ?? 'info',
-							'location' => 'wp_notice',
+							'location' => 'dashboard',
 						]
 					);
 				}

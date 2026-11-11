@@ -2,40 +2,66 @@
 
 .adpresso-assignment-field {
 	display: grid;
-	grid-template-columns: 50% 50%; //40% 1fr; // Verhältnis 40% zu 60%
+	grid-template-columns: 50% 50%;
 	gap: 1em;
 	align-items: stretch;
+
 	> span {
 		font-size: $font-size;
 	}
 
 	.adpresso-card {
 		font-size: $font-size;
+		align-items: center;
+		gap: 1em;
+		padding: 1em;
+		line-height: 1.4;
 	}
 
-	.adpresso-card__main, .adpresso-card__main-clickable {
-		gap: calc(1em / $font-size-rate);
+	.adpresso-card__type-image {
+		flex: 0 0 auto;
 	}
 
+	.adpresso-card__body,
+	.adpresso-card__main {
+		display: flex;
+		flex: 1 1 auto;
+		flex-direction: column;
+		min-width: 0;
+	}
+
+	.adpresso-card__main,
 	.adpresso-card__main-clickable {
-		&__actions {
-			.dashicons {
-				width: auto;
-				height: auto;
-				&:before {
-					font-size: 1.5em;
-				}
-			}
+		gap: 0;
+		width: 100%;
+	}
+
+	.adpresso-card__title {
+		font-weight: 600;
+		overflow-wrap: anywhere;
+	}
+
+	.adpresso-card__actions {
+		flex: 0 0 auto;
+		margin-left: 1em; // 2em to the text in total.
+		cursor: pointer;
+
+		.dashicons {
+			width: auto;
+			height: auto;
+			font-size: 2em;
 		}
 	}
 
 	.adpresso-card__notice {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: $space-2;
+		gap: 0 $space-2;
 
 		.dashicons-info {
 			color: $color-icon;
+			margin-block: -0.25em;
 		}
 
 		a {
@@ -47,42 +73,59 @@
 				color: $color-icon;
 			}
 		}
+
+		.adpresso-editable-linked-item {
+			display: inline-flex;
+		}
 	}
-	.adpresso-card--placement {
+
+	.adpresso-card__notice-separator {
+		color: $color-text;
+	}
+
+	.adpresso-card--context:hover,
+	.adpresso-assignment__section:has(.is-active) .adpresso-card--context {
 		.adpresso-card__notice {
-			.dashicons-info {
-				color: $color-accent2;
-			}
-
-			a {
-				color: $color-accent2;
-
-				&.adpresso-link {
-					color: $color-text-active;
-				}
+			.dashicons-info,
+			a,
+			a.adpresso-link {
+				color: $color-text;
 			}
 		}
 	}
-	.is-active {
+
+	.adpresso-card--placement {
 		.adpresso-card__notice {
-			.dashicons-info {
-				color: $color-white;
+			a,
+			a.adpresso-link {
+				color: $color-text;
 			}
 
-			a {
+			.dashicons-info,
+			a.adpresso-card__notice-action {
+				color: $color-accent2;
+			}
+		}
+	}
+
+	.adpresso-card.is-active {
+		.adpresso-card__notice {
+			.dashicons-info,
+			a,
+			a.adpresso-link {
 				color: $color-white;
 			}
 		}
 	}
 }
 
-
+// Before anything is selected: stage 1, not hoverable.
 .adpresso-assignment-source-column,
 .adpresso-assignment-target-column {
-	border: 0.12em solid #aaa;
+	border: calc(0.12em * $font-size-rate) solid $color-icon;
 	padding: 2em;
 	border-radius: 0.5em;
 	overflow-y: auto;
-	background-color: #eee;
-	color: #aaa;
+	background-color: $color-divider;
+	color: $color-icon;
 }

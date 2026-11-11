@@ -122,6 +122,25 @@
 			height: 2em;
 		}
 	}
+
+	// Nested mode: "Back" takes exactly the space of the prev/next buttons, in the style of the Clone button.
+	.adpresso-modal-navigation-back {
+		position: relative;
+
+		.adpresso-modal-navigation-back__size {
+			display: inline-flex;
+			visibility: hidden;
+		}
+
+		.adpresso-modal-navigation-back__button {
+			position: absolute;
+			inset: 0;
+			margin: 0;
+			white-space: nowrap;
+			// Same text size as the Clone button in the footer.
+			font-size: calc(1.5 * #{$font-size-base} * #{$font-size-rate});
+		}
+	}
 }
 
 

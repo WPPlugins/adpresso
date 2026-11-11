@@ -6,7 +6,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Handles the single, combined AJAX round-trip for all global "gate" settings
- * (e.g. "Show ads for specific user roles", "Disable ads for bots" settings)
+ * (e.g. "Show ads for specific user roles", "Disable ads for bots" settings).
+ * No nonce, see UserRoleConditionAjaxHandler.
  */
 class GlobalGatesAjaxHandler {
 
@@ -24,9 +25,7 @@ class GlobalGatesAjaxHandler {
 	 * Evaluates every registered global gate for the current visitor.
 	 */
 	public function handle_request(): void {
-		if ( ! check_ajax_referer( UserRoleConditionAjaxHandler::NONCE_ACTION, '_ajax_nonce', false ) ) {
-			wp_send_json_error( [ 'message' => 'Nonce verification failed.' ], 403 );
-		}
+		nocache_headers();
 
 		/**
 		 * Filter through which individual global gates block the current visitor.

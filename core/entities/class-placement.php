@@ -141,7 +141,7 @@ class Placement extends Entity {
 		$this->frontend_config_data['raw_items']           = $this->outputs_raw_items();
 		$this->frontend_config_data['placement_type']      = $this->get_type();
 		// One per page (header code, bars, overlays): a copy inside content loaded later is ignored.
-		$this->frontend_config_data['page_scoped']         = in_array( $this->get_type(), [ 'header', 'footer', 'ad_bar', 'popup', 'background', 'interstitial' ], true );
+		$this->frontend_config_data['page_scoped']         = in_array( $this->get_type(), [ 'header', 'footer', 'ad_bar', 'popup', 'background' ], true );
 		$this->frontend_config_data['ad_label_enabled']    = (bool) Settings::get_setting( 'ad_label', false );
 		$this->frontend_config_data['ad_label_text']       = Settings::get_setting( 'ad_label_text' ) ?? __( 'Advertisement', 'adpresso' );
 		$this->frontend_config_data['ad_label_allow_html'] = (bool) Settings::get_setting( 'ad_label_allow_html', false );

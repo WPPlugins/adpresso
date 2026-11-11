@@ -17,6 +17,8 @@ class Pro_Feature_Availability_Debug {
 
 	private const TRANSIENT_KEY = 'adpresso_pro_feature_gap_scan';
 
+	private const SLUG = 'adpresso-pro-features-unavailable';
+
 	/**
 	 * @return void
 	 */
@@ -28,8 +30,10 @@ class Pro_Feature_Availability_Debug {
 	 * @return void
 	 */
 	public function maybe_register_notice(): void {
+		// The notice is persistent: it has to go once Pro runs again or nothing is affected any more.
 		if ( Util::is_pro_active() ) {
 			delete_transient( self::TRANSIENT_KEY );
+			Notification_Center::get()->resolve( self::SLUG );
 			return;
 		}
 
@@ -40,11 +44,12 @@ class Pro_Feature_Availability_Debug {
 		}
 
 		if ( empty( $gap['condition_count'] ) && empty( $gap['placement_count'] ) ) {
+			Notification_Center::get()->resolve( self::SLUG );
 			return;
 		}
 
 		NotificationManager::get()->register(
-			'adpresso-pro-features-unavailable',
+			self::SLUG,
 			$this->build_message( $gap ),
 			[
 				'type'        => 'warning',

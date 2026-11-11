@@ -10,7 +10,7 @@ const ButtonGroupField = ( {field, value, onChange} ) => {
 	const isValueEmpty = value === undefined || value === null || value === '';
 	useEffect( () => {
 		if ( isValueEmpty && field.default !== undefined ) {
-			onChange( field.id, field.default );
+			onChange( field.id, field.default, {silent: true} );
 		}
 	}, [isValueEmpty, field.default, field.id, onChange] );
 

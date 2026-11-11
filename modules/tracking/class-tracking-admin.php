@@ -4,7 +4,6 @@ namespace AdPresso\Modules\Tracking;
 
 use AdPresso\Constants;
 use AdPresso\Core\Assets;
-use AdPresso\Core\FrontendAssetOptimizer;
 use AdPresso\Frontend\FrontendHooks;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
@@ -65,7 +64,8 @@ class TrackingAdmin {
 		$controller = new TrackingController();
 		$controller->hooks();
 
-		add_action( 'wp_enqueue_scripts', [ $this, 'register_frontend_scripts' ] );
+		// Through the Assets catalogue, so the Asset Masking module can mask them like every other frontend script.
+		add_action( 'adpresso_register_assets', [ $this, 'register_frontend_scripts' ] );
 		// wp_footer:5 - after the_content (shortcode/block ads have rendered) and before Runtime::localize_frontend_data() at wp_footer:18.
 		add_action( 'wp_footer', [ $this, 'enqueue_frontend_scripts' ], 5 );
 		add_filter( 'adpresso_script_dependencies', [ $this, 'add_tracking_dependency' ], 10, 2 );
@@ -191,24 +191,20 @@ class TrackingAdmin {
 	/**
 	 * Registers the tracking scripts. Enqueue is deferred and conditional.
 	 *
+	 * @param Assets|null $assets Asset catalogue (hooked on adpresso_register_assets), default the singleton.
+	 *
 	 * @return void
 	 */
-	public function register_frontend_scripts(): void {
-		wp_register_script(
-			'adpresso-tracking',
-			FrontendAssetOptimizer::url( 'modules/tracking/assets/js/tracking.js' ),
-			[ 'adpresso-core-events', 'adpresso-core-utils' ],
-			ADPRESSO_VERSION,
-			true
-		);
+	public function register_frontend_scripts( ?Assets $assets = null ): void {
+		$assets = $assets ?? Assets::get();
+		$assets->register_script( 'tracking', 'modules/tracking/assets/js/tracking.js', [ 'adpresso-core-events', 'adpresso-core-utils' ], true );
+		$assets->register_script( 'tracking-impressions', 'modules/tracking/assets/js/impression-tracker.js', [ 'adpresso-tracking', 'adpresso-core-events' ], true );
 
-		wp_register_script(
-			'adpresso-tracking-impressions',
-			FrontendAssetOptimizer::url( 'modules/tracking/assets/js/impression-tracker.js' ),
-			[ 'adpresso-tracking', 'adpresso-core-events' ],
-			ADPRESSO_VERSION,
-			true
-		);
+		if ( Util::is_pro_active() ) {
+			$assets->register_script( 'tracking-pro', 'pro/core/tracking/assets/js/impression-tracker-pro.js', [ 'adpresso-tracking' ], true );
+			$assets->register_script( 'tracking-fallbacks', 'pro/core/tracking/assets/js/fallback-tracker.js', [ 'adpresso-tracking' ], true );
+			$assets->register_script( 'tracking-external', 'pro/core/tracking/assets/js/external-tracking.js', [ 'adpresso-tracking' ], true );
+		}
 	}
 
 	/**
@@ -242,11 +238,17 @@ class TrackingAdmin {
 
 			if ( ! empty( $external_settings['external'] ) ) {
 
+				// Matomo uses the site's own tracker (_paq); URL and site ID only when AdPresso should load it.
+				if ( ! empty( $external_settings['matomo'] ) ) {
+					$external_tracking_config['matomo'] = [
+						'url'     => esc_url_raw( (string) Settings::get_setting( 'matomo_url', '' ) ),
+						'site_id' => absint( Settings::get_setting( 'matomo_site_id', 0 ) ),
+					];
+				}
+
 				// Mapping: Provider-Key => Settings-Key in the database.
 				$providers = [
 					'google_analytics' => 'analytics_ids',
-					'matomo'           => 'matomo_ids',
-					'clarity'          => 'clarity_ids',
 				];
 
 				foreach ( $providers as $provider_key => $setting_key ) {
@@ -281,31 +283,24 @@ class TrackingAdmin {
 		wp_enqueue_script( 'adpresso-tracking-impressions' );
 
 		if ( $active_view ) {
-			wp_enqueue_script(
-				'adpresso-tracking-pro',
-				FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/impression-tracker-pro.js' ),
-				[ 'adpresso-tracking' ],
-				ADPRESSO_VERSION,
-				true
-			);
+			wp_enqueue_script( 'adpresso-tracking-pro' );
+		}
+
+		if ( $is_premium ) {
+			// Fallback counters of the statistics: which fallback stood in, per placement and reason.
+			wp_enqueue_script( 'adpresso-tracking-fallbacks' );
 		}
 
 		$privacy_active = ModuleManager::is_active( 'privacy' );
 
 		if ( ! empty( $external_tracking_config ) ) {
-			$external_deps = [ 'adpresso-tracking' ];
 			// With the Privacy module on, external providers wait for consent: load the manager also on pages with only SSR ads.
-			if ( $privacy_active && wp_script_is( 'adpresso-privacy', 'registered' ) ) {
-				$external_deps[] = 'adpresso-privacy';
+			$external = wp_scripts()->query( 'adpresso-tracking-external' );
+			if ( $external && $privacy_active && wp_script_is( 'adpresso-privacy', 'registered' ) && ! in_array( 'adpresso-privacy', $external->deps, true ) ) {
+				$external->deps[] = 'adpresso-privacy';
 			}
 
-			wp_enqueue_script(
-				'adpresso-tracking-external',
-				FrontendAssetOptimizer::url( 'pro/core/tracking/assets/js/external-tracking.js' ),
-				$external_deps,
-				ADPRESSO_VERSION,
-				true
-			);
+			wp_enqueue_script( 'adpresso-tracking-external' );
 		}
 
 		$tracking_config = [
@@ -389,7 +384,7 @@ class TrackingAdmin {
 			'isPro'       => Util::is_pro_active(),
 			'pricingUrl'  => adpresso_fs()->get_upgrade_url(),
 			'upgradeUrl'  => admin_url( 'admin.php?page=adpresso-pricing' ),
-			'settingsUrl' => admin_url( 'admin.php?page=adpresso' ),
+			'settingsUrl' => Util::get_settings_url( 'tracking' ),
 		];
 
 		wp_localize_script( $script_handle, 'adpressoAnalyticsData', $localise_array );

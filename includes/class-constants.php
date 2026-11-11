@@ -63,6 +63,11 @@ class Constants {
 	public const ADPRESSO_SLUG = 'adpresso';
 
 	/**
+	 * Menu slug of the settings page (the main slug is the dashboard).
+	 */
+	public const SETTINGS_SLUG = 'adpresso-settings';
+
+	/**
 	 * The slug for the HTML5 ad type file system directory.
 	 */
 	public const HTML5_DIR = 'adpresso-html5';

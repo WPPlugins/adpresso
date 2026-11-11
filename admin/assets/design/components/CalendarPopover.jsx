@@ -7,7 +7,7 @@ import './CalendarPopover.scss';
 import PreIcon from '../icons/PreIcon';
 import BackIcon from '../icons/BackIcon';
 
-const CalendarPopover = ( {currentSelection, onSelect, onApply} ) => {
+const CalendarPopover = ( {currentSelection, onSelect, onApply, month, onMonthChange} ) => {
 	let footer = <p>Please pick the first day.</p>;
 	if ( currentSelection?.from ) {
 		if ( !currentSelection.to ) {
@@ -34,6 +34,7 @@ const CalendarPopover = ( {currentSelection, onSelect, onApply} ) => {
 				startMonth={new Date( 2015, 0 )}
 				endMonth={new Date( 2035, 11 )}
 				pagedNavigation
+				{...( month ? {month, onMonthChange} : {} )}
 				classNames={{
 					button_previous: 'rdp-button_previous adpresso-color-secondary adpresso-square-btn',
 					button_next:     'rdp-button_next adpresso-color-secondary adpresso-square-btn',

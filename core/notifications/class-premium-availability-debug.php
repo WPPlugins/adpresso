@@ -114,6 +114,22 @@ class Premium_Availability_Debug {
 	}
 
 	/**
+	 * True while Pro features are off only because the activated license has expired.
+	 *
+	 * @return bool
+	 */
+	public function has_expired_license(): bool {
+		// pro-gate: license-diagnostics.
+		if ( adpresso_fs()->can_use_premium_code() || ! adpresso_fs()->is_registered() ) {
+			return false;
+		}
+		// pro-gate: license-diagnostics.
+		$license = adpresso_fs()->_get_license();
+
+		return is_object( $license ) && method_exists( $license, 'is_expired' ) && $license->is_expired();
+	}
+
+	/**
 	 * True if the Pro plugin is genuinely running here, but no seat from the
 	 * account's license has been activated for this site yet.
 	 *

@@ -96,6 +96,17 @@ class FieldRenderer {
 	}
 
 	/**
+	 * Whether the stored settings hide this field via its depends_on.
+	 *
+	 * @param array $field The field config with its depends_on.
+	 *
+	 * @return bool
+	 */
+	public static function is_hidden_by_dependency( array $field ): bool {
+		return isset( $field['depends_on'] ) && is_array( $field['depends_on'] ) && self::check_dependency( $field ) !== [];
+	}
+
+	/**
 	 * Checks if a field is visible based on its dependencies.
 	 *
 	 * @param array $field

@@ -377,7 +377,8 @@ class AdPipelineProcessor {
 			// render_ssr() only exists on Ad/Group, not the base Entity type
 			if ( $fallback_entity instanceof Ad || $fallback_entity instanceof Group ) {
 				RuntimeDebugger::add_server_error_log_entry( "[P#{$placement_id}]: Primary item produced no output. Attempting Fallback Ad #{$fallback_entity->get_id()}." );
-				$inner_ssr_content = $fallback_entity->render_ssr( $render_context );
+				// Marks the ads as a fallback (FrontendAttributes), so the SSR scan of tracking.js can count it.
+				$inner_ssr_content = $fallback_entity->render_ssr( array_merge( $render_context, [ 'fallback' => 'general' ] ) );
 
 				if ( ! empty( $inner_ssr_content ) ) {
 					$rendered_entity = $fallback_entity;

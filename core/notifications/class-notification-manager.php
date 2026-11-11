@@ -3,6 +3,7 @@
 namespace AdPresso\Notifications;
 
 use AdPresso\Constants;
+use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Util;
 use AdPresso\RuntimeDebugger;
@@ -23,6 +24,13 @@ class NotificationManager {
 
 	// Save the persistent DB notices that should be displayed as WP admin notices.
 	protected array $wp_notices = [];
+
+	/**
+	 * Hook suffix of the Notifications page (add_submenu_page()).
+	 *
+	 * @var string
+	 */
+	protected string $page_hook = '';
 
 	/**
 	 * Singleton constructor.
@@ -46,7 +54,6 @@ class NotificationManager {
 		add_action( 'admin_bar_menu', [ $this, 'render_admin_bar_notices' ], 100 );
 		add_action( 'admin_enqueue_scripts', [ $this, 'enqueue_assets' ] );
 		add_action( 'admin_menu', [ $this, 'register_menu_page' ], PHP_INT_MAX - 1 );
-		add_action( 'wp_ajax_adpresso_dismiss_notification', [ $this, 'ajax_dismiss_notification' ] );
 	}
 
 	/**
@@ -68,7 +75,8 @@ class NotificationManager {
 			'link'        => null,
 			'dismissible' => true,
 			'context'     => 'adpresso', // 'all', 'adpresso', 'page_slug'
-			'user_id'     => get_current_user_id(),
+			// A notice describes the site, so it is global unless a caller addresses one user; dismissals are per user.
+			'user_id'     => null,
 		];
 		$data     = wp_parse_args( $args, $defaults );
 
@@ -106,8 +114,18 @@ class NotificationManager {
 		}
 
 		$current_screen = get_current_screen();
+		// The Notifications page lists every notice itself.
+		if ( $current_screen && '' !== $this->page_hook && $this->page_hook === $current_screen->id ) {
+			return;
+		}
+		// The dashboard lists its notices itself.
+		$is_dashboard = $current_screen && 'toplevel_page_' . Constants::ADPRESSO_SLUG === $current_screen->id;
 
 		foreach ( $all_wp_notices as $notice ) {
+			if ( $is_dashboard && 'dashboard' === $notice->location ) {
+				continue;
+			}
+
 			// Check the context.
 			$show_on_this_page = false;
 			if ( $notice->context === 'all' ) {
@@ -134,11 +152,10 @@ class NotificationManager {
 				esc_attr( $notice->slug ),
 				wp_kses_post( $notice->message ),
 				$notice->dismissible ? sprintf(
-					'<button type="button" class="notice-dismiss adpresso-dismiss-button" data-slug="%s" data-nonce="%s">
+					'<button type="button" class="notice-dismiss adpresso-dismiss-button" data-slug="%s">
                         <span class="screen-reader-text">%s</span>
                     </button>',
 					esc_attr( $notice->slug ),
-					esc_attr( wp_create_nonce( 'adpresso-dismiss-' . $notice->slug ) ),
 					esc_html__( 'Dismiss this notice', 'adpresso' )
 				) : ''
 			);
@@ -146,7 +163,7 @@ class NotificationManager {
 	}
 
 	/**
-	 * Enqueue the JS for the reactive flyouts AND the dismiss handler.
+	 * Enqueue the JS for the reactive flyouts and the dismiss handler (REST, via apiFetch).
 	 *
 	 * @param string $hook_suffix
 	 *
@@ -182,35 +199,23 @@ class NotificationManager {
 			return;
 		}
 
+		// The Notifications page carries the AdPresso header like the other admin pages.
+		if ( '' !== $this->page_hook && $hook_suffix === $this->page_hook ) {
+			Assets::get()->enqueue_script( 'header' );
+			Assets::get()->enqueue_style( 'header' );
+			wp_set_script_translations( 'adpresso-header', 'adpresso' );
+		}
+
 		$handle = 'adpresso-notifications';
 		wp_enqueue_script(
 			$handle,
 			ADPRESSO_BASE_URL . 'admin/assets/src/notifications.js',
-			[ 'adpresso-core-events', 'wp-a11y' ], ADPRESSO_VERSION, true
+			[ 'adpresso-core-events', 'wp-a11y', 'wp-api-fetch' ],
+			ADPRESSO_VERSION,
+			true
 		);
 
 		wp_localize_script( $handle, 'adpressoInitialNotices', $this->reactive_notices );
-		// Give the data for the AJAX dismiss handler.
-		wp_localize_script( $handle, 'adpressoNoticeConfig', [
-			'ajax_url' => admin_url( 'admin-ajax.php' ),
-			'action'   => 'adpresso_dismiss_notification',
-		] );
-	}
-
-	/**
-	 * AJAX callback to dismiss a persistent notice.
-	 */
-	public function ajax_dismiss_notification(): void {
-		$slug  = Params::post()->getKey( 'slug' );
-		$nonce = Params::post()->getString( 'nonce' );
-
-		if ( ! $slug || ! wp_verify_nonce( $nonce, 'adpresso-dismiss-' . $slug ) ) {
-			wp_send_json_error( 'Security check failed.' );
-		}
-
-		Notification_Center::get()->dismiss( $slug, get_current_user_id(), '9999-12-31 23:59:59' );
-
-		wp_send_json_success( 'Notice dismissed.' );
 	}
 
 	/**
@@ -256,7 +261,7 @@ class NotificationManager {
 	 * Register the admin page for the notification dashboard.
 	 */
 	public function register_menu_page(): void {
-		add_submenu_page(
+		$this->page_hook = (string) add_submenu_page(
 			Constants::ADPRESSO_SLUG,
 			__( 'Notifications', 'adpresso' ),
 			__( 'Notifications', 'adpresso' ),
@@ -273,52 +278,49 @@ class NotificationManager {
 	public function render_dashboard_page(): void {
 		$all_notices = Notification_Center::get()->get_dashboard_notifications();
 
-		echo '<div class="wrap adpresso-notification-center">';
-		echo '<h1>' . esc_html__( 'AdPresso Notification Center', 'adpresso' ) . '</h1>';
-
+		echo '<div class="adpresso-app-container" data-logo-url="' . esc_url( ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg' ) . '"></div>';
+		echo '<div class="adpresso-container-wrap wrap adpresso-notification-center"><h2 class="hidden">AdPresso</h2>';
+		// Not an h1/h2: WP moves admin notices after the first .wrap h1/h2 (the hidden h2 stays that anchor).
+		printf( '<div class="screen-reader-text" role="heading" aria-level="1">%s</div>', esc_html__( 'AdPresso Notifications', 'adpresso' ) );
+		?>
+		<nav class="adpresso-tab-navigation adpresso-settings-nav">
+			<div class="adpresso-tab-item adpresso-settings-heading">
+				<span class="adpresso-tab-label"><?php esc_html_e( 'Notifications', 'adpresso' ); ?></span>
+				<span class="adpresso-tab-count adpresso-pill"><?php echo esc_html( number_format_i18n( count( $all_notices ) ) ); ?></span>
+			</div>
+		</nav>
+		<?php
 		if ( empty( $all_notices ) ) {
-			echo '<p>' . esc_html__( 'You have no active notifications. All clear!', 'adpresso' ) . '</p>';
+			echo '<p class="adpresso-notification-center__empty">' . esc_html__( 'You have no active notifications. All clear!', 'adpresso' ) . '</p>';
 			echo '</div>';
 			return;
 		}
 
+		$types = [
+			'info'    => [ 'dashicons-info-outline', __( 'Info', 'adpresso' ) ],
+			'success' => [ 'dashicons-yes-alt', __( 'Success', 'adpresso' ) ],
+			'warning' => [ 'dashicons-warning', __( 'Warning', 'adpresso' ) ],
+			'error'   => [ 'dashicons-dismiss', __( 'Error', 'adpresso' ) ],
+		];
 		?>
-		<table class="wp-list-table widefat striped adpresso-notifications-table">
+		<table class="adpresso-data-table adpresso-notifications-table">
 			<thead>
 			<tr>
-				<th scope="col" class="adpresso-col-type"><?php esc_html_e( 'Type', 'adpresso' ); ?></th>
+				<th scope="col" class="adpresso-col-type"><span class="screen-reader-text"><?php esc_html_e( 'Type', 'adpresso' ); ?></span></th>
 				<th scope="col"><?php esc_html_e( 'Message', 'adpresso' ); ?></th>
 				<th scope="col" class="adpresso-col-date"><?php esc_html_e( 'Date', 'adpresso' ); ?></th>
-				<th scope="col" class="adpresso-col-actions"><?php esc_html_e( 'Actions', 'adpresso' ); ?></th>
+				<th scope="col" class="adpresso-col-actions"><span class="screen-reader-text"><?php esc_html_e( 'Actions', 'adpresso' ); ?></span></th>
 			</tr>
 			</thead>
 			<tbody>
 			<?php foreach ( $all_notices as $notice ) : ?>
 				<?php
-				$icon_class = 'dashicons-info-outline';
-				$type_class = 'is-info';
-				$type_label = __( 'Info', 'adpresso' );
-				switch ( $notice->type ) {
-					case 'success':
-						$icon_class = 'dashicons-yes-alt';
-						$type_class = 'is-success';
-						$type_label = __( 'Success', 'adpresso' );
-						break;
-					case 'warning':
-						$icon_class = 'dashicons-warning';
-						$type_class = 'is-warning';
-						$type_label = __( 'Warning', 'adpresso' );
-						break;
-					case 'error':
-						$icon_class = 'dashicons-dismiss';
-						$type_class = 'is-error';
-						$type_label = __( 'Error', 'adpresso' );
-						break;
-				}
+				$type                        = isset( $types[ $notice->type ] ) ? $notice->type : 'info';
+				[ $icon_class, $type_label ] = $types[ $type ];
 				?>
 				<tr class="adpresso-notice-row" data-slug="<?php echo esc_attr( $notice->slug ); ?>">
-					<td class="adpresso-col-type <?php echo esc_attr( $type_class ); ?>">
-						<span class="dashicons <?php echo esc_attr( $icon_class ); ?>" title="<?php echo esc_attr( $notice->type ); ?>" aria-hidden="true"></span>
+					<td class="adpresso-col-type is-<?php echo esc_attr( $type ); ?>">
+						<span class="dashicons <?php echo esc_attr( $icon_class ); ?>" aria-hidden="true"></span>
 						<span class="screen-reader-text"><?php echo esc_html( $type_label ); ?></span>
 					</td>
 					<td class="adpresso-col-message">
@@ -334,9 +336,8 @@ class NotificationManager {
 						<?php if ( $notice->dismissible ) : ?>
 							<button
 								type="button"
-								class="adpresso-btn-link adpresso-dismiss-button"
+								class="adpresso-btn adpresso-btn-action adpresso-color-inactive adpresso-dismiss-button"
 								data-slug="<?php echo esc_attr( $notice->slug ); ?>"
-								data-nonce="<?php echo esc_attr( wp_create_nonce( 'adpresso-dismiss-' . $notice->slug ) ); ?>"
 							>
 								<?php esc_html_e( 'Dismiss', 'adpresso' ); ?>
 							</button>

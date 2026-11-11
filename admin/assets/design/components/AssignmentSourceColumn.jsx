@@ -1,10 +1,13 @@
-import {__, sprintf} from '@wordpress/i18n';
+import {__, _n, sprintf} from '@wordpress/i18n';
 import './AssignmentSourceColumn.scss';
 import EditableLinkedItem from './EditableLinkItem';
 import TextInput from './TextInput';
 import Checkbox from './Checkbox';
 
-const SourceColumn = ( {adId, groups, activeContext, onContextChange, assignments, onAssignmentChange, onSearchChange, searchQuery} ) => {
+/* translators: %d: number of placements */
+const assignedTo = ( count ) => sprintf( _n( 'Assigned to %d placement', 'Assigned to %d placements', count, 'adpresso' ), count );
+
+const SourceColumn = ( {adId, adImage, groups, activeContext, onContextChange, assignments, onAssignmentChange, onSearchChange, searchQuery} ) => {
 
 	const isSingularActive = activeContext?.type === 'singular';
 
@@ -13,15 +16,20 @@ const SourceColumn = ( {adId, groups, activeContext, onContextChange, assignment
 			{/* Section: Ungrouped */}
 			<div className="adpresso-assignment__section adpresso-assignment__section--ungrouped">
 				<div className={`adpresso-card adpresso-card--context ${isSingularActive ? 'is-active' : ''}`}>
+					{adImage && (
+						<span
+							className="adpresso-card__type-image"
+							aria-hidden="true"
+							dangerouslySetInnerHTML={{__html: adImage}}
+						/>
+					)}
 					<button
 						type="button"
 						className="adpresso-card__main-clickable"
 						onClick={() => onContextChange( {type: 'singular', id: adId} )}
 					>
 						<span className="adpresso-card__title">{__( 'Singular ad', 'adpresso' )}</span>
-						<span className="adpresso-card__meta">
-					  		{sprintf( __( 'Assigned to %d placements', 'adpresso' ), assignments.placementIds.length )}
-						</span>
+						<span className="adpresso-card__meta">{assignedTo( assignments.placementIds.length )}</span>
 					</button>
 					<div className="adpresso-card__actions">
 						<span className="adpresso-card__chevron dashicons dashicons-arrow-right-alt2" aria-hidden="true"/>
@@ -80,15 +88,16 @@ const SourceColumn = ( {adId, groups, activeContext, onContextChange, assignment
 										dangerouslySetInnerHTML={{__html: group.image}}
 									/>
 
-									<button
-										type="button"
-										className="adpresso-card__main-clickable"
-										onClick={() => onContextChange( {type: 'group', id: group.id} )}
-									>
-										<span className="adpresso-card__title">{group.title}</span>
-										<span className="adpresso-card__meta">
-                  {sprintf( __( 'Assigned to %d placements', 'adpresso' ), group.placement_count || 0 )}
-                </span>
+									<div className="adpresso-card__body">
+										<button
+											type="button"
+											className="adpresso-card__main-clickable"
+											onClick={() => onContextChange( {type: 'group', id: group.id} )}
+										>
+											<span className="adpresso-card__title">{group.title}</span>
+											<span className="adpresso-card__meta">{assignedTo( group.placement_count || 0 )}</span>
+										</button>
+										{/* Outside the button: a link inside a button is invalid and would also select the group. */}
 										<div className="adpresso-card__notice" role="note">
 											<span className="dashicons dashicons-info" aria-hidden="true"></span>
 											<EditableLinkedItem
@@ -99,9 +108,9 @@ const SourceColumn = ( {adId, groups, activeContext, onContextChange, assignment
 												element="link"
 											/>
 										</div>
-									</button>
+									</div>
 
-									<div className="adpresso-card__actions">
+									<div className="adpresso-card__actions" onClick={() => onContextChange( {type: 'group', id: group.id} )}>
 										<span className="adpresso-card__chevron dashicons dashicons-arrow-right-alt2" aria-hidden="true"/>
 									</div>
 								</div>
@@ -110,11 +119,6 @@ const SourceColumn = ( {adId, groups, activeContext, onContextChange, assignment
 					</div>
 				</div>
 
-				<footer className="adpresso-assignment__section-footer">
-					{/*<button type="button" className="adpresso-btn adpresso-color-primary adpresso-btn-action">*/}
-					{/*	+ {__( 'Create ad group', 'adpresso' )}*/}
-					{/*</button>*/}
-				</footer>
 			</div>
 		</section>
 	);

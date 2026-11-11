@@ -148,12 +148,7 @@ class Html5 implements AdTypeInterface {
 		$ad_folder = $base_dir . '/' . Constants::HTML5_DIR . '/' . $lastDirectory;
 
 		if ( empty( $ad_folder ) || ! is_dir( $ad_folder ) ) {
-			Notification_Center::get()->register( [
-				'slug'     => 'adpresso-html5-folder-error',
-				'message'  => 'Couldn`t find HTML5 directory',
-				'location' => 'admin_bar',
-				'context'  => 'adpresso-notifications',
-			] );
+			self::notify_missing( $ad, 'folder' );
 			RuntimeDebugger::add_server_error_log_entry( 'HTML5 ad directory for ad ' . $ad->get_id() . ' not found: ' . $ad_folder );
 			return '';
 		}
@@ -183,16 +178,41 @@ class Html5 implements AdTypeInterface {
 
 		// The folder is local under uploads, so check the file itself instead of an HTTP request per render.
 		if ( $index_path === '' || ! is_readable( $index_path ) ) {
-			Notification_Center::get()->register( [
-				'slug'     => 'adpresso-html5-file-error',
-				'message'  => 'Couldn`t find HTML5 index html file',
-				'location' => 'admin_bar',
-				'context'  => 'adpresso-notifications',
-			] );
+			self::notify_missing( $ad, 'file' );
 			return '';
 		}
 
 		return $index_url;
+	}
+
+	/**
+	 * Tells the admin which HTML5 ad lost its upload, one notice per ad.
+	 *
+	 * @param Ad     $ad   The ad.
+	 * @param string $what 'folder' or 'file'.
+	 *
+	 * @return void
+	 */
+	private static function notify_missing( Ad $ad, string $what ): void {
+		$link    = sprintf(
+			'<a href="%s">%s</a>',
+			esc_url( Util::get_entity_edit_url( 'ads', $ad->get_id(), 'ads' ) ),
+			esc_html( '' !== $ad->get_title() ? $ad->get_title() : '#' . $ad->get_id() )
+		);
+		$message = 'folder' === $what
+			/* translators: %s: the ad's title, linked to its edit screen */
+			? __( 'HTML5 ad %s: its uploaded folder is missing. Upload the ZIP file again.', 'adpresso' )
+			/* translators: %s: the ad's title, linked to its edit screen */
+			: __( 'HTML5 ad %s: no index.html in its uploaded folder. Upload a ZIP file with an index.html again.', 'adpresso' );
+
+		Notification_Center::get()->register(
+			[
+				'slug'     => 'adpresso-html5-' . $what . '-error-' . $ad->get_id(),
+				'message'  => sprintf( $message, $link ),
+				'location' => 'admin_bar',
+				'context'  => 'adpresso-notifications',
+			]
+		);
 	}
 
 	/**

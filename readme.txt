@@ -3,7 +3,7 @@ Contributors: adpresso, stephde123, schmidt25
 Tags: ads, banner, adsense, affiliate, ad manager, amazon, click fraud protection, lazy loading, tracking, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.7.0
+Stable tag: 1.8.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -63,6 +63,7 @@ AdPresso supports Google AdSense ads with [dedicated AdSense features](https://w
 * Verify your website with Google AdSense
 * Easily integrate Google Auto Ads
 * Add the required entry to your ads.txt file automatically
+* Check whether Google actually delivers AdSense ads on your site
 
 **Targeting**
 Target your ads with precision to control who sees what, when, and where. AdPresso allows you to deliver ads to specific user segments while simultaneously defining the exact content where they should appear.
@@ -78,6 +79,7 @@ Monitor impressions, clicks, and CTR directly inside WordPress. Analyze your ad 
 * Analyze performance segmented by specific placements and groups
 * Active View Tracking &#40;[Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
 * Google Analytics integration &#40;[Pro](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)&#41;
+* Matomo integration (Pro)
 
 **Privacy** 
 
@@ -94,6 +96,7 @@ AdPresso provides a migration tool to import existing ad setups from the followi
 * Advanced Ads
 
 Switching from Advanced Ads? See [how the migration works and what changes](https://wpadpresso.com/advanced-ads-alternative/?utm_source=wordpress&utm_medium=description-link&utm_campaign=advanced-ads-alternative&utm_content=description).
+Existing Advanced Ads blocks keep working and can be converted in bulk.
 
 **AdPresso Pro**
 
@@ -101,10 +104,10 @@ The free AdPresso plugin is a complete toolkit for monetizing any website. But A
 
 [Click here to purchase the best premium WordPress ad management plugin now!](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)
 
-* Advanced placements and layouts (e.g., ad grids, [ad refresh](https://wpadpresso.com/docs/ad-refresh/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-refresh&utm_content=description), background ads, floating ads, page peel banners)
+* Advanced placements and layouts (e.g., popups with exit-intent, ad grids, [ad refresh](https://wpadpresso.com/docs/ad-refresh/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-refresh&utm_content=description), background ads, floating ads, page peel banners)
 * Precision targeting (e.g., [keyword targeting](https://wpadpresso.com/docs/conditions/keywords/?utm_source=wordpress&utm_medium=description-link&utm_campaign=keyword-targeting&utm_content=description), browser width)
 * Optimization tools (e.g., [fallback ads](https://wpadpresso.com/docs/fallback-ads/?utm_source=wordpress&utm_medium=description-link&utm_campaign=fallback-ads&utm_content=description), [lazy loading](https://wpadpresso.com/docs/lazy-loading/?utm_source=wordpress&utm_medium=description-link&utm_campaign=lazy-loading&utm_content=description), ad blocker features, [link masking](https://wpadpresso.com/docs/link-masking?utm_source=wordpress&utm_medium=description-link&utm_campaign=link-masking&utm_content=description))
-* Advanced tracking (active view tracking & Google Analytics)
+* Advanced tracking (active view tracking, Google Analytics & Matomo)
 * Advanced [scheduling options](https://wpadpresso.com/docs/scheduling-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=scheduling&utm_content=modal) (e.g., days of the week/hours)
 
 == Installation ==
@@ -149,16 +152,40 @@ Yes. Ads that depend on the visitor, for example on the device or on cookie cons
 = Does AdPresso work with my cookie consent plugin? =
 Yes. AdPresso reads consent from CMPs that use the IAB TCF and from popular consent plugins such as Borlabs Cookie, Complianz, Real Cookie Banner, Cookiebot, CookieYes and DSGVO Pixelmate. If your tool stores its decision in a cookie, you can enter the cookie name and value instead. Ads that need consent load only after the visitor has given it.
 
+= Why are my AdSense ads not showing? =
+AdPresso checks whether Google actually delivers AdSense ads on your site and counts filled and empty slots per day. If Google leaves a slot empty or an ad blocker stops the ad, AdPresso Pro can show a fallback ad instead.
+  
+= How do I create a popup ad in WordPress? =
+With AdPresso Pro, create a Popup placement and choose when it opens: after a delay, after scrolling, at the end of a post or on exit intent. You can also show it as an interstitial when visitors click an internal link.
+
 == Screenshots ==
 
 1. Track ad impressions, clicks and CTR inside WordPress and analyze them by ad, group or placement. Active view rates and Google Analytics with Pro.
 2. Manage complex setups with many ads efficiently thanks to intuitive workflows and a scalable interface.
 3. Choose between 4 different ad types, including AdSense, affiliate banners, HTML5, or dummy ads for testing.
 4. Target ads by content, device and more, and schedule them with start and end dates. Keyword, referrer and user role targeting with Pro.
-5. Insert ads automatically, for example between paragraphs, before or after the content, or in the header and footer. Background, sticky and post list placements with Pro.
+5. Insert ads automatically, for example between paragraphs, before or after the content, or in the header and footer. Popup, background, sticky and post list placements with Pro.
 
 
 == Changelog ==
+
+= 1.8.0 =
+- Feature: add Popup placement with delay, scroll, exit-intent and interstitial triggers (Pro)
+- Feature: add ad blocker fallback for blocked or empty ads, with statistics per placement (Pro)
+- Feature: add Matomo tracking for impressions and clicks (Pro)
+- Feature: add Browser Width, Cookie, Logged-in Visitor and Ad Blocker conditions (Pro)
+- Feature: check whether AdSense ads are actually delivered
+- Improvement: keep Advanced Ads blocks working after migration and convert them in bulk
+- Improvement: add margin, size and CSS class settings to block and shortcode builder
+- Improvement: show system notices once and let each user dismiss them
+- Improvement: improve ad blocker detection with current filter lists
+- Fix: include tracking scripts and ad blocker counter in Asset Masking
+- Fix: evaluate content conditions correctly on list pages
+- Fix: prevent left and right block positions from floating
+- Fix: restore ad blocker counter statistics
+- Fix: hide edit links for ads users cannot edit
+- Fix: prevent database errors during plugin updates
+- Fix: resolve layout issues in settings, edit window and shortcode builder
 
 = 1.7.0 =
 - Feature: show ads in infinite scroll and "load more" content

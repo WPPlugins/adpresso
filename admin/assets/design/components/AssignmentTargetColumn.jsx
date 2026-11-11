@@ -64,10 +64,11 @@ const PlacementCard = ( {placement, isAssigned, onAssignmentChange, activeContex
 							>
 								{__( 'Replace assigned item', 'adpresso' )}
 							</a>
+							<span className="adpresso-card__notice-separator" aria-hidden="true">|</span>
 						</>
 					)}
 					<EditableLinkedItem
-						label={__( '', 'adpresso' )}
+						label=""
 						buttonText={__( 'Edit', 'adpresso' )}
 						entityType="placements"
 						entityId={placement.id}
@@ -170,11 +171,6 @@ const TargetColumn = ( {placements, activeContext, assignments, onAssignmentChan
 								) )}
 							</div>
 						</div>
-						<footer className="adpresso-assignment__section-footer">
-							{/*<button type="button" className="adpresso-btn adpresso-color-primary adpresso-btn-action">*/}
-							{/*	+ {__( 'Create placement', 'adpresso' )}*/}
-							{/*</button>*/}
-						</footer>
 					</>
 				)}
 			</div>

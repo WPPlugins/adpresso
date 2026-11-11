@@ -50,6 +50,7 @@ use AdPresso\Core\Rest\FilterOptionsController;
 use AdPresso\Core\Rest\GeneralController;
 use AdPresso\Core\Rest\GroupController;
 use AdPresso\Core\Rest\PlacementController;
+use AdPresso\Core\Tools\Importers\A2BlockTakeover;
 use AdPresso\Core\Tools\Importers\A2ShortcodeTakeover;
 use AdPresso\Core\Tools\ImportExportManager;
 use AdPresso\Fields\AdFieldRegistry;
@@ -69,6 +70,7 @@ use AdPresso\Notifications\Environments_Debug;
 use AdPresso\Notifications\JsRendering_Debug;
 use AdPresso\Notifications\Migration_Debug;
 use AdPresso\Notifications\Modules_Debug;
+use AdPresso\Notifications\NotificationController;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Notifications\Premium_Availability_Debug;
 use AdPresso\Notifications\Pro_Feature_Availability_Debug;
@@ -169,6 +171,7 @@ class Plugin {
 		// Frontend rendering logic
 		$this->hook( Injector::class, true );
 		$this->hook( A2ShortcodeTakeover::class );
+		$this->hook( A2BlockTakeover::class );
 
 		do_action( 'adpresso_load_integrations' );
 
@@ -371,6 +374,7 @@ class Plugin {
 			$this->hook( FilterOptionsController::class );
 			$this->hook( BulkActionsController::class );
 			$this->hook( GeneralController::class );
+			$this->hook( NotificationController::class );
 			$this->hook( GlobalSearchHandler::class );
 			$this->hook( Html5ExtractController::class );
 			do_action( 'adpresso_load_rest_controllers' );

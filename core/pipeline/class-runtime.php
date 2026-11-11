@@ -2,7 +2,6 @@
 
 namespace AdPresso;
 
-use AdPresso\Admin\Ajax\UserRoleConditionAjaxHandler;
 use AdPresso\Ads\Types\Html;
 use AdPresso\Core\Assets;
 use AdPresso\Entities\Group;
@@ -605,7 +604,6 @@ class Runtime {
 		$localize_data = [
 			'frontendPrefix' => Settings::get_setting( 'frontend_prefix', Constants::DEFAULT_FRONTEND_PREFIX ),
 			'ajaxURL'        => admin_url( 'admin-ajax.php' ),
-			'conditionNonce' => wp_create_nonce( UserRoleConditionAjaxHandler::NONCE_ACTION ),
 			/**
 			 * Filter to let global gates (e.g. "Show ads for specific user roles", the Pro "Disable ads for bots" setting) announce that they're active
 			 */

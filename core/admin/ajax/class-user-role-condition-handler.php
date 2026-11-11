@@ -8,11 +8,13 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Handles the AJAX request for the User Role frontend condition.
+ *
+ * Stays on admin-ajax: the visitor is identified by the login cookie alone. A nonce would come from
+ * the (page-cached) footer of another visitor and fail; a REST request without one is anonymous.
  */
 class UserRoleConditionAjaxHandler {
 
-	public const AJAX_ACTION  = 'adpresso_check_user_role';
-	public const NONCE_ACTION = 'adpresso_check_user_role_nonce';
+	public const AJAX_ACTION = 'adpresso_check_user_role';
 
 	/**
 	 * Registers the AJAX action hook.
@@ -26,9 +28,7 @@ class UserRoleConditionAjaxHandler {
 	 * Handles the AJAX request, checks the current user's role, and returns the result.
 	 */
 	public function handle_request(): void {
-		if ( ! check_ajax_referer( self::NONCE_ACTION, '_ajax_nonce', false ) ) {
-			wp_send_json_error( [ 'message' => 'Nonce verification failed.' ], 403 );
-		}
+		nocache_headers();
 
 		$selected_roles = Params::post()->getArray( 'selected_roles', 'sanitize_key' );
 		$operator       = Params::post()->getKey( 'operator', 'is' );

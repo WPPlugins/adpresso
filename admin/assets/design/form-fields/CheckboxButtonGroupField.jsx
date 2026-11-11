@@ -17,6 +17,13 @@ const CheckboxButtonGroupField = ( {field, value, onChange} ) => {
 	const currentValues = Object.fromEntries( checkedKeys.map( k => [k, '1'] ) );
 	const optionKeys = (Array.isArray( field.options ) ? field.options : []).map( option => String( option.key || option.value ) );
 
+	// With 'min_checked', the last checked options are locked instead of the group ending up empty.
+	const minChecked = parseInt( field.min_checked, 10 ) || 0;
+	const isLocked = minChecked > 0 && checkedKeys.length <= minChecked;
+	const options = (Array.isArray( field.options ) ? field.options : []).map( option => (
+		isLocked && checkedKeys.includes( String( option.key || option.value ) ) ? {...option, disabled: true} : option
+	) );
+
 	// Option order first, then checked keys that have no option (anymore), so they are not lost.
 	const handleChange = ( newValues ) => {
 		const keys = getCheckedKeys( newValues );
@@ -32,7 +39,7 @@ const CheckboxButtonGroupField = ( {field, value, onChange} ) => {
 			premium={field.premium}
 		>
 			<CheckboxButtonGroup
-				options={field.options}
+				options={options}
 				values={currentValues}
 				onChange={handleChange}
 				name={field.id}

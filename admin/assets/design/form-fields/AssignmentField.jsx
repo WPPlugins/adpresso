@@ -22,6 +22,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 	// State Management ---
 	const [groups, setGroups] = useState( [] );
 	const [placements, setPlacements] = useState( [] );
+	const [adImage, setAdImage] = useState( '' );
 	const [activeContext, setActiveContext] = useState( null );
 	const [assignments, setAssignments] = useState( {groupIds: [], placementIds: []} );
 	const [isLoading, setIsLoading] = useState( true );
@@ -42,6 +43,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 
 			setGroups( data.groups || [] );
 			setPlacements( data.placements || [] );
+			setAdImage( data.singular_ad_assignments?.image || '' );
 			const assignedGroupIds = (data.groups || []).filter( g => g.is_assigned_to_ad ).map( g => g.id );
 			setAssignments( {
 				groupIds:     assignedGroupIds,
@@ -58,6 +60,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 			  // The data is already sorted from PHP
 			  setGroups( data.groups || [] );
 			  setPlacements( data.placements || [] );
+			  setAdImage( data.singular_ad_assignments?.image || '' );
 
 			  // Derive the initially assigned group IDs from the pre-processed data
 			  const assignedGroupIds = (data.groups || [])
@@ -214,6 +217,7 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 			<span>{__( 'Assign the selected item to a placement', 'adpresso' )}</span>
 			<SourceColumn
 				adId={currentAdId}
+				adImage={adImage}
 				groups={filteredGroups}
 				onSearchChange={setGroupSearch}
 				searchQuery={groupSearch}

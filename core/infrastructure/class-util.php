@@ -343,8 +343,9 @@ final class Util {
 			}
 
 			$counts[ $key ] = [
-				'total' => $total,
-				'trash' => (int) ( $post_type_counts->trash ?? 0 ),
+				'total'       => $total,
+				'unpublished' => $total - (int) ( $post_type_counts->publish ?? 0 ),
+				'trash'       => (int) ( $post_type_counts->trash ?? 0 ),
 			];
 		}
 
@@ -377,6 +378,22 @@ final class Util {
 		$slug = self::get_entity_type_slug( (string) get_post_type( $post_id ) );
 
 		return $slug ? self::get_entity_edit_url( $slug, $post_id, $slug ) : '';
+	}
+
+	/**
+	 * URL of the settings page, optionally on one tab.
+	 *
+	 * @param string $tab Settings tab ID.
+	 *
+	 * @return string
+	 */
+	public static function get_settings_url( string $tab = '' ): string {
+		$args = [ 'page' => Constants::SETTINGS_SLUG ];
+		if ( '' !== $tab ) {
+			$args['tab'] = $tab;
+		}
+
+		return add_query_arg( $args, admin_url( 'admin.php' ) );
 	}
 
 	/**

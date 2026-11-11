@@ -12,9 +12,30 @@
 		"selectedItem": {
 			"type": "string",
 			"default": ""
+		},
+		"position": {
+			"type": "string",
+			"default": "none"
+		},
+		"margin": {
+			"type": "object",
+			"default": {}
+		},
+		"width": {
+			"type": "number"
+		},
+		"height": {
+			"type": "number"
+		},
+		"inline": {
+			"type": "boolean",
+			"default": false
 		}
 	},
+	"supports": {
+		"className": true,
+		"html": false
+	},
 	"editorScript": "file:./build/index.js",
-	"editorStyle": "file:./build/index.css",
-	"style": "file:./build/style-index.css"
+	"editorStyle": [ "file:../build/index.css", "dashicons" ]
 }

@@ -437,7 +437,7 @@ class Html implements AdTypeInterface {
 			return '';
 		}
 
-		$settings_url = admin_url( 'admin.php?page=adpresso&tab=privacy' );
+		$settings_url = Util::get_settings_url( 'privacy' );
 		$link_text    = __( 'Change global privacy settings', 'adpresso' );
 
 		return sprintf(

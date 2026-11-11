@@ -580,6 +580,15 @@ p.description {
 	p.submit:has(input[data-adpresso-action="start-import"]) {
 		background: transparent;
 	}
+
+	// Several forms on one tab (Migration Tools): each button stays in its own form.
+	.adpresso-tools-section--inline-submit p.submit {
+		position: static;
+		border-top: 0 !important;
+		padding: 0 !important;
+		margin-top: 2em;
+		background: transparent;
+	}
 }
 
 .adpresso-editor-container {
@@ -590,7 +599,6 @@ p.description {
 	}
 }
 
-/** TODO: Replace .toplevel_page_adpresso with .admin_page_adpresso_settings */
 .adpresso-tab-content .adpresso-field-wrapper {
 	grid-template-columns: 1fr;
 
@@ -646,7 +654,7 @@ p.description {
 }
 
 body {
-	&.toplevel_page_adpresso, &.admin_page_adpresso-tools, &.adpresso_page_adpresso-statistics, &.adpresso_page_adpresso-tools {
+	&.toplevel_page_adpresso, &.adpresso_page_adpresso-settings, &.admin_page_adpresso-tools, &.adpresso_page_adpresso-statistics, &.adpresso_page_adpresso-tools, &.adpresso_page_adpresso-notifications {
 		background-color: $color-white;
 	}
 }
@@ -689,6 +697,11 @@ body {
 	display: block;
 	margin-bottom: 2em;
 	padding-bottom: 0;
+}
+
+// Rendered on the row by PHP.
+.form-table tr.adpresso-field-hidden-by-dependency {
+	display: none;
 }
 
 .adpresso-settings .form-table .adpresso-field-wrapper {
@@ -771,6 +784,68 @@ body {
 
 	a {
 		font-size: 1em !important;
+	}
+}
+
+// AdSense tab, Delivery.
+.adpresso-adsense-delivery {
+	display: flex;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2em;
+
+	&__group {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1em;
+
+		p {
+			margin: 0;
+			font-size: $font-size;
+		}
+
+		p.description {
+			margin-left: 1em;
+		}
+	}
+
+	&__sources {
+		display: flex;
+		flex-direction: column;
+		gap: 0.5em;
+	}
+
+	&__tags {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5em;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+
+		li {
+			margin: 0;
+		}
+
+		.adpresso-badge {
+			display: inline-flex;
+			font-size: $font-size;
+			padding: 0.4em 0.75em;
+			border-radius: 0.25em;
+			text-decoration: none;
+		}
+
+		.adpresso-badge.adpresso-color-ad {
+			background-color: $color-text;
+			color: $color-white;
+		}
+
+		a.adpresso-badge:hover,
+		a.adpresso-badge:focus {
+			color: $color-white;
+			background-color: $color-primary;
+		}
 	}
 }
 
@@ -886,6 +961,12 @@ tr:target, tr.setting-field-highlight {
 			content: "⚠";
 			color: $color-golden-brown-dark;
 		}
+	}
+
+	&.adpresso-info {
+		border-color: $color-primary;
+		background-color: $color-primary-superlight;
+		color: $color-primary;
 	}
 }
 

@@ -213,6 +213,11 @@ const StatisticsApp = () => {
 		const components = applyFilters( 'adpresso.analytics.filterBarComponents', [] );
 		return Array.isArray( components ) ? components : [];
 	}, [] );
+	// Sections below the chart and table (Pro: the fallback counters).
+	const sectionComponents = useMemo( () => {
+		const sections = applyFilters( 'adpresso.analytics.sections', [] );
+		return Array.isArray( sections ) ? sections : [];
+	}, [] );
 
 	// STICKY OBSERVER LOGIC ---
 	const sentinelRef = useRef( null );
@@ -630,7 +635,7 @@ const StatisticsApp = () => {
 				<div className="screen-reader-text" role="heading" aria-level="1">{__( 'AdPresso Statistics', 'adpresso' )}</div>
 				<nav className="adpresso-tab-navigation adpresso-settings-nav">
 					<div className="adpresso-tab-item adpresso-settings-arrow">
-						<a href={rawData.settingsUrl || 'admin.php?page=adpresso'} aria-label={__( 'Back to settings', 'adpresso' )}>
+						<a href={rawData.settingsUrl || 'admin.php?page=adpresso-settings'} aria-label={__( 'Back to settings', 'adpresso' )}>
 							<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" aria-hidden="true">
 								<path d="M16.5 3L6.5 13L16.5 23" strokeWidth="4" strokeLinecap="square" strokeLinejoin="miter"></path>
 							</svg>
@@ -740,6 +745,7 @@ const StatisticsApp = () => {
 							/>
 						</div>
 					</div>
+					{sectionComponents.map( ( Section, index ) => <Section key={index}/> )}
 				</div>
 			</AnalyticsContext.Provider>
 		</div>

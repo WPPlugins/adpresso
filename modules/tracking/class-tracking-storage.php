@@ -2,6 +2,8 @@
 
 namespace AdPresso\Modules\Tracking;
 
+use AdPresso\Infrastructure\DeliveryCounters;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -28,6 +30,9 @@ class TrackingStorage {
 	 */
 	private const CLICK_SOURCES = [ 'js', 'redirect', 'headless' ];
 
+	/** Why a fallback stood in (fallback-tracker.js, Pro); counted per placement in DeliveryCounters. */
+	public const FALLBACK_REASONS = [ 'privacy', 'adblocker', 'adsense', 'general' ];
+
 	/**
 	 * Groups a batch of impression/click events and writes them with a single multi-row upsert
 	 *
@@ -49,6 +54,7 @@ class TrackingStorage {
 
 		$grouped_stats = [];
 		$clicks_to_log = [];
+		$fallbacks     = [];
 		// One request = one User-Agent, checked once for the whole batch rather than per event.
 		$is_crawler_ua = self::is_crawler_request();
 
@@ -58,6 +64,16 @@ class TrackingStorage {
 			}
 
 			$event_type = sanitize_key( $event['type'] ?? '' );
+
+			// Pro: a fallback stood in, counted per placement and reason, never as an impression.
+			if ( 'fallback' === $event_type ) {
+				$reason       = sanitize_key( $event['reason'] ?? '' );
+				$placement_id = self::to_id( $event['placementId'] ?? 0 );
+				if ( $is_premium && ! $is_crawler_ua && $placement_id > 0 && in_array( $reason, self::FALLBACK_REASONS, true ) ) {
+					$fallbacks[ $placement_id ][ 'fallback_' . $reason ] = ( $fallbacks[ $placement_id ][ 'fallback_' . $reason ] ?? 0 ) + 1;
+				}
+				continue;
+			}
 
 			// Whitelisted, and impression_av gated, *before* a group entry is created to prevent empty (0/0/0) rows.
 			if ( ! in_array( $event_type, [ 'impression', 'impression_av', 'click' ], true ) ) {
@@ -118,6 +134,10 @@ class TrackingStorage {
 					}
 					break;
 			}
+		}
+
+		foreach ( $fallbacks as $placement_id => $metrics ) {
+			DeliveryCounters::record( $metrics, (int) $placement_id );
 		}
 
 		if ( empty( $grouped_stats ) && empty( $clicks_to_log ) ) {

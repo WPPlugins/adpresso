@@ -141,8 +141,8 @@ const FieldRenderer = forwardRef( ( {field, onDataChange, allMetaData, available
 		? allMetaData[field.meta_key]?.[field.id]
 		: allMetaData[field.id]) ?? field.default;
 
-	const handleChange = ( fieldId, newValue ) => {
-		onDataChange( fieldId, newValue, field.meta_key || null );
+	const handleChange = ( fieldId, newValue, options = {} ) => {
+		onDataChange( fieldId, newValue, field.meta_key || null, options );
 	};
 
 	const dependenciesMet = checkDependencies( field, allMetaData, fields );

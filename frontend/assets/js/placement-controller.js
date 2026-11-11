@@ -18,6 +18,12 @@
 
 	const adpressoDebugActive = Number( window.adpressoData?.adpressoDebugActive );
 	const IS_DEBUG_MODE = adpressoDebugActive >= 2;
+	// An unanswered ad blocker detection never holds an ad for longer than this.
+	const ADBLOCK_TIMEOUT_MS = 5000;
+	// An AdSense unit without any status after this counts as unfilled (the script never ran or answered).
+	const ADSENSE_UNFILLED_TIMEOUT_MS = 8000;
+	// For blocked visitors: how long a rendered primary gets to show up before it counts as blocked.
+	const BLOCKED_CHECK_DELAY_MS = 1500;
 
 	if ( !AdPresso.events ) {
 		if ( IS_DEBUG_MODE ) {
@@ -128,6 +134,42 @@
 		 * @type {boolean}
 		 */
 		scopeRecheckPending = false;
+
+		/**
+		 * The visitor's ad blocker state once checked (only checked when the ad blocker fallback is set).
+		 * @type {boolean|null}
+		 */
+		adblockerActive = null;
+
+		/**
+		 * True while the ad blocker fallback stands in for a primary an ad blocker stops.
+		 * @type {boolean}
+		 */
+		blockedByAdblocker = false;
+
+		/**
+		 * Which fallback replaced the primary after it rendered ('adblocker', 'adsense'), or null.
+		 * @type {string|null}
+		 */
+		postRenderFallback = null;
+
+		/**
+		 * Why a fallback stands in ('privacy', 'adblocker', 'adsense', 'general'); null while the primary shows.
+		 * The renderer hands it on in adpresso:adRendered.
+		 */
+		renderedFallbackReason = null;
+
+		/**
+		 * Whether what shows is the primary item (possibly without its blockable ads), not a fallback.
+		 * @type {boolean}
+		 */
+		renderedIsPrimary = false;
+
+		/**
+		 * Stops the watchers on the rendered primary (AdSense status, blocked check).
+		 * @type {Function[]}
+		 */
+		watchers = [];
 
 		/**
 		 * Listener for adpresso:privacyStateChange, kept so destroy() can remove it.
@@ -360,16 +402,53 @@
 					this.consentInfo = {status: 'not_needed', reason: 'Privacy module inactive', renderNPA: false};
 				}
 
-				let selectedAds = this.itemConfig ? ( await this.selectItem( this.itemConfig ) || [] ) : [];
+				// Ad blocker fallback: a blocked visitor gets the primary without the ads a blocker stops, else the fallback.
+				let primaryConfig = this.itemConfig;
+				let blockedPrimary = false;
+				if ( this.itemConfig && this.getAdblockerFallback() && this.itemHasBlockableAds( this.itemConfig ) ) {
+					const blocked = await this.isAdblockerActive();
+					if ( this.status === 'destroyed' ) {
+						return;
+					}
+					if ( blocked ) {
+						primaryConfig = this.withoutBlockableAds( this.itemConfig );
+						blockedPrimary = !primaryConfig;
+					}
+				}
+
+				let selectedAds = primaryConfig ? ( await this.selectItem( primaryConfig ) || [] ) : [];
 				if ( this.status === 'destroyed' ) {
 					return;
 				}
 				let usingFallback = false;
+				let fallbackSource = '';
 				// The item actually rendered - its layout (e.g. grid) applies, not the primary's.
-				let renderedItemConfig = this.itemConfig;
+				let renderedItemConfig = primaryConfig;
 
-				// If the primary item doesn't work, try to load a fallback.
-				if ( !selectedAds || selectedAds.length === 0 ) {
+				if ( blockedPrimary ) {
+					if ( IS_DEBUG_MODE ) {
+						console.log( `AdPresso Controller [P#${this.placementId}]: Ad blocker detected and the item loads ad network code. Looking for the ad blocker fallback...` );
+					}
+					const substitute = await this.selectSubstitute( [ this.getAdblockerFallback(), this.getGeneralFallback() ] );
+					if ( this.status === 'destroyed' ) {
+						return;
+					}
+					if ( substitute ) {
+						selectedAds = substitute.ads;
+						usingFallback = true;
+						fallbackSource = substitute.source;
+						renderedItemConfig = substitute.config;
+						this.blockedByAdblocker = true;
+						AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+							placementId:   this.placementId,
+							status:        'rendered_fallback',
+							reason:        `Ad blocker detected. Using ${fallbackSource} fallback.`,
+							fallbackType:  fallbackSource,
+							placementType: this.config.placement_type
+						} );
+					}
+				} else if ( !selectedAds || selectedAds.length === 0 ) {
+					// If the primary item doesn't work, try to load a fallback.
 					if ( IS_DEBUG_MODE ) {
 						console.log( `AdPresso Controller [P#${this.placementId}]: Primary item failed. Looking for fallbacks...` );
 					}
@@ -377,7 +456,7 @@
 					// Consent was not rejected here (that case returned above), so this is the general fallback chain.
 					const generalFallback = this.getGeneralFallback();
 					const fallbackConfig = generalFallback?.config;
-					const fallbackSource = generalFallback?.source;
+					fallbackSource = generalFallback?.source || '';
 
 					if ( fallbackConfig ) {
 						selectedAds = await this.selectItem( fallbackConfig );
@@ -415,6 +494,8 @@
 
 				this.adsToRenderConfigs = selectedAds;
 				this.renderedItemConfig = renderedItemConfig;
+				this.renderedIsPrimary = !usingFallback;
+				this.renderedFallbackReason = usingFallback ? ( blockedPrimary ? 'adblocker' : 'general' ) : null;
 				// A general fallback shown without consent stands in like the privacy fallback: placement code withheld.
 				this.showingPrivacyFallback = usingFallback && !this.consentAllowsItem( null );
 
@@ -457,6 +538,8 @@
 			if ( substitute ) {
 				this.adsToRenderConfigs = substitute.ads;
 				this.renderedItemConfig = substitute.config;
+				this.renderedIsPrimary = false;
+				this.renderedFallbackReason = 'privacy';
 				this.showingPrivacyFallback = true;
 				this.status = 'ready_to_render';
 
@@ -492,8 +575,18 @@
 		 * @returns {Promise<{config: object, source: string, ads: object[]}|null>}
 		 */
 		async selectConsentSubstitute( select = ( config ) => this.selectItem( config ) ) {
-			const candidates = [ this.getPrivacyFallback(), this.getGeneralFallback() ].filter( Boolean );
-			for ( const candidate of candidates ) {
+			return this.selectSubstitute( [ this.getPrivacyFallback(), this.getGeneralFallback() ], select );
+		}
+
+		/**
+		 * The first candidate the consent allows and that selects ads.
+		 *
+		 * @param {Array<{config: object, source: string}|null>} candidates In order of preference.
+		 * @param {function(object): Promise<object[]|null>} select Selects the ads of a fallback config.
+		 * @returns {Promise<{config: object, source: string, ads: object[]}|null>}
+		 */
+		async selectSubstitute( candidates, select = ( config ) => this.selectItem( config ) ) {
+			for ( const candidate of candidates.filter( Boolean ) ) {
 				if ( !this.consentAllowsItem( candidate.config ) ) {
 					continue;
 				}
@@ -503,6 +596,60 @@
 				}
 			}
 			return null;
+		}
+
+		/**
+		 * The visitor's ad blocker state from adblocker-check.js; without the detector, or past the timeout, "no blocker".
+		 *
+		 * @returns {Promise<boolean>}
+		 */
+		async isAdblockerActive() {
+			if ( this.adblockerActive !== null ) {
+				return this.adblockerActive;
+			}
+			const detect = window.adpresso?.detectAdblocker;
+			if ( typeof detect !== 'function' ) {
+				this.adblockerActive = false;
+				return false;
+			}
+			try {
+				const timeout = new Promise( ( resolve ) => setTimeout( () => resolve( false ), ADBLOCK_TIMEOUT_MS ) );
+				this.adblockerActive = ( await Promise.race( [ detect(), timeout ] ) ) === true;
+			} catch ( e ) {
+				this.adblockerActive = false;
+			}
+			return this.adblockerActive;
+		}
+
+		isGroupConfig( item ) {
+			return !!item && ( item.type === 'group' || item.type_slug === 'group' );
+		}
+
+		/**
+		 * Whether the item is, or contains, an ad an ad blocker stops (PHP flags them as blockable).
+		 *
+		 * @param {object} itemConfig
+		 * @returns {boolean}
+		 */
+		itemHasBlockableAds( itemConfig ) {
+			if ( this.isGroupConfig( itemConfig ) ) {
+				return Object.values( itemConfig.ads || {} ).some( ( ad ) => !!( ad && ad.blockable ) );
+			}
+			return !!itemConfig.blockable;
+		}
+
+		/**
+		 * The item without the ads an ad blocker stops: a group keeps its other ads; null when nothing is left.
+		 *
+		 * @param {object} itemConfig
+		 * @returns {object|null}
+		 */
+		withoutBlockableAds( itemConfig ) {
+			if ( !this.isGroupConfig( itemConfig ) ) {
+				return itemConfig.blockable ? null : itemConfig;
+			}
+			const ads = Object.fromEntries( Object.entries( itemConfig.ads || {} ).filter( ( [, ad] ) => !( ad && ad.blockable ) ) );
+			return Object.keys( ads ).length > 0 ? {...itemConfig, ads} : null;
 		}
 
 		/**
@@ -611,9 +758,31 @@
 			if ( this.config.fallback_item ) {
 				return {config: this.config.fallback_item, source: 'placement_local'};
 			}
-			const globalGeneralFallback = window.adpressoData?.globalFallbacks?.general;
-			if ( globalGeneralFallback && globalGeneralFallback.config ) {
-				return {config: {...globalGeneralFallback.config, type_slug: globalGeneralFallback.type}, source: 'global_general'};
+			return this.getGlobalFallback( 'general', 'global_general' );
+		}
+
+		/**
+		 * Fallback for a primary an ad blocker stops (global setting, Pro).
+		 *
+		 * @returns {{config: object, source: string}|null}
+		 */
+		getAdblockerFallback() {
+			return this.getGlobalFallback( 'adblocker', 'adblocker_global' );
+		}
+
+		/**
+		 * Fallback for an unfilled AdSense unit (global setting, Pro).
+		 *
+		 * @returns {{config: object, source: string}|null}
+		 */
+		getAdSenseFallback() {
+			return this.getGlobalFallback( 'adsense', 'adsense_global' );
+		}
+
+		getGlobalFallback( slot, source ) {
+			const entry = window.adpressoData?.globalFallbacks?.[slot];
+			if ( entry && entry.config ) {
+				return {config: {...entry.config, type_slug: entry.type}, source};
 			}
 			return null;
 		}
@@ -646,10 +815,149 @@
 			} );
 			AdPresso.events.dispatch( 'adpresso:placementRendered', {placementId: this.placementId, renderedCount: renderedCount, controller: this} );
 
+			this.watchRenderedPrimary();
+
 			if ( this.scopeRecheckPending ) {
 				this.scopeRecheckPending = false;
 				this.handleConsentScopeChange();
 			}
+		}
+
+		/**
+		 * After the primary rendered: watches its AdSense units for "unfilled" and, for blocked visitors, whether
+		 * the ad shows at all. Either swaps in the matching fallback (replaceWithFallback).
+		 */
+		watchRenderedPrimary() {
+			this.stopWatchers();
+			if ( !this.renderedIsPrimary || this.postRenderFallback || !this.wrapperElement ) {
+				return;
+			}
+			if ( this.getAdSenseFallback() ) {
+				this.watchAdSense();
+			}
+			if ( this.getAdblockerFallback() ) {
+				this.isAdblockerActive().then( ( blocked ) => {
+					if ( blocked && this.status === 'rendered' && this.renderedIsPrimary ) {
+						this.watchBlocked();
+					}
+				} );
+			}
+		}
+
+		/**
+		 * AdSense sets data-ad-status on each unit once it answered; a unit with no answer at all counts as unfilled
+		 * after a grace period. Only when every unit stays empty does the fallback take the slot.
+		 */
+		watchAdSense() {
+			const units = Array.from( this.wrapperElement.querySelectorAll( 'ins.adsbygoogle' ) );
+			if ( !units.length || typeof MutationObserver !== 'function' ) {
+				return;
+			}
+			const status = ( ins ) => ins.getAttribute( 'data-ad-status' );
+			const isFilled = ( ins ) => status( ins ) === 'filled' || status( ins ) === 'unfill-optimized' || !!ins.querySelector( 'iframe' );
+			const isUnfilled = ( ins ) => status( ins ) === 'unfilled';
+
+			let timer = null;
+			const observer = new MutationObserver( () => settle( false ) );
+			const stop = () => {
+				observer.disconnect();
+				clearTimeout( timer );
+			};
+			const settle = ( timedOut ) => {
+				if ( units.every( ( ins ) => isUnfilled( ins ) || ( timedOut && !isFilled( ins ) ) ) ) {
+					stop();
+					this.replaceWithFallback( 'adsense' );
+				} else if ( units.every( isFilled ) ) {
+					stop();
+				}
+			};
+			units.forEach( ( ins ) => observer.observe( ins, {attributes: true, attributeFilter: ['data-ad-status'], childList: true} ) );
+			timer = setTimeout( () => settle( true ), ADSENSE_UNFILLED_TIMEOUT_MS );
+			this.watchers.push( stop );
+			settle( false );
+		}
+
+		/**
+		 * A blocked visitor's primary that shows nothing after the delay (hidden, collapsed, image request blocked)
+		 * gives way to the ad blocker fallback.
+		 */
+		watchBlocked() {
+			const prefix = window.adpressoData?.frontendPrefix || 'wpap';
+			const timer = setTimeout( () => {
+				const nodes = Array.from( this.wrapperElement?.querySelectorAll( `[data-${prefix}-rid]` ) || [] );
+				if ( nodes.length > 0 && nodes.every( ( node ) => this.isCollapsed( node ) ) ) {
+					this.replaceWithFallback( 'adblocker' );
+				}
+			}, BLOCKED_CHECK_DELAY_MS );
+			this.watchers.push( () => clearTimeout( timer ) );
+		}
+
+		isCollapsed( node ) {
+			if ( !node.isConnected ) {
+				return true;
+			}
+			const style = window.getComputedStyle( node );
+			if ( style.display === 'none' || style.visibility === 'hidden' ) {
+				return true;
+			}
+			const image = node.querySelector( 'img' );
+			if ( image && image.complete && image.naturalWidth === 0 ) {
+				return true;
+			}
+			return node.offsetHeight === 0;
+		}
+
+		stopWatchers() {
+			this.watchers.splice( 0 ).forEach( ( stop ) => stop() );
+		}
+
+		/**
+		 * Swaps the rendered primary for a fallback: the one for the reason ('adblocker', 'adsense'), else the
+		 * general fallback. Nothing suitable: the primary stays.
+		 *
+		 * @param {string} kind
+		 */
+		replaceWithFallback( kind ) {
+			if ( this.status !== 'rendered' || this.postRenderFallback ) {
+				return;
+			}
+			const own = kind === 'adsense' ? this.getAdSenseFallback() : this.getAdblockerFallback();
+			this.status = 'processing_refresh';
+
+			this.selectSubstitute( [ own, this.getGeneralFallback() ], ( config ) => this.evaluateItem( config ) ).then( ( substitute ) => {
+				if ( this.status === 'destroyed' ) {
+					return;
+				}
+				if ( !substitute ) {
+					this.status = 'rendered';
+					return;
+				}
+				this.stopWatchers();
+				this.postRenderFallback = kind;
+				this.blockedByAdblocker = kind === 'adblocker';
+				this.adsToRenderConfigs = substitute.ads;
+				this.renderedItemConfig = substitute.config;
+				this.renderedIsPrimary = false;
+				this.renderedFallbackReason = kind;
+				AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
+					placementId:   this.placementId,
+					status:        'rendered_fallback',
+					reason:        `${kind === 'adsense' ? 'AdSense unit unfilled' : 'Ad blocked'}. Rendering ${substitute.source} fallback.`,
+					fallbackType:  substitute.source,
+					placementType: this.config.placement_type
+				} );
+				AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
+					placementId:        this.placementId,
+					controller:         this,
+					itemConfig:         substitute.config,
+					adsToRenderConfigs: this.adsToRenderConfigs,
+					placeholderElement: this.placeholderElement,
+					isRefresh:          true,
+					isFallback:         true
+				} );
+			} ).catch( () => {
+				this.status = 'rendered';
+			} );
 		}
 
 		removePlaceholder() {
@@ -688,10 +996,20 @@
 			const previousStatus = this.status;
 			this.status = 'processing_refresh';
 
-			const refreshItem = this.itemConfig || this.config.fallback_item;
-			if ( !refreshItem ) {
+			const baseItem = this.itemConfig || this.config.fallback_item;
+			if ( !baseItem ) {
 				this.status = 'skipped';
 				return;
+			}
+
+			// A blocked visitor never gets the blockable ads back; without a usable rest the fallback stays.
+			let refreshItem = baseItem;
+			if ( this.adblockerActive && baseItem === this.itemConfig && this.getAdblockerFallback() ) {
+				refreshItem = this.withoutBlockableAds( baseItem );
+				if ( !refreshItem ) {
+					this.status = previousStatus;
+					return;
+				}
 			}
 
 			// Never brings back an item the current consent doesn't allow (e.g. over a privacy fallback).
@@ -717,6 +1035,9 @@
 				if ( selectedAds && selectedAds.length > 0 ) {
 					this.adsToRenderConfigs = selectedAds;
 					this.renderedItemConfig = refreshItem;
+					this.renderedIsPrimary = true;
+					this.renderedFallbackReason = null;
+					this.postRenderFallback = null;
 					this.showingPrivacyFallback = false;
 
 					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
@@ -809,7 +1130,15 @@
 
 			const scope = this.consentInfo;
 			const generalFallback = this.getGeneralFallback();
-			const candidates = [ this.itemConfig, generalFallback?.config ].filter( Boolean );
+			// A blocked visitor: the primary without its blockable ads, else the ad blocker fallback.
+			const primary = this.itemConfig && this.adblockerActive && this.getAdblockerFallback()
+				? this.withoutBlockableAds( this.itemConfig )
+				: this.itemConfig;
+			const candidates = [
+				primary,
+				!primary && this.blockedByAdblocker ? this.getAdblockerFallback()?.config : null,
+				generalFallback?.config
+			].filter( Boolean );
 			this.status = 'processing_refresh';
 
 			const select = async () => {
@@ -843,6 +1172,9 @@
 				if ( result ) {
 					this.adsToRenderConfigs = result.ads;
 					this.renderedItemConfig = result.item;
+					this.renderedIsPrimary = result.item === primary;
+					this.renderedFallbackReason = result.item === primary ? null : 'privacy';
+					this.postRenderFallback = null;
 					this.showingPrivacyFallback = false;
 					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
 						placementId:        this.placementId,
@@ -884,6 +1216,8 @@
 					this.status = 'processing_refresh';
 					this.adsToRenderConfigs = fallbackAds;
 					this.renderedItemConfig = fallbackConfig;
+					this.renderedIsPrimary = false;
+					this.renderedFallbackReason = 'privacy';
 					this.showingPrivacyFallback = true;
 					AdPresso.events.dispatch( 'adpresso:placementReadyToRender', {
 						placementId:        this.placementId,
@@ -970,6 +1304,7 @@
 				AdPresso.events.off( 'adpresso:privacyStateChange', this.privacyStateHandler );
 				this.privacyStateHandler = null;
 			}
+			this.stopWatchers();
 			this.status = 'destroyed';
 			AdPresso.events.dispatch( 'adpresso:placementDestroyed', {placementId: this.placementId, controller: this} );
 		}

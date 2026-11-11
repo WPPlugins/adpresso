@@ -2,6 +2,7 @@
 
 namespace AdPresso\Modules\AdblockerCounter;
 
+use AdPresso\Constants;
 use AdPresso\Infrastructure\Params;
 
 defined( 'ABSPATH' ) || exit;
@@ -91,13 +92,14 @@ class AdBlockerCounterAdmin {
 		$page   = $params->getKey( 'page' );
 		$tab    = $params->getKey( 'tab' );
 
-		if ( $page !== 'adpresso' || $tab !== 'adblocker' ) {
+		if ( Constants::SETTINGS_SLUG !== $page || 'adblocker' !== $tab ) {
 			return;
 		}
+		// Not the frontend counter's handle: that one is registered in wp-admin too and would win.
 		wp_enqueue_script(
-			'adpresso-adblocker-counter',
+			'adpresso-adblocker-counter-admin',
 			ADPRESSO_BASE_URL . 'modules/adblocker-counter/assets/js/backend.js',
-			[ 'adpresso-accordion-fields' ],
+			[ 'adpresso-admin-main' ],
 			ADPRESSO_VERSION,
 			true
 		);

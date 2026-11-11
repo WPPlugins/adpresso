@@ -3,7 +3,7 @@
 namespace AdPresso\Modules\Adsense;
 
 use AdPresso\Constants;
-use AdPresso\Infrastructure\Params;
+use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Notifications\NotificationManager;
 use AdPresso\Placements\Types\Header as HeaderPlacement;
@@ -45,6 +45,39 @@ class AdSenseService {
 	public function hooks(): void {
 		add_filter( 'display_post_states', [ $this, 'mark_auto_ads_post_states' ], 10, 2 );
 		add_action( 'before_delete_post', [ $this, 'handle_auto_ads_deletion' ] );
+
+		( new AdSenseDeliveryController() )->hooks();
+		add_action( 'adpresso_register_assets', [ $this, 'register_delivery_reporter' ] );
+		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_delivery_reporter' ] );
+	}
+
+	/**
+	 * Registers the frontend reporter of the delivery counters.
+	 *
+	 * @param Assets $assets Asset catalogue.
+	 *
+	 * @return void
+	 */
+	public function register_delivery_reporter( Assets $assets ): void {
+		$assets->register_script( 'adsense-delivery', 'modules/adsense/assets/js/delivery.js', [], true );
+	}
+
+	/**
+	 * Every page reports whether AdSense delivered; views of users who manage AdPresso are not counted.
+	 *
+	 * @return void
+	 */
+	public function enqueue_delivery_reporter(): void {
+		wp_enqueue_script( 'adpresso-adsense-delivery' );
+		wp_localize_script(
+			'adpresso-adsense-delivery',
+			'adpressoAdSenseDeliveryConfig',
+			[
+				'endpoint' => rest_url( 'adpresso/v1/adsense/delivery' ),
+				'delay'    => 8000,
+				'skip'     => current_user_can( adpresso_get_capability() ),
+			]
+		);
 	}
 
 	/**
@@ -83,57 +116,184 @@ class AdSenseService {
 			wp_send_json_error( [ 'message' => __( 'Permission denied.', 'adpresso' ) ], 403 );
 		}
 
-		$placement_id = Params::post()->getId( 'placement_id', 0 );
-		$ad_id        = Params::post()->getId( 'ad_id', 0 );
-
-		$placement_exists = $placement_id && get_post_status( $placement_id );
-		$ad_exists        = $ad_id && get_post_status( $ad_id );
-
-		if ( $placement_exists && $ad_exists ) {
-			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement and Ad already exist. Skipping creation.' );
-			wp_update_post( [ 'ID' => $placement_id, 'post_status' => 'publish' ] );
-			wp_update_post( [ 'ID' => $ad_id, 'post_status' => 'publish' ] );
-			wp_send_json_error( [ 'message' => __( 'Ad and placement already exist.', 'adpresso' ) ], 403 );
-
-			return;
-		}
-
-		$settings     = get_option( 'adpresso_settings_adsense' );
-		$publisher_id = $settings['adsense_publisher_id'] ?? '';
-		if ( empty( $publisher_id ) ) {
+		$settings     = (array) get_option( 'adpresso_settings_adsense', [] );
+		$publisher_id = (string) ( $settings['adsense_publisher_id'] ?? '' );
+		if ( '' === trim( $publisher_id ) ) {
 			wp_send_json_error( [ 'message' => __( 'Please set your Publisher ID first.', 'adpresso' ) ], 403 );
 
 			return;
 		}
 
-		// Create ad
-		$new_ad_id = $this->create_auto_ads_ad( $publisher_id );
-		if ( ! $new_ad_id ) {
+		// Whatever part of the setup still exists is reused: only the missing one is created, and the ad gets the
+		// current Publisher ID, so "Regenerate" also updates it after an ID change.
+		$ad_id        = self::existing_post( (int) ( $settings['auto_ads_ad_id'] ?? 0 ), Constants::POST_TYPE_AD );
+		$placement_id = self::existing_post( (int) ( $settings['auto_ads_placement_id'] ?? 0 ), Constants::POST_TYPE_PLACEMENT );
+		$updated      = $ad_id > 0 && $placement_id > 0;
+
+		if ( $ad_id ) {
+			wp_update_post(
+				[
+					'ID'           => $ad_id,
+					'post_content' => $this->get_auto_ads_script_content( $publisher_id ),
+					'post_status'  => 'publish',
+				]
+			);
+		} else {
+			$ad_id = $this->create_auto_ads_ad( $publisher_id );
+		}
+		if ( ! $ad_id ) {
 			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Failed to create Ad. Skipping creation.' );
 			wp_send_json_error( [ 'message' => __( 'Failed to create Ad. Skipping creation.', 'adpresso' ) ], 403 );
 
 			return;
 		}
 
-		// Create placement
-		$new_placement_id = $this->create_auto_ads_placement();
-		if ( ! $new_placement_id ) {
+		if ( $placement_id ) {
+			wp_update_post(
+				[
+					'ID'          => $placement_id,
+					'post_status' => 'publish',
+				]
+			);
+		} else {
+			$placement_id = $this->create_auto_ads_placement();
+		}
+		if ( ! $placement_id ) {
 			RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Failed to create Placement. Skipping creation.' );
 			wp_send_json_error( [ 'message' => __( 'Failed to create Placement. Skipping creation.', 'adpresso' ) ], 403 );
 
 			return;
 		}
 
-		$this->assign_ad_to_placement( $new_placement_id, $new_ad_id );
+		$this->assign_ad_to_placement( $placement_id, $ad_id );
 
-		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement and Ad created successfully.' );
-		$settings['auto_ads_placement_id']   = $new_placement_id;
-		$settings['auto_ads_ad_id']          = $new_ad_id;
+		RuntimeDebugger::add_server_error_log_entry( 'Auto Ads: Placement and Ad are ready.' );
+		$settings['auto_ads_placement_id']   = $placement_id;
+		$settings['auto_ads_ad_id']          = $ad_id;
 		$settings['adsense_enable_auto_ads'] = true;
 
 		Settings::update_direct_option( self::OPTION_NAME, $settings );
 
-		wp_send_json_success( [ 'message' => __( 'Entities are created successfully!', 'adpresso' ) ] );
+		wp_send_json_success(
+			[
+				'message' => $updated
+					? __( 'Ad and placement are updated.', 'adpresso' )
+					: __( 'Entities are created successfully!', 'adpresso' ),
+			]
+		);
+	}
+
+	/**
+	 * The ID if the post still exists (trashed counts, it is restored) and has the expected type, else 0.
+	 *
+	 * @param int    $post_id   Stored ID.
+	 * @param string $post_type Expected post type.
+	 *
+	 * @return int
+	 */
+	private static function existing_post( int $post_id, string $post_type ): int {
+		return $post_id > 0 && get_post_type( $post_id ) === $post_type ? $post_id : 0;
+	}
+
+	/**
+	 * Whether the Auto Ads code is on the site: its ad and placement are published.
+	 *
+	 * @param array $settings AdSense settings.
+	 *
+	 * @return bool
+	 */
+	public static function auto_ads_running( array $settings ): bool {
+		$ad_id        = (int) ( $settings['auto_ads_ad_id'] ?? 0 );
+		$placement_id = (int) ( $settings['auto_ads_placement_id'] ?? 0 );
+
+		return $ad_id > 0 && 'publish' === get_post_status( $ad_id )
+			&& $placement_id > 0 && 'publish' === get_post_status( $placement_id );
+	}
+
+	/**
+	 * Published ads other than the Auto Ads one that carry AdSense code (a unit or the loader), newest first.
+	 *
+	 * The query only narrows down to ads mentioning "adsbygoogle"; contains_adsense_code() decides.
+	 *
+	 * @param array $settings AdSense settings.
+	 * @param int   $limit    Maximum number of IDs.
+	 *
+	 * @return int[]
+	 */
+	public static function adsense_ad_ids( array $settings, int $limit = 4 ): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- admin only.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_content FROM {$wpdb->posts} WHERE post_type = %s AND post_status = 'publish' AND post_content LIKE %s AND ID <> %d ORDER BY ID DESC LIMIT 200",
+				Constants::POST_TYPE_AD,
+				'%' . $wpdb->esc_like( 'adsbygoogle' ) . '%',
+				(int) ( $settings['auto_ads_ad_id'] ?? 0 )
+			)
+		);
+
+		$ids = [];
+		foreach ( (array) $rows as $row ) {
+			if ( self::contains_adsense_code( (string) ( $row->post_content ?? '' ) ) ) {
+				$ids[] = (int) $row->ID;
+			}
+			if ( count( $ids ) >= max( 1, $limit ) ) {
+				break;
+			}
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * Whether the content delivers AdSense: Google's loader script or an <ins> unit with the adsbygoogle class.
+	 * The bare word, a comment or a lone push() call deliver nothing.
+	 *
+	 * @param string $content Ad content.
+	 *
+	 * @return bool
+	 */
+	public static function contains_adsense_code( string $content ): bool {
+		$content = (string) preg_replace( '#<!--.*?-->#s', '', $content );
+
+		return 1 === preg_match( '#<script\b[^>]*\bsrc\s*=\s*["\']?[^"\'>\s]*googlesyndication\.com/pagead/js/adsbygoogle\.js#i', $content )
+			|| 1 === preg_match( '#<ins\b[^>]*\bclass\s*=\s*["\'](?:[^"\']*\s)?adsbygoogle(?=[\s"\'])#i', $content );
+	}
+
+	/**
+	 * "Embed Auto Ads code" publishes the Auto Ads ad and placement when switched on and drafts them when switched off.
+	 *
+	 * @param mixed $old_value Previous AdSense settings.
+	 * @param mixed $value     New AdSense settings.
+	 *
+	 * @return void
+	 */
+	public static function sync_auto_ads_status( $old_value, $value ): void {
+		$value = (array) $value;
+		$on    = ! empty( $value['adsense_enable_auto_ads'] );
+		if ( ! empty( ( (array) $old_value )['adsense_enable_auto_ads'] ) === $on ) {
+			return;
+		}
+
+		$targets = [
+			(int) ( $value['auto_ads_ad_id'] ?? 0 )        => Constants::POST_TYPE_AD,
+			(int) ( $value['auto_ads_placement_id'] ?? 0 ) => Constants::POST_TYPE_PLACEMENT,
+		];
+		foreach ( $targets as $post_id => $post_type ) {
+			if ( ! self::existing_post( $post_id, $post_type ) ) {
+				continue;
+			}
+			$status = get_post_status( $post_id );
+			if ( $on ? in_array( $status, [ 'draft', 'pending', 'private' ], true ) : 'publish' === $status ) {
+				wp_update_post(
+					[
+						'ID'          => $post_id,
+						'post_status' => $on ? 'publish' : 'draft',
+					]
+				);
+			}
+		}
 	}
 
 	/**

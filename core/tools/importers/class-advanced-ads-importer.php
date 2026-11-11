@@ -81,6 +81,22 @@ class AdvancedAdsImporter extends AbstractImporter {
 		return false;
 	}
 
+	/**
+	 * Counts found by the last is_detected() call.
+	 *
+	 * @return array{ads: int, groups: int, placements: int}
+	 */
+	public function get_scan_results(): array {
+		return array_merge(
+			[
+				'ads'        => 0,
+				'groups'     => 0,
+				'placements' => 0,
+			],
+			$this->scan_results
+		);
+	}
+
 	public function render_form(): void {
 		if ( empty( $this->scan_results ) ) {
 			$this->is_detected();

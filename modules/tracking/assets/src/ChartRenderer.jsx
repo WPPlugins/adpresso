@@ -84,7 +84,7 @@ export const tooltipLabel = ( ctx ) => {
 	return date ? `${dataset.label} (${date}): ${value}` : `${dataset.label}: ${value}`;
 };
 
-const ChartRenderer = ( {chartData, visibleMetrics, compareData = null, compareMode = null, grouping = 'day'} ) => {
+const ChartRenderer = ( {chartData, visibleMetrics, compareData = null, compareMode = null, grouping = 'day', label = ''} ) => {
 	const datasets = [];
 	const formatLabel = ( date ) => formatBucketLabel( date, grouping, dateFormat );
 	const labels = chartData.map( item => formatLabel( item.date ) );
@@ -186,7 +186,7 @@ const ChartRenderer = ( {chartData, visibleMetrics, compareData = null, compareM
 		? __( 'Performance chart with a dashed comparison series. The same data is listed in the table below.', 'adpresso' )
 		: __( 'Performance chart. The same data is listed in the table below.', 'adpresso' );
 
-	return <Line options={options} data={data} aria-label={ariaLabel}/>;
+	return <Line options={options} data={data} aria-label={label || ariaLabel}/>;
 };
 
 export default ChartRenderer;

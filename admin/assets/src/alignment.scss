@@ -87,6 +87,9 @@
 	grid-template-columns: auto 0.4em auto 0.4em auto;
 	grid-template-areas: ". . top . ." ". . symbol_top . ." "left symbol_left ad symbol_right right" ". . symbol_bottom . ." ". . bottom . legend";
 	justify-items: center;
+	// As wide as its fields, also where a container turns it into a full-width grid: the inputs sit around "Ad".
+	width: max-content;
+	max-width: 100%;
 
 	input[type=number].adpresso-input.adpresso-spacing-input {
 		width: 5em;

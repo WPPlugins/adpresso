@@ -6,14 +6,7 @@
 	justify-content: center;
 }
 
-.adpresso-card--placement {
-	&.is-assigned {
-		background-color: rgba($color-primary-light, 0.3);
-	}
-
-	&.is-disabled {
-		.adpresso-card__title, .adpresso-card__meta {
-			cursor: not-allowed;
-		}
-	}
+// Checked and locked placement cards are styled in scss/_assignment.scss.
+.adpresso-card--placement.is-disabled .adpresso-card__checkbox {
+	cursor: not-allowed;
 }

@@ -57,6 +57,10 @@
 			opacity: 0.5;
 			pointer-events: none;
 			user-select: none;
+
+			.adpresso-premium-label a {
+				pointer-events: auto;
+			}
 		}
 	}
 
@@ -181,6 +185,12 @@
 			cursor: not-allowed;
 		}
 
+		// The Upgrade link sits inside the locked toggle wrapper of a tree item.
+		.adpresso-premium-label a {
+			cursor: pointer;
+			pointer-events: auto;
+		}
+
 		.adpresso-tooltip-wrapper {
 			cursor: pointer;
 			pointer-events: all;
@@ -268,6 +278,7 @@
 
 	&.adpresso-color-graph-one {
 		@include color-graph-one-invert;
+		color: $color-graph-one-text;
 
 		&:focus-within {
 			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-graph-one;
@@ -280,6 +291,7 @@
 
 	&.adpresso-color-graph-two {
 		@include color-graph-two-invert;
+		color: $color-graph-two-text;
 
 		&:focus-within {
 			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-graph-two;
@@ -292,6 +304,7 @@
 
 	&.adpresso-color-graph-three {
 		@include color-graph-three-invert;
+		color: $color-graph-three-text;
 
 		&:focus-within {
 			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-graph-three;
@@ -304,6 +317,7 @@
 
 	&.adpresso-color-graph-four {
 		@include color-graph-four-invert;
+		color: $color-graph-four-text;
 
 		&:focus-within {
 			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-graph-four;
@@ -316,6 +330,7 @@
 
 	&.adpresso-color-graph-five {
 		@include color-graph-five-invert;
+		color: $color-graph-five-text;
 
 		&:focus-within {
 			box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-graph-five;
@@ -361,45 +376,55 @@
 
 		&.adpresso-color-graph-one {
 			@include color-graph-one;
+			background-color: $color-graph-one-text;
+			border-color: $color-graph-one-text;
 
 			&:hover {
-				background-color: $color-graph-one-dark;
+				background-color: $color-graph-one-text;
 				color: white;
 			}
 		}
 
 		&.adpresso-color-graph-two {
 			@include color-graph-two;
+			background-color: $color-graph-two-text;
+			border-color: $color-graph-two-text;
 
 			&:hover {
-				background-color: $color-graph-two-dark;
+				background-color: $color-graph-two-text;
 				color: white;
 			}
 		}
 
 		&.adpresso-color-graph-three {
 			@include color-graph-three;
+			background-color: $color-graph-three-text;
+			border-color: $color-graph-three-text;
 
 			&:hover {
-				background-color: $color-graph-three-dark;
+				background-color: $color-graph-three-text;
 				color: white;
 			}
 		}
 
 		&.adpresso-color-graph-four {
 			@include color-graph-four;
+			background-color: $color-graph-four-text;
+			border-color: $color-graph-four-text;
 
 			&:hover {
-				background-color: $color-graph-four-dark;
+				background-color: $color-graph-four-text;
 				color: white;
 			}
 		}
 
 		&.adpresso-color-graph-five {
 			@include color-graph-five;
+			background-color: $color-graph-five-text;
+			border-color: $color-graph-five-text;
 
 			&:hover {
-				background-color: $color-graph-five-dark;
+				background-color: $color-graph-five-text;
 				color: white;
 			}
 		}

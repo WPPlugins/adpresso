@@ -3,12 +3,12 @@ import CheckIcon from '../icons/CheckIcon';
 
 /**
  * Creates a group of connected (radio) buttons
- * @param {object} props - Props: options, value, onChange
+ * @param {object} props - Props: options, value, onChange, ariaLabel (name of the group for screen readers)
  */
-const ButtonGroup = ({ options, value, onChange, className = '', disabled = false }) => {
+const ButtonGroup = ({ options, value, onChange, className = '', disabled = false, ariaLabel = '' }) => {
 
 	return (
-		<div className={`adpresso-button-group ${disabled ? 'is-disabled' : ''}`} role="group">
+		<div className={`adpresso-button-group ${disabled ? 'is-disabled' : ''}`} role="group" aria-label={ariaLabel || undefined}>
 			{options.map((option) => {
 				const isActive = value === option.key;
 				const classNames = [

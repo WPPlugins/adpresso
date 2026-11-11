@@ -14,7 +14,6 @@ window.AdPresso = window.AdPresso || {};
 
 	const {
 		adpressoDebugActive: debugActiveRaw,
-		conditionNonce:      conditionNonce,
 		ajaxURL:             ajaxURL
 	} = window.adpressoData || {};
 
@@ -122,7 +121,6 @@ window.AdPresso = window.AdPresso || {};
 
 		const formData = new URLSearchParams();
 		formData.append( 'action', action );
-		formData.append( '_ajax_nonce', conditionNonce );
 
 		for ( const key in params ) {
 			if ( Object.hasOwnProperty.call( params, key ) ) {
@@ -414,5 +412,7 @@ window.AdPresso = window.AdPresso || {};
 	}
 
 	AdPresso.evaluateConditionsJS = evaluateConditionsJS;
+	// Shared with the Pro checkers that need an uncached server answer (Logged-in Visitor).
+	AdPresso.performAjaxConditionCheck = performAjaxConditionCheck;
 
 })( window.AdPresso );

@@ -231,7 +231,7 @@ final class Assets {
 		// solely by RuntimeDebugger::enqueue_assets() when the debugger is active - never on
 		// the anonymous front-end critical path. Not masked (debug UI for admins only).
 		wp_register_style( 'adpresso-adminbar', plugin_dir_url( ADPRESSO_FILE ) . 'frontend/assets/css/build/adminbar-debug.css', [], ADPRESSO_VERSION );
-		$this->register_script( 'advertisement', 'frontend/assets/js/advertisement.js', [], true, [ 'in_footer' => false ] );
+		// Its bait scripts are not registered: AdblockDetection loads them by URL, so Asset Masking can't rename them.
 		$this->register_script( 'adblocker-check', 'frontend/assets/js/adblocker-check.js', [], true, [ 'in_footer' => false ] );
 
 		// Frontend Styles ---
