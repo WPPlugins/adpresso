@@ -1,0 +1,1125 @@
+@use '../../design/scss/variables' as *;
+@use '../../design/scss/data-table' as data-table;
+
+// Text colours with at least 4.5:1 on their background (WCAG 1.4.3); the palette greys and light tones are too light for text.
+$dash-muted: #6e6e6e;
+$dash-green: #2b6b48;
+$dash-gold: #8a5300;
+$dash-premium: #17657e;
+
+// Dashboard (ADP-19), built after the admin design rules: white page, heading tab, framed tiles with the
+// heading tab as their head, gold-lined tables, notification boxes, the statistics chart. Sizes in em on the 10px root.
+
+// Text sits at 13px ($font-size) on block level; buttons inside keep that size instead of growing again.
+.adpresso-dash {
+	p,
+	li,
+	th,
+	td,
+	dt,
+	dd,
+	caption,
+	.adpresso-dash-text {
+		font-size: $font-size;
+	}
+
+	:is(p, li, th, td, dd, .adpresso-dash-box__body) .adpresso-btn-action,
+	:is(p, li, th, td, dd, .adpresso-dash-box__body) .adpresso-btn-link {
+		font-size: 1em;
+	}
+
+	a {
+		color: $color-primary;
+	}
+
+	.adpresso-btn-action {
+		display: inline-flex;
+		align-items: center;
+		gap: .4em;
+		text-decoration: none;
+		white-space: nowrap;
+
+		.dashicons {
+			font-size: 1.2em;
+			width: 1.2em;
+			height: 1.2em;
+		}
+	}
+
+	.adpresso-btn-link {
+		color: $color-primary;
+		text-decoration: underline;
+		font-size: $font-size;
+		cursor: pointer;
+	}
+
+	.adpresso-color-premium-invert.adpresso-btn-link {
+		color: $dash-premium;
+	}
+
+	*:focus-visible {
+		outline: none;
+		box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-primary;
+	}
+}
+
+.adpresso-dash-muted {
+	display: block;
+	color: $dash-muted;
+}
+
+// Head: only the heading tab ------------------------------------------------
+
+.adpresso-dash-nav.adpresso-tab-navigation {
+	width: 100%;
+
+	justify-content: flex-start;
+	gap: 0;
+
+	.adpresso-settings-heading {
+		flex: 0 0 auto;
+	}
+
+	// Grey line for the rest of the row, like the empty part of the list head.
+	&::after {
+		content: "";
+		flex: 1 1 auto;
+		align-self: stretch;
+		border-bottom: $space-1 solid $color-divider;
+	}
+}
+
+// Tiles: framed, the page heading tab as the head (Concept D) ---------------
+
+.adpresso-dash-content {
+	padding-bottom: 6em;
+}
+
+// 3 columns at 1440, 2 at 1100, 1 on phones; dense packing fills the hole next to a one-column tile.
+.adpresso-dash-grid {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	grid-auto-flow: dense;
+	gap: 2em;
+	margin: 0 0 2em;
+}
+
+.adpresso-dash-tile {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	border: .12em solid $color-icon;
+	border-radius: .5em;
+	background: $color-white;
+
+	&.is-2 {
+		grid-column: span 2;
+	}
+
+	&.is-3 {
+		grid-column: 1 / -1;
+	}
+
+	&.is-tall {
+		grid-row: span 2;
+	}
+
+	&.is-premium {
+		border-color: $color-premium;
+	}
+}
+
+// The heading tab stretched across the tile: tinted, teal 0.4em line, teal title.
+.adpresso-dash-tile__head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: .8em 2em;
+	padding: 1.2em 2em;
+	background: $color-primary-superlight;
+	border-bottom: .4em solid $color-primary;
+	border-radius: calc(.5em - .12em) calc(.5em - .12em) 0 0;
+
+	h2 {
+		margin: 0;
+		padding: 0;
+		font-size: 1.5em;
+		font-weight: 500;
+		line-height: 1.6em;
+		color: $color-primary;
+	}
+
+	.is-premium & {
+		background: $color-premium-disabled;
+		border-bottom-color: $color-premium;
+
+		h2 {
+			color: $dash-premium;
+		}
+	}
+}
+
+.adpresso-dash-tile__sub {
+	margin-left: .6em;
+	font-size: .87em;
+	font-weight: 400;
+	color: $dash-muted;
+}
+
+.adpresso-dash-tile__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: .8em 1.5em;
+
+	&:empty {
+		display: none;
+	}
+
+	.adpresso-btn-link {
+		font-size: 1.3em;
+	}
+
+	.adpresso-button-group {
+		font-size: 1.3em;
+	}
+}
+
+.adpresso-dash-tile__meta {
+	font-size: 1.3em;
+	color: $dash-muted;
+}
+
+.adpresso-dash-tile__body {
+	flex: 1 1 auto;
+	min-width: 0;
+	padding: 2em;
+
+	> :first-child {
+		margin-top: 0;
+	}
+
+	> :last-child {
+		margin-bottom: 0;
+	}
+}
+
+// KPI tiles: 2-3 cells divided by 0.12em lines, label 13px, number 2.4em -------
+
+.adpresso-dash-cells {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	padding: 0;
+
+	&.is-cells-2 {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
+.adpresso-dash-cell {
+	display: flex;
+	flex-direction: column;
+	gap: .3em;
+	min-width: 0;
+	padding: 1.6em 1.6em 1.4em;
+	border-left: .12em solid $color-border;
+	color: inherit;
+	text-decoration: none;
+
+	&:first-child {
+		border-left: 0;
+	}
+
+	// Level colour on the count only; zero stays quiet.
+	&--critical .adpresso-dash-cell__num {
+		color: $color-accent2;
+	}
+
+	&--warning .adpresso-dash-cell__num {
+		color: $color-golden-brown-dark;
+	}
+
+	&--info .adpresso-dash-cell__num {
+		color: $color-text-light;
+	}
+
+	&--zero .adpresso-dash-cell__num {
+		color: $color-icon;
+	}
+
+	.adpresso-square-btn {
+		display: inline-flex;
+		padding: .4em;
+		border-width: .2em;
+		text-decoration: none;
+
+		.dashicons {
+			width: 1em;
+			height: 1em;
+			font-size: 1.6em;
+		}
+
+		&:hover,
+		&:focus-visible {
+			background-color: $color-primary;
+			border-color: $color-primary;
+			color: $color-white;
+		}
+	}
+}
+
+a.adpresso-dash-cell {
+	&:hover,
+	&:focus-visible {
+		background-color: $color-primary-superlight;
+	}
+
+	&:focus-visible {
+		outline: none;
+		box-shadow: inset 0 0 0 2px $color-primary;
+	}
+}
+
+.adpresso-dash-cell__label {
+	font-size: 1.3em;
+	line-height: 1.3;
+	color: $color-text-active;
+}
+
+.adpresso-dash-cell__link {
+	color: $color-primary;
+}
+
+.adpresso-dash-cell__num {
+	font-size: 2.4em;
+	font-weight: 500;
+	line-height: 1.2;
+	letter-spacing: -.01em;
+	color: $color-text;
+	font-variant-numeric: tabular-nums;
+}
+
+.adpresso-dash-cell__row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1em;
+}
+
+.adpresso-dash-cell__sub {
+	font-size: 1.1em;
+	color: $dash-muted;
+}
+
+.adpresso-dash-cells__note {
+	grid-column: 1 / -1;
+	margin-top: -.4em;
+	padding: 0 1.6em 1.2em;
+	font-size: 1.2em;
+	color: $dash-green;
+
+	&.is-neutral {
+		color: $dash-muted;
+	}
+
+	.dashicons {
+		width: 1em;
+		height: 1em;
+		font-size: 1.2em;
+		vertical-align: -.1em;
+	}
+}
+
+@media (max-width: 1100px) {
+	.adpresso-dash-grid {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.adpresso-dash-tile.is-2,
+	.adpresso-dash-tile.is-3,
+	.adpresso-dash-tile.is-2-at-1100 {
+		grid-column: 1 / -1;
+	}
+
+	.adpresso-dash-tile.is-tall {
+		grid-row: auto;
+	}
+}
+
+// Boxes: frame and text in one colour, double padding ----------------------
+
+.adpresso-dash .adpresso-notification-box.adpresso-dash-box {
+	padding: 1.5em 2em;
+
+
+	align-items: center;
+	gap: 1em;
+
+	&.adpresso-error {
+		color: $color-accent2-dark;
+	}
+
+	&.adpresso-warning {
+		color: $dash-gold;
+	}
+
+	&.adpresso-success {
+		color: $dash-green;
+	}
+
+	&.adpresso-info {
+		border-color: $color-primary;
+		background-color: $color-primary-superlight;
+		color: $color-primary;
+
+		&::before {
+			content: "i";
+			font-style: italic;
+			font-family: Georgia, serif;
+		}
+	}
+
+	&.adpresso-premium {
+		border-color: $color-premium;
+		background-color: $color-premium-disabled;
+		color: $dash-premium;
+
+		&::before {
+			content: "★";
+		}
+	}
+
+	.adpresso-dash-muted {
+		color: inherit;
+	}
+}
+
+.adpresso-dash-box__body {
+	flex: 1 1 auto;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1em 2em;
+	min-width: 0;
+}
+
+.adpresso-dash-close {
+	all: unset;
+	flex: 0 0 auto;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 2.4em;
+	height: 2.4em;
+	border-radius: .5em;
+	color: inherit;
+	cursor: pointer;
+
+	&:hover {
+		background-color: rgba(0, 0, 0, .05);
+	}
+
+	&:focus-visible {
+		box-shadow: 0 0 0 2px $color-white, 0 0 0 4px $color-primary;
+	}
+}
+
+.adpresso-dash-error {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1em;
+	color: $color-accent2-dark;
+
+	p {
+		margin: 0;
+	}
+}
+
+.adpresso-dash-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1em 1.5em;
+	margin-top: 1.5em;
+}
+
+// Tables (statistics look: gold line under the head, thin row dividers) -----
+
+.adpresso-dash-table.adpresso-data-table {
+	@include data-table.table-base;
+	margin: 1.5em 0 1em;
+
+	th,
+	td {
+		padding: 1.1em 1.5em;
+		text-align: left;
+		vertical-align: middle;
+	}
+
+	td strong {
+		display: block;
+		font-weight: 600;
+	}
+
+	td .adpresso-dash-muted {
+		margin-top: .2em;
+	}
+
+	td a {
+		color: $color-primary;
+	}
+
+	// table-base resets links to plain inline text; buttons keep their shape.
+	td a.adpresso-btn {
+		display: inline-flex;
+		padding: $space-1 $space-3;
+		text-decoration: none;
+	}
+
+	.adpresso-dash-finding__tag {
+		width: 1%;
+		white-space: nowrap;
+	}
+
+	.adpresso-dash-finding__action {
+		width: 1%;
+		text-align: right;
+		white-space: nowrap;
+
+		> * + * {
+			margin-left: .8em;
+		}
+	}
+}
+
+.adpresso-dash-caption {
+	caption-side: top;
+	text-align: left;
+	font-weight: 600;
+	padding: 0 0 1em;
+}
+
+// Tags (rectangles like the condition tags in the list) --------------------
+
+.adpresso-badge.adpresso-dash-tag {
+	display: inline-flex;
+	padding: .35em .6em;
+	font-weight: 500;
+
+	&--critical {
+		background-color: $color-accent2;
+	}
+
+	&--warning {
+		background-color: $color-golden-brown-darkest;
+	}
+
+	&--info {
+		background-color: $color-teal-light;
+	}
+}
+
+.adpresso-dash-step strong .adpresso-dash-tag {
+	margin-left: .8em;
+	font-size: .85em;
+	background-color: $dash-muted;
+}
+
+// Status -------------------------------------------------------------------
+
+.adpresso-dash-link {
+	margin-top: .5em;
+}
+
+// First steps --------------------------------------------------------------
+
+.adpresso-dash-onboarding__head {
+	display: flex;
+	align-items: center;
+	gap: 1.5em;
+	margin-bottom: 1em;
+
+	.adpresso-dash-lead {
+		flex: 1 1 auto;
+		margin: 0;
+
+		strong {
+			display: block;
+			font-weight: 600;
+		}
+	}
+}
+
+.adpresso-pill.adpresso-dash-progress {
+	display: inline-flex;
+	padding: .6em 1.2em;
+	border: calc(.12em * $font-size-rate) solid $color-teal-light;
+	color: $color-teal-light;
+	font-size: $font-size;
+	white-space: nowrap;
+}
+
+.adpresso-dash-steps {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	border-top: .4em solid $color-accent;
+	border-bottom: .4em solid $color-accent;
+}
+
+.adpresso-dash-step {
+	display: grid;
+	grid-template-columns: 2em minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 1em 1.5em;
+	margin: 0;
+	padding: 1.2em 1.5em;
+	border-bottom: .12em solid $color-divider;
+
+	&:last-child {
+		border-bottom: 0;
+	}
+
+	&.is-current {
+		background-color: $color-primary-superlight;
+	}
+
+	&.is-done strong {
+		color: $dash-muted;
+		font-weight: 400;
+	}
+}
+
+.adpresso-dash-step__check {
+	width: 1.6em;
+	height: 1.6em;
+	border: calc(.12em * $font-size-rate) solid $color-primary;
+	border-radius: .25em;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	background: $color-white;
+
+	.is-optional:not(.is-done) & {
+		border-style: dashed;
+		border-color: $color-icon;
+	}
+
+	.is-done & {
+		background-color: $color-primary;
+		color: $color-white;
+	}
+
+	.dashicons {
+		font-size: 1.4em;
+		width: 1em;
+		height: 1em;
+	}
+}
+
+.adpresso-dash-step__text {
+	min-width: 0;
+
+	strong {
+		display: block;
+		font-weight: 600;
+	}
+}
+
+.adpresso-dash-step__actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	gap: .8em 1.2em;
+}
+
+@media (max-width: 600px) {
+	.adpresso-dash-step {
+		grid-template-columns: 2em minmax(0, 1fr);
+
+		.adpresso-dash-step__actions {
+			grid-column: 2;
+			justify-content: flex-start;
+		}
+	}
+}
+
+// Performance --------------------------------------------------------------
+
+.adpresso-dash-kpis {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(14em, 1fr));
+	gap: 1.5em 2em;
+	margin: 0 0 1em;
+}
+
+.adpresso-dash-kpi {
+	padding: .4em 0 .4em 1.2em;
+	border-left: .4em solid $color-icon;
+
+	dt {
+		color: $color-text-active;
+	}
+
+	dd {
+		margin: .3em 0 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: .2em .8em;
+	}
+
+	&--impressions {
+		border-left-color: $color-graph-one;
+	}
+
+	&--clicks {
+		border-left-color: $color-graph-two-dark;
+	}
+
+	&--ctr {
+		border-left-color: $color-graph-three-dark;
+	}
+
+	&--viewability {
+		border-left-color: $color-graph-four-dark;
+	}
+
+	&--impressions_av {
+		border-left-color: $color-graph-five-dark;
+	}
+
+	&--locked {
+		border-left: .4em dashed $color-premium;
+
+		dd {
+			flex-direction: column;
+			align-items: flex-start;
+		}
+	}
+}
+
+.adpresso-dash-kpi__value {
+	font-size: 1.85em;
+	font-weight: 500;
+	line-height: 1.2;
+	font-variant-numeric: tabular-nums;
+	color: $color-text;
+}
+
+.adpresso-dash-delta {
+	color: $dash-muted;
+	font-variant-numeric: tabular-nums;
+
+	&--up {
+		color: $dash-green;
+	}
+
+	&--down {
+		color: $color-accent2-dark;
+	}
+}
+
+// Same box as the statistics chart.
+.adpresso-analytics-chart-container.adpresso-dash-chart {
+	display: flex;
+	flex-direction: column;
+	height: 34em;
+	margin: 2em 0;
+	padding: 1em;
+	border: .12em solid grey;
+	border-radius: .4em;
+
+	canvas {
+		flex-grow: 1;
+		min-height: 0;
+	}
+
+	.adpresso-analytics-metrictoggles {
+		display: flex;
+		align-items: center;
+		margin-bottom: 1em;
+
+		.adpresso-checkbox-group-buttons {
+			width: auto;
+		}
+	}
+}
+
+.adpresso-dash-skeleton {
+	height: 34em;
+	border-radius: .4em;
+	background: linear-gradient(90deg, $color-divider 0%, #f6f6f6 50%, $color-divider 100%);
+	background-size: 200% 100%;
+	animation: adpresso-dash-shimmer 1.4s linear infinite;
+}
+
+@keyframes adpresso-dash-shimmer {
+	from {
+		background-position: 200% 0;
+	}
+
+	to {
+		background-position: 0 0;
+	}
+}
+
+.adpresso-dash-inline {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 1em 2em;
+
+	p {
+		margin: 0;
+	}
+}
+
+.adpresso-dash-inline-id {
+	display: inline;
+}
+
+// Notifications ------------------------------------------------------------
+
+.adpresso-dash-notices {
+	> ul {
+		list-style: none;
+		margin: 0 0 1.5em;
+		padding: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 1em;
+	}
+
+	li {
+		margin: 0;
+	}
+
+	// Inside a 13px list item the box's own 1.3em would grow again.
+	li > .adpresso-notification-box.adpresso-dash-box,
+	p {
+		margin: 0;
+		font-size: 1em;
+	}
+}
+
+.adpresso-dash-notice__text {
+	flex: 1 1 0;
+	display: flex;
+	flex-direction: column;
+	gap: .3em;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+// Advanced Ads migration ---------------------------------------------------
+
+.adpresso-dash-counts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1em 3em;
+	list-style: none;
+	margin: 1em 0 1.5em;
+	padding: 0;
+
+	li {
+		display: flex;
+		align-items: center;
+		gap: .8em;
+		margin: 0;
+	}
+}
+
+.adpresso-pill.adpresso-dash-count {
+	display: inline-flex;
+	min-width: 1.4em;
+	padding: .5em .8em;
+	border: calc(.12em * $font-size-rate) solid $color-icon;
+	font-size: 1.2em;
+	font-weight: 500;
+	color: $color-text-active;
+}
+
+.adpresso-dash-checklist {
+	list-style: none;
+	margin: 1.5em 0;
+	padding: 0;
+
+	li {
+		display: flex;
+		align-items: flex-start;
+		gap: .6em;
+		margin: 0 0 .8em;
+
+		.dashicons {
+			color: $color-accent;
+			flex: 0 0 auto;
+		}
+
+		&.is-done .dashicons {
+			color: $color-primary;
+		}
+
+		&.is-info {
+			color: $dash-muted;
+
+			.dashicons {
+				color: $color-text-light;
+			}
+		}
+	}
+}
+
+// Pro suggestion / tips ----------------------------------------------------
+
+.adpresso-dash-pitch__text {
+	display: flex;
+	flex-direction: column;
+	gap: .5em;
+
+	strong {
+		font-weight: 600;
+	}
+
+	.adpresso-dash-actions {
+		margin-top: .8em;
+	}
+}
+
+.adpresso-dash-pitch__reason {
+	font-size: .9em;
+}
+
+.adpresso-dash .adpresso-btn.adpresso-color-premium {
+	color: $color-white;
+}
+
+// Modules: one row each, state as a read-only choice pill ----------------------
+
+.adpresso-dash-modrows {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+
+	li {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 1em;
+		margin: 0;
+		padding: 1.1em 0;
+		border-bottom: .2em solid $color-divider;
+
+		&:last-child {
+			border-bottom: 0;
+		}
+
+		&.is-locked {
+			color: $dash-muted;
+		}
+	}
+
+	.adpresso-premium-label {
+		font-size: 1em;
+		white-space: nowrap;
+	}
+}
+
+.adpresso-dash-modrows__name {
+	display: flex;
+	flex-direction: column;
+	gap: .2em;
+	min-width: 0;
+
+	a {
+		color: $color-primary;
+	}
+}
+
+// On = the active ButtonGroup choice (teal, check, pill), Off = its outline.
+.adpresso-dash-state-pill {
+	display: inline-flex;
+	flex: 0 0 auto;
+	align-items: center;
+	gap: .4em;
+	padding: .35em .9em;
+	border: .12em solid $color-icon;
+	border-radius: 3em;
+	background: $color-white;
+	font-size: .95em;
+	font-weight: 500;
+	line-height: 1.4;
+	color: $dash-muted;
+	white-space: nowrap;
+
+	.dashicons {
+		width: 1em;
+		height: 1em;
+		font-size: 1.3em;
+	}
+
+	&.is-on {
+		padding-left: .6em;
+		border-color: $color-primary;
+		background: $color-primary;
+		color: $color-white;
+	}
+}
+
+// Learn --------------------------------------------------------------------
+
+.adpresso-dash-learn {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(24em, 1fr));
+	gap: 2em 4em;
+
+	h3 {
+		margin: 0 0 1em;
+		padding-bottom: .6em;
+		border-bottom: .4em solid $color-divider;
+		font-size: $font-size;
+		font-weight: 600;
+		color: $color-text;
+	}
+}
+
+.adpresso-dash-links,
+.adpresso-dash-bullets {
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: .8em;
+
+	li {
+		margin: 0;
+	}
+}
+
+.adpresso-dash-links {
+	list-style: none;
+
+	.dashicons-external {
+		font-size: 1.1em;
+		width: 1.1em;
+		height: 1.1em;
+		margin-left: .2em;
+		vertical-align: middle;
+		text-decoration: none;
+	}
+
+	.adpresso-badge-pro {
+		display: inline-flex;
+		vertical-align: middle;
+	}
+}
+
+.adpresso-dash-bullets {
+	list-style: disc;
+	padding-left: 1.4em;
+}
+
+// Motion -------------------------------------------------------------------
+
+.adpresso-dash-spin {
+	animation: adpresso-dash-spin 1s linear infinite;
+}
+
+@keyframes adpresso-dash-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.adpresso-dash-skeleton,
+	.adpresso-dash-spin {
+		animation: none;
+	}
+}
+
+// Phones: table rows stack, the close button stays next to the box text.
+.adpresso-dash-box__body > :first-child {
+	flex: 1 1 10em;
+	min-width: 0;
+}
+
+@media (max-width: 782px) {
+	.adpresso-dash-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 1.6em;
+	}
+
+	.adpresso-dash-tile.is-2,
+	.adpresso-dash-tile.is-3,
+	.adpresso-dash-tile.is-2-at-1100 {
+		grid-column: auto;
+	}
+
+	.adpresso-dash-tile__head,
+	.adpresso-dash-tile__body {
+		padding-left: 1.6em;
+		padding-right: 1.6em;
+	}
+
+	.adpresso-dash-cell {
+		padding: 1.2em 1.2em 1em;
+	}
+
+	.adpresso-dash-cell__num {
+		font-size: 2.2em;
+	}
+
+	.adpresso-dash-modrows li {
+		flex-wrap: wrap;
+	}
+}
+
+@media (max-width: 600px) {
+	.adpresso-dash-table.adpresso-data-table {
+		// The head stays for screen readers; numeric cells repeat their column name (data-label).
+		thead {
+			position: absolute;
+			width: 1px;
+			height: 1px;
+			overflow: hidden;
+			clip-path: inset(50%);
+			white-space: nowrap;
+		}
+
+		tr {
+			display: grid;
+			grid-template-columns: minmax(0, 1fr);
+			gap: .8em;
+			padding: 1.1em 0;
+			border-bottom: .12em solid $color-divider;
+		}
+
+		td {
+			display: block;
+			padding: 0;
+			border-bottom: 0;
+		}
+
+		td[data-label]::before {
+			content: attr(data-label) ': ';
+			color: $dash-muted;
+		}
+
+		.adpresso-dash-finding__tag,
+		.adpresso-dash-finding__action {
+			width: auto;
+			text-align: left;
+		}
+	}
+}
+
+// Busy buttons keep the focus (aria-disabled instead of disabled).
+.adpresso-dash .adpresso-btn[aria-disabled="true"] {
+	opacity: .6;
+	cursor: default;
+}

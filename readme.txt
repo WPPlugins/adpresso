@@ -3,7 +3,7 @@ Contributors: adpresso, stephde123, schmidt25
 Tags: ads, banner, adsense, affiliate, ad manager, amazon, click fraud protection, lazy loading, tracking, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.8.1
+Stable tag: 1.9.0
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -30,6 +30,7 @@ AdPresso is designed for maximum flexibility. Its compatibility with virtually e
 
 * All ad types: e.g., banners, text links, display ads, HTML5 ads, affiliate ads, or header bidding
 * All ad networks: e.g., Amazon, Google AdSense, Ezoic, Booking.com, AWIN, Tradedoubler, Mediavine, Infolinks
+* All tracking pixels and header codes: e.g., Meta Pixel, TikTok Pixel, Pinterest Tag, LinkedIn Insight Tag, Reddit Pixel, Snapchat Pixel, X Pixel, Microsoft Advertising UET, Microsoft Clarity
 
 **Ad Management**
 
@@ -55,6 +56,7 @@ AdPresso lets you automatically inject ads into your website using a wide range 
 
 * Inject ads at the top or bottom of post content, in the sidebar, footer, or header
 * Inject ads within content, e.g. between paragraphs or after any headline, image, or other HTML element
+* Add header and footer code, such as tracking pixels or verification tags, without editing your theme
 
 **Google AdSense**
 
@@ -88,6 +90,8 @@ AdPresso supports the IAB TCF and goes beyond it: it reads consent from your CMP
 * Consent method auto-detection
 * Cookie consent 
 * TCF consent
+* Load tracking pixels only after consent to marketing cookies
+* Tie each pixel to exactly one service of Real Cookie Banner, DSGVO Pixelmate, Borlabs Cookie or Complianz (Pro)
 
 **Import & Migration** 
 
@@ -102,7 +106,7 @@ Existing Advanced Ads blocks keep working and can be converted in bulk.
 
 The free AdPresso plugin is a complete toolkit for monetizing any website. But AdPresso Pro is the next step: a package of proven features designed to help you fine-tune your ad performance.
 
-[Click here to purchase the best premium WordPress ad management plugin now!](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)
+[Click here for the best price for our premium WordPress ad management plugin now!](https://wpadpresso.com/pricing/?utm_source=wordpress&utm_medium=description-link&utm_campaign=pro&utm_content=description)
 
 * Advanced placements and layouts (e.g., popups with exit-intent, ad grids, [ad refresh](https://wpadpresso.com/docs/ad-refresh/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-refresh&utm_content=description), background ads, floating ads, page peel banners)
 * Precision targeting (e.g., [keyword targeting](https://wpadpresso.com/docs/conditions/keywords/?utm_source=wordpress&utm_medium=description-link&utm_campaign=keyword-targeting&utm_content=description), browser width)
@@ -152,6 +156,9 @@ Yes. Ads that depend on the visitor, for example on the device or on cookie cons
 = Does AdPresso work with my cookie consent plugin? =
 Yes. AdPresso reads consent from CMPs that use the IAB TCF and from popular consent plugins such as Borlabs Cookie, Complianz, Real Cookie Banner, Cookiebot, CookieYes and DSGVO Pixelmate. If your tool stores its decision in a cookie, you can enter the cookie name and value instead. Ads that need consent load only after the visitor has given it.
 
+= How do I add the Meta Pixel, TikTok Pixel or LinkedIn Insight Tag to WordPress? =
+Paste the pixel code into an HTML / Code ad and assign it to a Header code placement. AdPresso adds the code to every page without editing your theme. With the privacy module turned on, the pixel loads only after the visitor has consented to marketing cookies. With AdPresso Pro, you can tie each pixel to exactly one service of your consent plugin. AdPresso loads the base pixel. It does not send shop events such as purchases.
+
 = Why are my AdSense ads not showing? =
 AdPresso checks whether Google actually delivers AdSense ads on your site and counts filled and empty slots per day. If Google leaves a slot empty or an ad blocker stops the ad, AdPresso Pro can show a fallback ad instead.
   
@@ -167,7 +174,59 @@ With AdPresso Pro, create a Popup placement and choose when it opens: after a de
 5. Insert ads automatically, for example between paragraphs, before or after the content, or in the header and footer. Popup, background, sticky and post list placements with Pro.
 
 
+== External services ==
+
+AdPresso connects to the services below. Requests made by your server use the WordPress HTTP API, which also sends your site URL and WordPress version in the User-Agent header.
+
+= AdPresso (wpadpresso.com) =
+
+Our own website.
+
+- Blog posts: when an administrator opens the AdPresso dashboard, the plugin loads the latest posts from https://wpadpresso.com/feed/ (cached for 12 hours). The request is a standard WordPress HTTP request. AdPresso adds no data about your site or your ads to it.
+- Links to the documentation, the support page and the pricing page open wpadpresso.com only when you click them.
+
+[Terms](https://wpadpresso.com/terms/), [Privacy Policy](https://wpadpresso.com/privacy-policy/)
+
+= Freemius =
+
+Freemius handles licenses and the checkout for AdPresso Pro. AdPresso does not ask you to share usage data after activation and sends nothing unless you take one of these steps:
+
+- You opt in to usage tracking on the Plugins screen: your site URL, WordPress and PHP version, the list of plugins and themes and your name and email address are sent to Freemius.
+- You open the pricing page or the checkout: they are loaded from freemius.com in your browser.
+- You activate a license: the license key and your site URL are sent to Freemius.
+- You send the optional feedback form when deactivating the plugin.
+
+[Terms](https://freemius.com/terms/), [Privacy Policy](https://freemius.com/privacy/)
+
+= Google AdSense =
+
+Only if you use AdSense, either through the AdSense module or by adding AdSense code to an ad: the browsers of your visitors load the AdSense script from pagead2.googlesyndication.com, and Google receives their IP address and the data Google uses to select ads. With the privacy module turned on, the script loads only after consent. Your server sends nothing to Google. The AdSense delivery check runs on your own site.
+
+[Terms](https://policies.google.com/terms), [Privacy Policy](https://policies.google.com/privacy)
+
+= Ad and tracking code you add yourself =
+
+Any code you paste into an ad or a header placement (ad networks, tracking pixels) connects the browsers of your visitors to that provider. Which data is sent depends on the code.
+
 == Changelog ==
+
+= 1.9.0 =
+- Feature: add dashboard with status checks, statistics, notifications and tips
+- Feature: reserve ad space to prevent layout shifts (CLS)
+- Feature: add fallback ads for groups
+- Feature: add Content Length and User Agent conditions (Pro)
+- Feature: disable automatic content ads on single posts and pages
+- Improvement: load ads only with consent to a specific consent service, e.g. a TikTok or Meta pixel, now with more consent plugins (Pro)
+- Improvement: add "Paginated Pages" to the General Pages condition
+- Improvement: ignore cache preloading bots in statistics
+- Improvement: prevent clicks from being counted when links are prefetched (Pro)
+- Improvement: Advanced Ads migration now imports layer, sticky, background, BuddyPress and bbPress placements
+- Fix: import AdSense sizes, ad labels, reserved space and page type conditions correctly from Advanced Ads
+- Fix: show inline ads from Advanced Ads shortcodes inline again
+- Fix: detect marketing consent with Borlabs Cookie 3
+- Fix: stop ad blockers from blocking HTML5 ads and don't count impressions for blocked ones
+- Fix: allow HTML5 uploads when server temp folders cannot be listed
+- Fix: prevent PHP warning for groups without refresh settings (Pro)
 
 = 1.8.1 =
 - Fix: show the full AdPresso menu right after activation

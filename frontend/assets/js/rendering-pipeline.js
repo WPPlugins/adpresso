@@ -253,7 +253,7 @@
 				}
 			} else {
 				// A popup's own live DOM (once shown) is owned entirely by the popup JS.
-				mainPlacementWrapper = AdPresso.utils.createPlacementWrapper( config, prefix );
+				mainPlacementWrapper = AdPresso.utils.createPlacementWrapper( config, prefix, adsToRenderConfigs || [] );
 			}
 
 			config.ad_label_text = originalLabelText;

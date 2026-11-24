@@ -209,9 +209,10 @@ window.AdPresso = window.AdPresso || {};
 				linkAttributes.rel = 'sponsored';
 			}
 
-			// Counted at the redirect itself instead (LinkRedirector)
+			// Counted at the redirect itself instead (LinkRedirector); link preloaders skip data-no-instant links.
 			if ( config.redirectTracked ) {
 				linkAttributes[ `data-${prefix}-click-src` ] = 'redirect';
+				linkAttributes[ 'data-no-instant' ] = '';
 			}
 
 			const link = createElement( 'a', linkAttributes );
@@ -284,6 +285,7 @@ window.AdPresso = window.AdPresso || {};
 			const rawLinkAttrs = { href: config.redirectTracked ? withClickContext( config.wrapLinkUrl, context ) : config.wrapLinkUrl, target: config.wrapLinkTarget || '_self', rel: config.wrapLinkRel || 'noopener noreferrer' };
 			if ( config.redirectTracked ) {
 				rawLinkAttrs[ `data-${prefix}-click-src` ] = 'redirect';
+				rawLinkAttrs[ 'data-no-instant' ] = '';
 			}
 			const container = config.wrapLinkUrl
 				? createElement( 'a', rawLinkAttrs )
@@ -314,6 +316,7 @@ window.AdPresso = window.AdPresso || {};
 		// Counted at the redirect itself instead (LinkRedirector)
 		if ( config.wrapLinkUrl && config.redirectTracked ) {
 			wrapperAttrs[ `data-${prefix}-click-src` ] = 'redirect';
+			wrapperAttrs[ 'data-no-instant' ] = '';
 		}
 		// %link%: the author wrote the <a>, so tracking.js recognises it by URL (same as LinkHandler::wrap()).
 		if ( config.linkUrl && config.redirectTracked ) {
@@ -422,7 +425,7 @@ window.AdPresso = window.AdPresso || {};
 	 * @returns {HTMLElement} The outer wrapper, or (should_wrap:false) an
 	 *   invisible display:contents anchor - never null, see below.
 	 */
-	function createPlacementWrapper( config, prefix ) {
+	function createPlacementWrapper( config, prefix, renderedAds = [] ) {
 		const wrapperTag = config.is_inline_override ? 'span' : 'div';
 
 		if ( !config.should_wrap ) {
@@ -455,7 +458,8 @@ window.AdPresso = window.AdPresso || {};
 		// Attributes of the Wrappers (Level 1)
 		const attrs = {
 			class:                       cssClasses,
-			style:                       combineCss( inlineCss, alignment, cssOverride ),
+			// The reserved height (CLS) first, so an author's own min-height wins, like the SSR wrapper.
+			style:                       combineCss( getReserveCss( config, renderedAds ), inlineCss, alignment, cssOverride ),
 			[`data-${prefix}-wrap`]:     config.public_id,
 			[`data-${prefix}-instance`]: generateInstanceHash()
 		};
@@ -482,6 +486,20 @@ window.AdPresso = window.AdPresso || {};
 	 * @param {...string} parts
 	 * @returns {string}
 	 */
+	/**
+	 * Reserved height for the wrapper: the chosen ad's when its group keeps it for the page view, else the tallest.
+	 */
+	function getReserveCss( config, renderedAds ) {
+		const byAd = config.reserve_css_by_ad;
+		if ( byAd && renderedAds.length === 1 ) {
+			const adId = String( renderedAds[0].id || renderedAds[0].adId || '' );
+			if ( Object.hasOwn( byAd, adId ) ) {
+				return byAd[adId];
+			}
+		}
+		return config.reserve_css || '';
+	}
+
 	function combineCss( ...parts ) {
 		const cleaned = parts.map( part => String( part || '' ).trim().replace( /[;\s]+$/, '' ) ).filter( Boolean );
 		return cleaned.length ? `${cleaned.join( '; ' )};` : '';

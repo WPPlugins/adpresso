@@ -6,6 +6,7 @@ use AdPresso\Admin\Metaboxes\Group_Banner_Blindness_Box;
 use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
 use AdPresso\Infrastructure\ParamsHandler;
 use AdPresso\Admin\Metaboxes\Conditions_Box;
+use AdPresso\Admin\Metaboxes\Fallback_Box;
 use AdPresso\Admin\Metaboxes\Group_Ads_Box;
 use AdPresso\Admin\Metaboxes\Group_Output_Box;
 
@@ -46,6 +47,7 @@ class Group_Metaboxes_Orchestrator {
 			Group_Banner_Blindness_Box::class,
 			Scheduling_Frequency_Box::class,
 			Conditions_Box::class,
+			Fallback_Box::class,
 		];
 
 		/**

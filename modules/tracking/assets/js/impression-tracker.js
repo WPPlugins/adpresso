@@ -52,20 +52,30 @@
 			});
 		};
 
-		// A slide counts once it is shown in its slider, like a refresh rotation, not every slide on load.
-		const container = adElement.closest( sliderSlide ) ? adElement.closest( sliderContainer ) : null;
-		if ( container && typeof IntersectionObserver === 'function' ) {
-			const observer = new IntersectionObserver( ( entries ) => {
-				if ( entries.some( entry => entry.isIntersecting && entry.intersectionRatio >= SLIDE_SHOWN_RATIO ) ) {
-					observer.disconnect();
-					count();
-				}
-			}, {root: container, threshold: SLIDE_SHOWN_RATIO} );
-			observer.observe( adElement );
-			return;
-		}
+		const start = () => {
+			// A slide counts once it is shown in its slider, like a refresh rotation, not every slide on load.
+			const container = adElement.closest( sliderSlide ) ? adElement.closest( sliderContainer ) : null;
+			if ( container && typeof IntersectionObserver === 'function' ) {
+				const observer = new IntersectionObserver( ( entries ) => {
+					if ( entries.some( entry => entry.isIntersecting && entry.intersectionRatio >= SLIDE_SHOWN_RATIO ) ) {
+						observer.disconnect();
+						count();
+					}
+				}, {root: container, threshold: SLIDE_SHOWN_RATIO} );
+				observer.observe( adElement );
+				return;
+			}
 
-		count();
+			count();
+		};
+
+		// An HTML5 ad counts once its frame loaded, never when an ad blocker stopped it.
+		const loaded = AdPresso.tracking.whenAdLoaded ? AdPresso.tracking.whenAdLoaded( adElement ) : true;
+		if ( loaded === true ) {
+			start();
+		} else {
+			loaded.then( ( ok ) => ok && start() );
+		}
 	}
 
 	AdPresso.events.on( 'adpresso:adRendered', handleAdRendered );

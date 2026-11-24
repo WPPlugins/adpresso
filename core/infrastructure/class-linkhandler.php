@@ -212,7 +212,8 @@ class LinkHandler {
 
 		$click_src_attr = '';
 		if ( $is_tracked ) {
-			$click_src_attr = sprintf( ' data-%s-click-src="redirect"', $prefix );
+			// data-no-instant: link preloaders (instant.page, WP Rocket, Perfmatters) skip it, a preload is no click.
+			$click_src_attr = sprintf( ' data-%s-click-src="redirect" data-no-instant', $prefix );
 			$url            = self::with_click_context( $url, $context );
 		}
 

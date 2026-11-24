@@ -255,6 +255,7 @@ class AdFieldRegistry extends AbstractFieldRegistry {
 			[
 				'id'            => 'ignore_privacy_settings',
 				'label'         => __( 'Ignore Privacy Settings', 'adpresso' ),
+				'description'   => __( 'Shows the ad without consent. A CMP Service ID still applies: then the consent to that service decides.', 'adpresso' ),
 				'type'          => 'toggle',
 				'sanitize_type' => 'uint',
 				'default'       => '0',

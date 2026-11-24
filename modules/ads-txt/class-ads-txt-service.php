@@ -212,10 +212,12 @@ class AdsTxtService {
 			wp_send_json_error( [ 'message' => __( 'ads.txt is not writable.', 'adpresso' ) ] );
 		}
 
-		$backup_name = 'ads.txt.backup-' . current_time( 'Ymd-His' );
-		$destination = ABSPATH . $backup_name;
+		// Into uploads, never into the site root.
+		$backup_dir  = trailingslashit( wp_upload_dir()['basedir'] ) . 'adpresso';
+		$backup_name = 'ads-txt-backup-' . current_time( 'Ymd-His' ) . '.txt';
+		$destination = trailingslashit( $backup_dir ) . $backup_name;
 
-		if ( ! $wp_filesystem->move( $original, $destination ) ) {
+		if ( ! wp_mkdir_p( $backup_dir ) || ! $wp_filesystem->move( $original, $destination ) ) {
 			wp_send_json_error( [ 'message' => __( 'Backup failed.', 'adpresso' ) ] );
 		}
 
@@ -228,7 +230,7 @@ class AdsTxtService {
 
 		wp_send_json_success( [
 			/* translators: %s is the name of the backup file. */
-			'message' => sprintf( __( 'File successfully saved as %s', 'adpresso' ), $backup_name ),
+			'message' => sprintf( __( 'File successfully saved as %s', 'adpresso' ), 'uploads/adpresso/' . $backup_name ),
 		] );
 	}
 

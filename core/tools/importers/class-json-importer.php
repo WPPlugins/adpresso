@@ -448,6 +448,7 @@ class NativeJSONImporter extends AbstractImporter {
 	private function import_groups( array $groups_data ): int {
 		$custom_code_keys = $this->custom_code_meta_keys( GroupFieldRegistry::get() );
 		$imported_count   = 0;
+		$fallbacks        = [];
 
 		foreach ( $groups_data as $group_data ) {
 			if ( ! is_array( $group_data ) ) {
@@ -472,8 +473,18 @@ class NativeJSONImporter extends AbstractImporter {
 					}
 					$meta_value = $remapped_ads;
 				}
+				// The fallback may be a group imported later in this loop: remapped once all groups exist.
+				if ( Constants::META_PREFIX . 'general_fallback' === $meta_key ) {
+					$fallbacks[ $post_id ] = (int) $meta_value;
+					continue;
+				}
 				$this->write_meta( $post_id, $meta_key, $meta_value );
 			}
+		}
+
+		foreach ( $fallbacks as $post_id => $old_item_id ) {
+			$new_item_id = $this->id_map['ads'][ $old_item_id ] ?? $this->id_map['groups'][ $old_item_id ] ?? 0;
+			$this->write_meta( $post_id, Constants::META_PREFIX . 'general_fallback', $new_item_id );
 		}
 
 		return $imported_count;

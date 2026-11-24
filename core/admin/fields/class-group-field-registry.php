@@ -2,6 +2,7 @@
 
 namespace AdPresso\Fields;
 
+use AdPresso\Admin\Metaboxes\Fallback_Box;
 use AdPresso\Admin\Metaboxes\Group_Ads_Box;
 use AdPresso\Admin\Metaboxes\Group_Banner_Blindness_Box;
 use AdPresso\Admin\Metaboxes\Group_Output_Box;
@@ -203,6 +204,26 @@ class GroupFieldRegistry extends AbstractFieldRegistry {
 				'sanitize_type'       => 'array:key',
 				'box'                 => Scheduling_Frequency_Box::class,
 				'premium'             => true,
+			],
+			[
+				'id'          => 'general_fallback',
+				'type'        => 'token_select',
+				'label'       => __( 'Fallback item', 'adpresso' ),
+				'description' => __( 'Shown when none of the ads in this group can be displayed, for example because of their conditions, schedule or expiry date. It comes before the general fallback of the placement and the global one.', 'adpresso' ),
+				'isSingle'    => true,
+				'options'     => [
+					[
+						'label'   => __( 'Ads', 'adpresso' ),
+						'options' => adpresso_get_ad_repository()->get_ads_for_select(),
+						'class'   => 'adpresso-color-ad',
+					],
+					[
+						'label'   => __( 'Groups', 'adpresso' ),
+						'options' => adpresso_get_group_repository()->get_groups_for_select(),
+						'class'   => 'adpresso-color-group',
+					],
+				],
+				'box'         => Fallback_Box::class,
 			],
 		] );
 	}

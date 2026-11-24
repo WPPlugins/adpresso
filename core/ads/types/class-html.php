@@ -304,6 +304,15 @@ class Html implements AdTypeInterface {
 				'label'   => __( 'Ad Content', 'adpresso' ),
 				'default' => '',
 			],
+			[
+				'id'            => 'ad_height',
+				'type'          => 'number',
+				'sanitize_type' => 'uint',
+				'label'         => __( 'Height (px)', 'adpresso' ),
+				'description'   => __( 'Placements keep this much room free while the ad loads. Filled in from the code when it states a size.', 'adpresso' ),
+				'min'           => 0,
+				'default'       => '',
+			],
 		];
 
 
@@ -357,8 +366,8 @@ class Html implements AdTypeInterface {
 				'id'          => 'privacy_custom_service_id',
 				'type'        => 'text',
 				'label'       => __( 'CMP Service ID', 'adpresso' ),
-				'placeholder' => 'z.B. google-adsense',
-				'description' => __( 'Enter the specific ID/Slug from your CMP (Borlabs, RCB, etc.) that needs consent for this ad to run.', 'adpresso' ),
+				'placeholder' => __( 'e.g. tiktok-pixel', 'adpresso' ),
+				'description' => __( 'The ID or slug of the service in your consent banner. The ad then loads only with consent to exactly this service, also with "Ignore Privacy Settings". Works with Real Cookie Banner, Borlabs Cookie, Complianz and DSGVO Pixelmate; with other banners the general marketing consent applies.', 'adpresso' ),
 				'section'     => 'content',
 				'default'     => '',
 				'disabled'    => true,

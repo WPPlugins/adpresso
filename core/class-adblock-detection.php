@@ -7,6 +7,8 @@
 
 namespace AdPresso\Core;
 
+use AdPresso\Constants;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -50,16 +52,17 @@ class AdblockDetection {
 	}
 
 	/**
-	 * The detector's config: bait and control URLs.
+	 * The detector's config: bait and control URLs, and the path part of HTML5 ad frames.
 	 *
-	 * @return array{probes: string[], control: string}
+	 * @return array{probes: string[], control: string, html5Path: string}
 	 */
 	public static function get_config(): array {
 		$base = plugin_dir_url( ADPRESSO_FILE ) . self::BAIT_DIR;
 
 		return [
-			'probes'  => array_map( static fn( string $file ) => $base . $file, self::BAIT_FILES ),
-			'control' => $base . self::CONTROL_FILE,
+			'probes'    => array_map( static fn( string $file ) => $base . $file, self::BAIT_FILES ),
+			'control'   => $base . self::CONTROL_FILE,
+			'html5Path' => '/' . Constants::HTML5_DIR . '/',
 		];
 	}
 

@@ -132,13 +132,17 @@ class FrontendAttributes {
 		];
 
 		// Reserve space so the ad doesn't push content down when JS inserts it (CLS).
-		// Only when the resolved item has known dimensions - same source the SSR <img> uses.
-		if ( $item instanceof Ad ) {
+		// display:block would print the script's JSON as text: hide it so only the reserved box remains.
+		$hide_text   = 'font-size:0;line-height:0;color:transparent;overflow:hidden;';
+		$reserve_css = SpaceReservation::get_css( $placement );
+		if ( $reserve_css !== '' ) {
+			$attrs['style'] = 'display:block;width:100%;' . $reserve_css . ';' . $hide_text;
+		} elseif ( $item instanceof Ad && ! SpaceReservation::is_off( $placement ) ) {
+			// Scaling ads with known dimensions (same source the SSR <img> uses) keep their aspect ratio.
 			$width  = (int) ( $placement->frontend_config_data['item']['width'] ?? 0 );
 			$height = (int) ( $placement->frontend_config_data['item']['height'] ?? 0 );
 			if ( $width > 0 && $height > 0 ) {
-				// display:block would print the script's JSON as text: hide it so only the reserved box remains.
-				$attrs['style'] = sprintf( 'display:block;width:100%%;max-width:%dpx;aspect-ratio:%d / %d;font-size:0;line-height:0;color:transparent;overflow:hidden;', $width, $width, $height );
+				$attrs['style'] = sprintf( 'display:block;width:100%%;max-width:%dpx;aspect-ratio:%d / %d;', $width, $width, $height ) . $hide_text;
 			}
 		}
 

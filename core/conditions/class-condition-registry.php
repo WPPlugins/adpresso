@@ -82,6 +82,14 @@ class Condition_Registry {
 				'premium' => true,
 				'disabled' => true,
 			],
+			'content_length'           => [
+				'label'      => __( 'Content Length', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium'    => true,
+				'disabled'   => true,
+			],
 			'referrer_url' => [
 				'label'      => __( 'Referrer URL', 'adpresso' ),
 				'group'      => 'Pro',
@@ -124,6 +132,14 @@ class Condition_Registry {
 			],
 			'browser_width'            => [
 				'label'      => __( 'Browser Width', 'adpresso' ),
+				'group'      => 'Pro',
+				'operators'  => [],
+				'valueField' => [],
+				'premium'    => true,
+				'disabled'   => true,
+			],
+			'user_agent'               => [
+				'label'      => __( 'User Agent', 'adpresso' ),
 				'group'      => 'Pro',
 				'operators'  => [],
 				'valueField' => [],

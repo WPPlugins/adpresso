@@ -7,6 +7,7 @@
 
 namespace AdPresso\Core\Tools\Importers;
 
+use AdPresso\Dashboard\DashboardHealth;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -73,38 +74,42 @@ class A2BlockConverter {
 		];
 		$post_ids = $this->find_post_ids();
 		delete_transient( self::SCAN_TRANSIENT );
+		DashboardHealth::invalidate();
 
 		// Without kses filters: a user without unfiltered_html must not strip the ad code of other posts.
 		$had_kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
 		kses_remove_filters();
 
-		foreach ( $post_ids as $post_id ) {
-			if ( $result['posts'] >= self::BATCH_SIZE ) {
-				break;
+		// The filters come back even when an update throws.
+		try {
+			foreach ( $post_ids as $post_id ) {
+				if ( $result['posts'] >= self::BATCH_SIZE ) {
+					break;
+				}
+				$converted           = $this->convert_content( (string) get_post_field( 'post_content', $post_id ) );
+				$result['unmapped'] += $converted['stats']['unmapped'];
+				if ( 0 === $converted['stats']['converted'] ) {
+					continue;
+				}
+
+				// WP stores a revision only after the update, so keep the original first.
+				wp_save_post_revision( $post_id );
+				wp_update_post(
+					[
+						'ID'           => $post_id,
+						'post_content' => wp_slash( $converted['content'] ),
+					]
+				);
+
+				++$result['posts'];
+				$result['converted'] += $converted['stats']['converted'];
 			}
-			$converted           = $this->convert_content( (string) get_post_field( 'post_content', $post_id ) );
-			$result['unmapped'] += $converted['stats']['unmapped'];
-			if ( 0 === $converted['stats']['converted'] ) {
-				continue;
+
+			$this->convert_widgets( $result );
+		} finally {
+			if ( $had_kses ) {
+				kses_init_filters();
 			}
-
-			// WP stores a revision only after the update, so keep the original first.
-			wp_save_post_revision( $post_id );
-			wp_update_post(
-				[
-					'ID'           => $post_id,
-					'post_content' => wp_slash( $converted['content'] ),
-				]
-			);
-
-			++$result['posts'];
-			$result['converted'] += $converted['stats']['converted'];
-		}
-
-		$this->convert_widgets( $result );
-
-		if ( $had_kses ) {
-			kses_init_filters();
 		}
 
 		$result['remaining'] = $this->count_convertible_posts();

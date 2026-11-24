@@ -158,7 +158,7 @@ class Admin_Menu {
 
 		return sprintf(
 		/* translators: %1$s is the URL to add a new review */
-			__( 'If AdPresso makes your life easier, consider leaving a <a class="adpresso-color-text-primary" href="%1$s" target="_blank">&#9733;&#9733;&#9733;&#9733;&#9733; review</a>', 'adpresso' ),
+			__( 'If AdPresso makes your life easier, consider leaving a <a class="adpresso-color-text-primary" href="%1$s" target="_blank">review</a>', 'adpresso' ),
 			'https://wordpress.org/support/plugin/adpresso/reviews/#new-post'
 		);
 	}

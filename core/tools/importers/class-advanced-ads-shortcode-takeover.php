@@ -40,7 +40,7 @@ class A2ShortcodeTakeover {
 	 * @return string
 	 */
 	public function render_legacy_ad( $atts ): string {
-		$atts      = is_array( $atts ) ? $atts : [];
+		$atts      = $this->normalize_atts( is_array( $atts ) ? $atts : [] );
 		$legacy_id = (int) ( $atts['id'] ?? 0 );
 
 		if ( ! $legacy_id ) {
@@ -110,5 +110,21 @@ class A2ShortcodeTakeover {
 		}
 
 		return '';
+	}
+
+	/**
+	 * Advanced Ads shows an ad inline as soon as the attribute is there (inline="1"), AdPresso expects inline="true".
+	 * Only [the_ad] knows the attribute there, groups and placements ignore it.
+	 *
+	 * @param array $atts Shortcode attributes.
+	 *
+	 * @return array
+	 */
+	private function normalize_atts( array $atts ): array {
+		if ( isset( $atts['inline'] ) ) {
+			$atts['inline'] = 'true';
+		}
+
+		return $atts;
 	}
 }

@@ -10,6 +10,7 @@ use AdPresso\Conditions\Interfaces\ConditionInterface;
 use AdPresso\Core\Traits\DebuggableDecisionTrait;
 use AdPresso\Groups\GroupTypeRegistry;
 use AdPresso\Infrastructure\Settings;
+use AdPresso\Infrastructure\Util;
 use AdPresso\Infrastructure\SvgLoader;
 
 /**
@@ -28,6 +29,20 @@ class Group extends Entity {
 
 	/** @var Ad[] Store the winning ads of the current render cycle */
 	public array $last_rendered_ads = [];
+
+	/**
+	 * Shown when none of the group's ads can be displayed (meta general_fallback).
+	 *
+	 * @var Entity|null
+	 */
+	private ?Entity $fallback_entity = null;
+
+	/**
+	 * Groups resolving their fallback right now, so A -> B -> A ends.
+	 *
+	 * @var array<int|string, true>
+	 */
+	private static array $resolving_fallback = [];
 
 	/**
 	 * Gets the (default) GroupType object.
@@ -187,15 +202,8 @@ class Group extends Entity {
 
 		// Get assigned ads and check their validity.
 		$raw_ad_data = $this->get_raw_ad_data();
-		if ( empty( $raw_ad_data ) ) {
-			$this->is_backend_valid  = false;
-			$this->skip_reason       = __( 'Group contains no ads', 'adpresso' );
-			$this->backend_processed = true;
 
-			return;
-		}
-
-		$ad_repo                = adpresso_get_ad_repository();
+		$ad_repo                = $raw_ad_data ? adpresso_get_ad_repository() : null;
 		$group_item_requires_js = false;
 		$child_ad_configs       = [];
 
@@ -229,10 +237,14 @@ class Group extends Entity {
 			$child_ad_configs[ $ad_id ] = $ad_config;
 		}
 
-		// Check if any valid ads remain after filtering.
-		if ( empty( $this->valid_child_ads ) ) {
+		$this->fallback_entity = $this->resolve_fallback_entity();
+
+		// No valid ad left: only the group's fallback keeps it alive.
+		if ( empty( $this->valid_child_ads ) && ! $this->fallback_entity ) {
 			$this->is_backend_valid  = false;
-			$this->skip_reason       = __( 'No valid ads available in group after backend checks', 'adpresso' );
+			$this->skip_reason       = empty( $raw_ad_data )
+				? __( 'Group contains no ads', 'adpresso' )
+				: __( 'No valid ads available in group after backend checks', 'adpresso' );
 			$this->backend_processed = true;
 
 			return;
@@ -240,6 +252,10 @@ class Group extends Entity {
 
 		$this->is_backend_valid        = true;
 		$this->requires_frontend_logic = $group_item_requires_js;
+		// Without own ads the fallback is what shows, so its browser-side checks decide the path.
+		if ( empty( $this->valid_child_ads ) && $this->fallback_entity->requires_frontend_logic ) {
+			$this->requires_frontend_logic = true;
+		}
 
 		// Check if the group's own conditions require JS.
 		if ( ConditionHelper::tree_contains_frontend_conditions( $this->conditions_json ) ) {
@@ -267,6 +283,11 @@ class Group extends Entity {
 			$this->frontend_config_data['slider_css']      = self::get_slider_css();
 		}
 
+		if ( $this->fallback_entity ) {
+			// placement-controller.js tries it when the group selects no ad; consent-checked like the group itself.
+			$this->frontend_config_data['fallback_item'] = Util::get_fallback_frontend_config( $this->fallback_entity );
+		}
+
 		if ( $this->get_meta( 'refresh', false ) ) {
 			$this->frontend_config_data['refresh_config'] = [
 				'enabled'  => true,
@@ -276,6 +297,48 @@ class Group extends Entity {
 		}
 
 		$this->backend_processed = true;
+	}
+
+	/**
+	 * The group's fallback, shown when none of its ads can be displayed.
+	 *
+	 * @return Entity|null
+	 */
+	public function get_fallback_entity(): ?Entity {
+		if ( ! $this->backend_processed ) {
+			$this->processBackendData();
+		}
+
+		return $this->fallback_entity;
+	}
+
+	/**
+	 * Loads the fallback set in the group: a valid ad, or a group with valid ads of its own (no fallback chains).
+	 *
+	 * @return Entity|null
+	 */
+	private function resolve_fallback_entity(): ?Entity {
+		$fallback_id = (int) $this->get_meta( 'general_fallback', 0 );
+		$own_id      = $this->get_id();
+		if ( $fallback_id <= 0 || $fallback_id === $own_id || isset( self::$resolving_fallback[ $own_id ] ) ) {
+			return null;
+		}
+
+		self::$resolving_fallback[ $own_id ] = true;
+		try {
+			$entity = Util::get_entity_from_post( $fallback_id );
+			// get_valid_ads() processes the group first.
+			if ( $entity instanceof Group && ! $entity->get_valid_ads() ) {
+				return null;
+			}
+			if ( ! ( $entity instanceof Ad || $entity instanceof Group ) || ! $entity->is_backend_valid ) {
+				return null;
+			}
+
+			return $entity;
+		} finally {
+			unset( self::$resolving_fallback[ $own_id ] );
+		}
 	}
 
 	/**
@@ -360,21 +423,50 @@ class Group extends Entity {
 				}
 			}
 
-			if ( empty( $valid_ads ) ) {
-				return null;
+			$output = null;
+			if ( ! empty( $valid_ads ) ) {
+				$group_context                 = $context;
+				$group_context['placement_id'] = $placement_id;
+				$group_context['group_id']     = $this->get_id();
+
+				$output = $group_type_object->output(
+					$this,
+					apply_filters( 'adpresso_ssr_output_group_context', $group_context, $this ),
+					$valid_ads
+				);
 			}
 
-			$context['placement_id'] = $placement_id;
-			$context['group_id']     = $this->get_id();
-
-			return $group_type_object->output(
-				$this,
-				apply_filters( 'adpresso_ssr_output_group_context', $context, $this ),
-				$valid_ads,
-			);
+			return ( null === $output || '' === $output ) ? $this->render_fallback_ssr( $context ) : $output;
 		}
 
 		return null;
+	}
+
+	/**
+	 * Server-side output of the group's fallback when the group itself shows nothing.
+	 *
+	 * @param array $context The render context the group got.
+	 *
+	 * @return string|null
+	 */
+	private function render_fallback_ssr( array $context ): ?string {
+		$fallback = $this->fallback_entity;
+		// Its browser-side conditions can't be checked here.
+		if ( ! ( $fallback instanceof Ad || $fallback instanceof Group ) || $fallback->requires_frontend_logic || ! $fallback->can_be_displayed() ) {
+			return null;
+		}
+
+		$this->log_decision( $fallback->get_id(), 'fallback', 'No ad of the group can be displayed, showing the group fallback.' );
+		// Marks the ads as a fallback (FrontendAttributes), so the SSR scan of tracking.js can count it.
+		$output = $fallback->render_ssr( array_merge( $context, [ 'fallback' => 'group' ] ) );
+		if ( null === $output || '' === $output ) {
+			return null;
+		}
+
+		// What was rendered, for mark_as_rendered() and the space reservation.
+		$this->last_rendered_ads = $fallback instanceof Group ? $fallback->last_rendered_ads : [ $fallback->get_id() => $fallback ];
+
+		return $output;
 	}
 
 	/**

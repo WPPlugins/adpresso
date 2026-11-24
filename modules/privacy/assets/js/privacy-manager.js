@@ -43,6 +43,10 @@ window.AdPresso = window.AdPresso || {};
 		tcfData:   null
 	};
 
+	// Consent per banner service (Pro "CMP Service ID"): the checker answers true/false, or null if the banner can't tell.
+	let serviceChecker = null;
+	const trackedServices = new Set();
+
 	const debugFlags = {
 		cookieCheckStarted:   false,
 		cookieNotFound:       false,
@@ -81,7 +85,7 @@ window.AdPresso = window.AdPresso || {};
 	function updateConsentState( newStatus, source, reason = '', tcfSpecificData = null, allowNPA = false ) {
 		const oldStatus = currentConsentDetails.status;
 		const oldSource = currentConsentDetails.source;
-		currentConsentDetails = {status: newStatus, renderNPA: allowNPA, source: source, reason: reason, tcfData: normalizeTcfData( tcfSpecificData )};
+		currentConsentDetails = {status: newStatus, renderNPA: allowNPA, source: source, reason: reason, tcfData: normalizeTcfData( tcfSpecificData ), services: readServices()};
 
 		const isDefinitiveUserOrCMPDecision =
 			newStatus === 'accepted' ||
@@ -110,6 +114,82 @@ window.AdPresso = window.AdPresso || {};
 			console.log( `AdPresso Privacy: State changed from '${oldStatus}' (source: ${oldSource}) to '${newStatus}' (Source: ${source}). Reason: ${reason}`, currentConsentDetails );
 		}
 		AdPresso.events.dispatch( 'adpresso:privacyStateChange', {...currentConsentDetails} );
+	}
+
+	/**
+	 * The checker's answer for one service: true, false, or null (no checker, or the banner can't tell).
+	 *
+	 * @param {string} serviceId
+	 * @returns {boolean|null}
+	 */
+	function serviceStatus( serviceId ) {
+		if ( typeof serviceChecker !== 'function' ) {
+			return null;
+		}
+		try {
+			const answer = serviceChecker( serviceId );
+			return answer === true || answer === false ? answer : null;
+		} catch ( e ) {
+			return false;
+		}
+	}
+
+	/**
+	 * Snapshot of the services items asked for, so a state change can tell that one of them changed.
+	 *
+	 * @returns {Object<string, boolean|null>}
+	 */
+	function readServices() {
+		const services = {};
+		trackedServices.forEach( ( id ) => {
+			services[ id ] = serviceStatus( id );
+		} );
+		return services;
+	}
+
+	/**
+	 * Re-reads the tracked services; announces the state again if one changed (the page-wide status may not).
+	 */
+	function refreshServices() {
+		if ( trackedServices.size === 0 ) {
+			return;
+		}
+		const services = readServices();
+		if ( JSON.stringify( services ) === JSON.stringify( currentConsentDetails.services || {} ) ) {
+			return;
+		}
+		currentConsentDetails = {...currentConsentDetails, services};
+		AdPresso.events.dispatch( 'adpresso:privacyStateChange', {...currentConsentDetails} );
+	}
+
+	/**
+	 * Consent for one item: an ad bound to a banner service follows that service alone, the rest the page-wide state.
+	 * A banner that can't answer per service leaves the page-wide state in charge.
+	 *
+	 * @param {object} details State as dispatched (carries the services snapshot).
+	 * @param {object|null} itemConfig
+	 * @returns {object}
+	 */
+	function forItem( details, itemConfig ) {
+		const serviceId = itemConfig?.privacy_custom_service_id;
+		if ( !details || !serviceId || details.status === 'not_needed' ) {
+			return details;
+		}
+		if ( !trackedServices.has( serviceId ) ) {
+			trackedServices.add( serviceId );
+		}
+		const known = details.services && Object.prototype.hasOwnProperty.call( details.services, serviceId );
+		const answer = known ? details.services[ serviceId ] : serviceStatus( serviceId );
+		if ( answer === null || answer === undefined ) {
+			return details;
+		}
+		return {
+			...details,
+			status:    answer ? 'accepted' : 'rejected',
+			renderNPA: false,
+			source:    'service',
+			reason:    `Service "${serviceId}": ${answer ? 'consent given' : 'no consent'}.`
+		};
 	}
 
 	let tcfLocatorProxy = null;
@@ -414,13 +494,16 @@ window.AdPresso = window.AdPresso || {};
 	function checkPluginConsent() {
 		const pluginCheckers = {
 			borlabs:              () => {
-				if ( typeof window.BorlabsCookie === 'undefined' || typeof window.BorlabsCookie.checkConsent === 'undefined' ) {
+				// Borlabs Cookie 3: Consents.hasConsentForServiceGroup(); older versions: checkConsent().
+				const borlabs = window.BorlabsCookie;
+				const hasGroupApi = typeof borlabs?.Consents?.hasConsentForServiceGroup === 'function';
+				if ( !hasGroupApi && typeof borlabs?.checkConsent !== 'function' ) {
 					return false;
 				}
 				if ( IS_DEBUG_MODE ) {
 					console.log( 'AdPresso Privacy (Plugin): Borlabs Cookie detected.' );
 				}
-				if ( window.BorlabsCookie.checkConsent( 'marketing' ) ) {
+				if ( hasGroupApi ? borlabs.Consents.hasConsentForServiceGroup( 'marketing' ) : borlabs.checkConsent( 'marketing' ) ) {
 					updateConsentState( 'accepted', 'plugin-borlabs', 'Borlabs: "marketing" consent given.' );
 				} else {
 					updateConsentState( 'rejected', 'plugin-borlabs', 'Borlabs: No required consent given.' );
@@ -672,6 +755,18 @@ window.AdPresso = window.AdPresso || {};
 	 * @returns {boolean} Whether a source answered.
 	 */
 	function recheckConsent() {
+		const answered = recheckPageConsent();
+		// Per-service consent can change while the page-wide state stays the same.
+		refreshServices();
+		return answered;
+	}
+
+	/**
+	 * The page-wide part of recheckConsent().
+	 *
+	 * @returns {boolean} Whether a source answered.
+	 */
+	function recheckPageConsent() {
 		if ( privacyConfig.consent_method === 'custom_cookie' ) {
 			return checkCookieConsent();
 		}
@@ -895,12 +990,20 @@ window.AdPresso = window.AdPresso || {};
 			initializePrivacyManager();
 		}
 
-		if ( currentConsentDetails.status !== 'unknown' ) {
+		// An item bound to a service: track it and read it fresh, so the returned state carries its current answer.
+		const serviceId = itemConfig?.privacy_custom_service_id;
+		if ( serviceId ) {
+			trackedServices.add( serviceId );
+			refreshServices();
+		}
+		const decided = ( details ) => forItem( details, itemConfig ).status !== 'unknown';
+
+		if ( decided( currentConsentDetails ) ) {
 			return Promise.resolve( {...currentConsentDetails} );
 		}
 
 		return new Promise( ( resolve ) => {
-			if ( currentConsentDetails.status !== 'unknown' ) {
+			if ( decided( currentConsentDetails ) ) {
 				resolve( {...currentConsentDetails} );
 				return;
 			}
@@ -928,7 +1031,7 @@ window.AdPresso = window.AdPresso || {};
 			}, timeoutDuration );
 
 			eventListener = ( event ) => {
-				if ( event.detail.status !== 'unknown' ) {
+				if ( decided( event.detail ) ) {
 					if ( IS_DEBUG_MODE ) {
 						console.log( `AdPresso Privacy (getEffective): privacyStateChange received for P#${placementConfig?.id}, resolving. Status: ${event.detail.status}` );
 					}
@@ -943,7 +1046,17 @@ window.AdPresso = window.AdPresso || {};
 		initialized:                false,
 		initialize:                 initializePrivacyManager,
 		getEffectiveConsentDetails: getEffectiveConsentDetails,
-		getCurrentConsentDetails:   () => ({...currentConsentDetails})
+		getCurrentConsentDetails:   () => ({...currentConsentDetails}),
+		forItem:                    forItem,
+		/**
+		 * Registers the per-service consent check (Pro). Returns true/false, or null if the banner can't tell.
+		 *
+		 * @param {function(string): (boolean|null)} checker
+		 */
+		registerServiceChecker:     ( checker ) => {
+			serviceChecker = typeof checker === 'function' ? checker : null;
+			refreshServices();
+		}
 	};
 
 	if ( document.readyState === 'loading' ) {

@@ -36,6 +36,7 @@ class GeneralPageTypeCondition extends AbstractCondition {
 			'is_search'     => __( 'Search Results Page', 'adpresso' ), // is_search()
 			'is_404'        => __( '404 Error Page', 'adpresso' ), // is_404()
 			'is_attachment' => __( 'Attachment Page', 'adpresso' ), // is_attachment()
+			'is_paged'      => __( 'Paginated Pages (page 2 and later)', 'adpresso' ), // is_paged(), or a split post / static front page past page 1.
 		];
 
 		$this->page_type_options = apply_filters( 'adpresso_condition_general_page_type_options', $this->page_type_options );
@@ -109,6 +110,14 @@ class GeneralPageTypeCondition extends AbstractCondition {
 
 		$match_found = false;
 		foreach ( $selected_page_types as $type_key ) {
+			// is_paged() misses split posts (<!--nextpage-->) and a paginated static front page: both use the "page" query var.
+			if ( 'is_paged' === $type_key ) {
+				if ( is_paged() || (int) get_query_var( 'page' ) > 1 ) {
+					$match_found = true;
+					break;
+				}
+				continue;
+			}
 			// Stored values are data: only offered page types may be called, never any other function.
 			if ( is_string( $type_key ) && isset( $this->labels[ $type_key ] ) && function_exists( $type_key ) ) {
 				if ( call_user_func( $type_key ) ) {

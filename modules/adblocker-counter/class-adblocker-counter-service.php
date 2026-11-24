@@ -6,6 +6,7 @@ use AdPresso\Core\AdblockDetection;
 use AdPresso\Core\Assets;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
+use AdPresso\Modules\Tracking\TrackingStorage;
 use Jaybizzle\CrawlerDetect\CrawlerDetect;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -82,8 +83,9 @@ class AdblockerCounterService {
 	 * @return WP_REST_Response
 	 */
 	public static function handle_adblock_status( WP_REST_Request $request ): WP_REST_Response {
-		$CrawlerDetect = new CrawlerDetect();
-		if ( $CrawlerDetect->isCrawler() ) {
+		$crawler_detect = new CrawlerDetect();
+		$user_agent     = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
+		if ( $crawler_detect->isCrawler() || TrackingStorage::is_cache_bot( $user_agent ) ) {
 			return rest_ensure_response( 'Bot skipped.' );
 		}
 

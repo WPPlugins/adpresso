@@ -6,6 +6,7 @@ use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
+use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Modules\ModuleManager;
 use AdPresso\RuntimeDebugger;
@@ -126,6 +127,11 @@ class ConsentPolicy {
 	 * @return bool
 	 */
 	private static function ad_is_privacy_safe( Ad $ad ): bool {
+		// The service's consent decides in the browser, so even "Ignore Privacy Settings" goes the JS way.
+		if ( self::get_service_id( $ad ) !== '' ) {
+			return false;
+		}
+
 		if ( (bool) $ad->get_meta( 'ignore_privacy_settings', 0 ) ) {
 			return true;
 		}
@@ -138,6 +144,27 @@ class ConsentPolicy {
 		$allowed_privacy_types = apply_filters( 'adpresso_privacy_exceptional_ad_types', [ 'image', 'dummy' ] );
 
 		return in_array( $ad->get_type(), $allowed_privacy_types, true );
+	}
+
+	/**
+	 * The consent banner service an ad is bound to (Pro, "CMP Service ID"), '' if none applies.
+	 * Only in the modes that read consent banners, and only while the ad's privacy options are on.
+	 *
+	 * @param Ad $ad The ad.
+	 *
+	 * @return string
+	 */
+	public static function get_service_id( Ad $ad ): string {
+		if ( ! Util::is_pro_active() || ! (bool) $ad->get_meta( 'show_privacy_options', 0 ) ) {
+			return '';
+		}
+
+		$method = Settings::get_setting( 'privacy_consent_method', 'automatic' );
+		if ( ! in_array( $method, [ 'automatic', 'plugin_mode' ], true ) ) {
+			return '';
+		}
+
+		return trim( (string) $ad->get_meta( 'privacy_custom_service_id', '' ) );
 	}
 
 	/**

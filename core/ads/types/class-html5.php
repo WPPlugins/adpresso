@@ -2,6 +2,7 @@
 
 namespace AdPresso\Ads\Types;
 
+use AdPresso\Api\Html5ExtractController;
 use AdPresso\Constants;
 use AdPresso\Entities\Ad;
 use AdPresso\Fields\AdFieldRegistry;
@@ -158,22 +159,15 @@ class Html5 implements AdTypeInterface {
 			RecursiveIteratorIterator::SELF_FIRST
 		);
 
-		$index_url  = '';
-		$index_path = '';
+		$candidates = [];
 		foreach ( $iterator as $file ) {
-			if ( ! $file->isFile() ) {
-				continue;
-			}
-
-			$filename = $file->getFilename();
-			if ( preg_match( '/^index(_[a-zA-Z0-9\-]+)?\.html?$/', $filename ) ) {
-				$upload_dir = wp_get_upload_dir()['basedir'];
-				$index_path = $file->getPathname();
-				$index_url  = str_replace( $upload_dir, '', $index_path );
-				break;
+			if ( $file->isFile() && str_starts_with( strtolower( $file->getFilename() ), 'index' ) ) {
+				$candidates[] = $file->getPathname();
 			}
 		}
-		$index_url = str_replace( '\\', '/', $index_url );
+		$index_path = (string) Html5ExtractController::find_entry( $candidates );
+		$index_url  = str_replace( wp_get_upload_dir()['basedir'], '', $index_path );
+		$index_url  = str_replace( '\\', '/', $index_url );
 		$index_url = $base_url . $index_url;
 
 		// The folder is local under uploads, so check the file itself instead of an HTTP request per render.

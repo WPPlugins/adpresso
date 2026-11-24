@@ -7,6 +7,7 @@ use AdPresso\Admin\Metaboxes\Layout_Box;
 use AdPresso\Admin\Metaboxes\Placement_General_Box;
 use AdPresso\Admin\Metaboxes\Placement_Type_Box;
 use AdPresso\Admin\Metaboxes\Scheduling_Frequency_Box;
+use AdPresso\Frontend\SpaceReservation;
 use AdPresso\Placements\PlacementTypeRegistry;
 use Exception;
 
@@ -120,6 +121,63 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 					'right'  => [ 'label' => _x( 'Right', 'Ad positioning spacing label', 'adpresso' ) ],
 					'bottom' => [ 'label' => _x( 'Bottom', 'Ad positioning spacing label', 'adpresso' ) ],
 					'left'   => [ 'label' => _x( 'Left', 'Ad positioning spacing label', 'adpresso' ) ],
+				],
+			],
+			[
+				'id'            => 'reserve_space',
+				'type'          => 'button_group',
+				'sanitize_type' => 'key',
+				'label'         => __( 'Reserve space', 'adpresso' ),
+				'description'   => __( 'Keeps room for the ad while it loads, so the content below does not jump. Automatic uses the size of the ad, if it is known.', 'adpresso' ),
+				'default'       => 'auto',
+				'options'       => [
+					'0' => [ 'label' => __( 'Automatic', 'adpresso' ), 'key' => 'auto' ],
+					'1' => [ 'label' => __( 'Off', 'adpresso' ), 'key' => 'off' ],
+					'2' => [ 'label' => __( 'Custom height', 'adpresso' ), 'key' => 'custom' ],
+				],
+				'box'           => Layout_Box::class,
+				// Overlays and code-only placements take no room in the content (SpaceReservation::SKIPPED_TYPES).
+				'depends_on'    => [
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'popup' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'ad_bar' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'background' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'header' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'footer' ],
+				],
+			],
+			[
+				'id'            => 'reserve_height',
+				'type'          => 'number',
+				'sanitize_type' => 'uint',
+				'label'         => __( 'Height on desktop (px)', 'adpresso' ),
+				/* translators: %d: viewport width in pixels */
+				'description'   => sprintf( __( 'From a screen width of %d px.', 'adpresso' ), SpaceReservation::BREAKPOINT ),
+				'min'           => 0,
+				'box'           => Layout_Box::class,
+				'depends_on'    => [
+					[ 'field_id' => 'reserve_space', 'operator' => 'is', 'value' => 'custom' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'popup' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'ad_bar' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'background' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'header' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'footer' ],
+				],
+			],
+			[
+				'id'            => 'reserve_height_mobile',
+				'type'          => 'number',
+				'sanitize_type' => 'uint',
+				'label'         => __( 'Height on mobile (px)', 'adpresso' ),
+				'description'   => __( 'Optional, for responsive ads that are taller on narrow screens. Empty: the desktop height.', 'adpresso' ),
+				'min'           => 0,
+				'box'           => Layout_Box::class,
+				'depends_on'    => [
+					[ 'field_id' => 'reserve_space', 'operator' => 'is', 'value' => 'custom' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'popup' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'ad_bar' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'background' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'header' ],
+					[ 'field_id' => 'placement_type', 'operator' => 'is_not', 'value' => 'footer' ],
 				],
 			],
 			[

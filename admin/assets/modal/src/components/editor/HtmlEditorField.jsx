@@ -1,4 +1,4 @@
-import {useMemo, useState} from '@wordpress/element';
+import {useEffect, useMemo, useRef, useState} from '@wordpress/element';
 import {__, sprintf} from '@wordpress/i18n';
 import Button from '../../../../design/components/Button';
 import ButtonGroup from '../../../../design/components/ButtonGroup';
@@ -6,6 +6,7 @@ import CodeMirrorEditor from '../editor/CodeMirrorEditor';
 import ClassicEditor from '../editor/ClassicEditor';
 // import GutenbergEditor from '../editor/GutenbergEditor';
 import {detectScriptLifecycleWarning} from '../../../../design/utils/scriptLifecycleWarning';
+import {detectAdSize} from '../../../../design/utils/adSize';
 import './GutenbergEditor.scss';
 
 const HtmlEditorField = ( {field, value, onChange, allMetaData, fields} ) => {
@@ -17,6 +18,22 @@ const HtmlEditorField = ( {field, value, onChange, allMetaData, fields} ) => {
 	];
 
 	const targetUrl = allMetaData?.target_url || '';
+
+	// Pasted code that states a size fills in the height (space reservation), unless the author typed another one.
+	const hasHeightField = Boolean( fields?.some( ( f ) => f.id === 'ad_height' ) );
+	const previousContent = useRef( value );
+	useEffect( () => {
+		if ( !hasHeightField || previousContent.current === value ) {
+			return;
+		}
+		const before = detectAdSize( previousContent.current )?.height || 0;
+		previousContent.current = value;
+		const detected = detectAdSize( value )?.height || 0;
+		const current = Number( allMetaData?.ad_height ) || 0;
+		if ( detected && detected !== current && ( current === 0 || current === before ) ) {
+			onChange( 'ad_height', detected );
+		}
+	}, [value] ); // eslint-disable-line react-hooks/exhaustive-deps
 
 	const warnings = useMemo( () => {
 		const msgs = [];

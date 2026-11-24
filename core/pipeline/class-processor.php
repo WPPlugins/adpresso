@@ -2,6 +2,7 @@
 
 namespace AdPresso\Pipeline;
 
+use AdPresso\Admin\PageAdSettings;
 use AdPresso\Entities\Ad;
 use AdPresso\Entities\Entity;
 use AdPresso\Entities\Group;
@@ -86,6 +87,19 @@ class AdPipelineProcessor {
 					] );
 					continue;
 				}
+			}
+			if ( PageAdSettings::is_injection_disabled( (string) $placement->get_type(), Plugin::get()->context ) ) {
+				$reason = __( 'Automatic ads in the content are disabled on this page/post.', 'adpresso' );
+				$entry  = [
+					'id'        => $placement_id,
+					'execution' => [
+						'status'      => 'skipped',
+						'skip_reason' => $reason,
+					],
+					'payload'   => [ 'skip_reason' => $reason ],
+				];
+				RuntimeDebugger::add_log_entry( $placement_id, $entry );
+				continue;
 			}
 			// Prepare output data for this placement.
 			$placement_data = $this->_prepare_placement_output( $placement );

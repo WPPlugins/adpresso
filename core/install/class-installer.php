@@ -714,7 +714,6 @@ class Installer {
 				session_context TEXT NULL,
 				placement_ref VARCHAR(191) NOT NULL DEFAULT '',
 				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
 				PRIMARY KEY (id),
 				KEY render_id (render_id),
 				KEY placement_ad (placement_id, ad_id),
@@ -745,7 +744,6 @@ class Installer {
 				banned_until DATETIME NOT NULL,
 				score INT(11) NOT NULL DEFAULT 0,
 				created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
 				PRIMARY KEY (identity_key),
 				KEY banned_until (banned_until)
 			) $charset_collate;
@@ -772,7 +770,6 @@ class Installer {
 				target_key VARCHAR(191) NOT NULL DEFAULT '',
 				click_count INT(11) UNSIGNED NOT NULL DEFAULT 0,
 				expires_at DATETIME NOT NULL,
-
 				PRIMARY KEY (identity_key, ad_id, target_key),
 				KEY expires_at (expires_at)
 			) $charset_collate;
@@ -801,7 +798,6 @@ class Installer {
 				clicked TINYINT(1) UNSIGNED NOT NULL DEFAULT 0,
 				created_at INT(10) UNSIGNED NOT NULL,
 				expires_at DATETIME NOT NULL,
-
 				PRIMARY KEY (impression_id),
 				KEY expires_at (expires_at)
 			) $charset_collate;
@@ -827,7 +823,6 @@ class Installer {
 				source VARCHAR(32) NOT NULL DEFAULT 'unknown',
 				verified_impressions BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
 				verified_clicks BIGINT(20) UNSIGNED NOT NULL DEFAULT 0,
-
 				PRIMARY KEY (stat_date, source)
 			) $charset_collate;
 		" );

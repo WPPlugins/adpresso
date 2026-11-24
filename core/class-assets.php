@@ -241,6 +241,7 @@ final class Assets {
 		// Admin Scripts (React Apps & others) ---
 		$this->register_asset_from_manifest( 'admin/assets/app/build/' );
 		$this->register_asset_from_manifest( 'admin/assets/header/build/', false, [ 'wp-api-fetch' ] );
+		$this->register_asset_from_manifest( 'admin/assets/dashboard/build/', false, [ 'wp-api-fetch' ] );
 		$this->register_asset_from_manifest( 'admin/assets/block/build/' );
 		$this->register_asset_from_manifest( 'admin/assets/condition-builder/build/' );
 		$this->register_asset_from_manifest( 'admin/assets/modal/build/', false, [ 'wp-api-fetch', 'code-editor' ] );

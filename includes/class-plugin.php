@@ -48,6 +48,7 @@ use AdPresso\Core\Rest\AssignmentController;
 use AdPresso\Core\Rest\BulkActionsController;
 use AdPresso\Core\Rest\FilterOptionsController;
 use AdPresso\Core\Rest\GeneralController;
+use AdPresso\Dashboard\DashboardController;
 use AdPresso\Core\Rest\GroupController;
 use AdPresso\Core\Rest\PlacementController;
 use AdPresso\Core\Tools\Importers\A2BlockTakeover;
@@ -374,6 +375,7 @@ class Plugin {
 			$this->hook( FilterOptionsController::class );
 			$this->hook( BulkActionsController::class );
 			$this->hook( GeneralController::class );
+			$this->hook( DashboardController::class );
 			$this->hook( NotificationController::class );
 			$this->hook( GlobalSearchHandler::class );
 			$this->hook( Html5ExtractController::class );

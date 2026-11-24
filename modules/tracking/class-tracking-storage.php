@@ -31,7 +31,10 @@ class TrackingStorage {
 	private const CLICK_SOURCES = [ 'js', 'redirect', 'headless' ];
 
 	/** Why a fallback stood in (fallback-tracker.js, Pro); counted per placement in DeliveryCounters. */
-	public const FALLBACK_REASONS = [ 'privacy', 'adblocker', 'adsense', 'general' ];
+	public const FALLBACK_REASONS = [ 'privacy', 'adblocker', 'adsense', 'group', 'general' ];
+
+	/** Cache warmers of W3 Total Cache, LiteSpeed (any lscache_ crawler), FlyingPress, NitroPack, Swift Performance. */
+	private const CACHE_BOT_PATTERN = '/W3 Total Cache|lscache_|FlyingPress|Nitro-Optimizer|NitroPack|Swift ?Performance|cache[ _-]?(warm|preload|prim)/i';
 
 	/**
 	 * Groups a batch of impression/click events and writes them with a single multi-row upsert
@@ -325,13 +328,27 @@ class TrackingStorage {
 	 * @return bool
 	 */
 	private static function is_crawler_request(): bool {
+		$user_agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
+		if ( self::is_cache_bot( $user_agent ) ) {
+			return true;
+		}
+
 		// Can be loaded by the fast-track.php file. Prevent errors.
 		if ( ! class_exists( 'Jaybizzle\CrawlerDetect\CrawlerDetect' ) ) {
 			return false;
 		}
 
-		$user_agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ?? '' ) );
-
 		return ( new \Jaybizzle\CrawlerDetect\CrawlerDetect() )->isCrawler( $user_agent );
+	}
+
+	/**
+	 * Cache warmers CrawlerDetect misses (it knows WP Rocket, lscache_runner, WP Fastest Cache, "WordPress/x").
+	 *
+	 * @param string $user_agent User agent.
+	 *
+	 * @return bool
+	 */
+	public static function is_cache_bot( string $user_agent ): bool {
+		return '' !== $user_agent && (bool) preg_match( self::CACHE_BOT_PATTERN, $user_agent );
 	}
 }

@@ -284,6 +284,13 @@ class NotificationManager {
 		printf( '<div class="screen-reader-text" role="heading" aria-level="1">%s</div>', esc_html__( 'AdPresso Notifications', 'adpresso' ) );
 		?>
 		<nav class="adpresso-tab-navigation adpresso-settings-nav">
+			<div class="adpresso-tab-item adpresso-settings-arrow">
+				<a href="<?php echo esc_url( admin_url( 'admin.php?page=' . Constants::ADPRESSO_SLUG ) ); ?>" title="<?php esc_attr_e( 'Back to the dashboard', 'adpresso' ); ?>">
+					<svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" aria-hidden="true">
+						<path d="M16.5 3L6.5 13L16.5 23" stroke-width="4" stroke-linecap="square" stroke-linejoin="miter"></path>
+					</svg>
+				</a>
+			</div>
 			<div class="adpresso-tab-item adpresso-settings-heading">
 				<span class="adpresso-tab-label"><?php esc_html_e( 'Notifications', 'adpresso' ); ?></span>
 				<span class="adpresso-tab-count adpresso-pill"><?php echo esc_html( number_format_i18n( count( $all_notices ) ) ); ?></span>

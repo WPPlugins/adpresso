@@ -154,7 +154,7 @@
 		postRenderFallback = null;
 
 		/**
-		 * Why a fallback stands in ('privacy', 'adblocker', 'adsense', 'general'); null while the primary shows.
+		 * Why a fallback stands in ('privacy', 'adblocker', 'adsense', 'group', 'general'); null while the primary shows.
 		 * The renderer hands it on in adpresso:adRendered.
 		 */
 		renderedFallbackReason = null;
@@ -238,8 +238,12 @@
 
 			// Handle automatic refresh when privacy consent is granted/revoked after initial timeout.
 			this.privacyStateHandler = ( event ) => {
-				const newState = event.detail.status;
-				const oldState = this.consentInfo?.status;
+				// Seen from the primary item: one bound to a banner service follows that service.
+				const subject = this.itemConfig || this.config.fallback_item;
+				const oldConsent = this.consentInfo ? this.consentFor( subject ) : null;
+				const newConsent = this.consentFor( subject, event.detail );
+				const newState = newConsent.status;
+				const oldState = oldConsent?.status;
 
 				// If previously rejected/timeout, and now we have consent, we should refresh the placement.
 				// A shown item that needs no consent was never blocked (e.g. 'unknown' while a cached consent awaits the CMP).
@@ -256,7 +260,7 @@
 				// Consent narrowed or widened (accepted <-> partial, or the NPA flag flipped); 'not_needed' is full scope.
 				const scopeLevel = ( state ) => ( state === 'not_needed' ? 'accepted' : state );
 				const scopeChanged = isGranted( oldState ) && isGranted( newState )
-					&& ( scopeLevel( oldState ) !== scopeLevel( newState ) || !!this.consentInfo?.renderNPA !== !!event.detail.renderNPA );
+					&& ( scopeLevel( oldState ) !== scopeLevel( newState ) || !!oldConsent?.renderNPA !== !!newConsent.renderNPA );
 
 				// Updated first, so refresh() checks the new state.
 				this.consentInfo = event.detail;
@@ -390,7 +394,8 @@
 						}
 
 						// No answer counts as missing consent too: the fallbacks fill the slot until consent arrives.
-						if ( this.consentInfo.status === 'rejected' || this.consentInfo.status === 'unknown' ) {
+						const itemStatus = this.consentFor( consentItem ).status;
+						if ( itemStatus === 'rejected' || itemStatus === 'unknown' ) {
 							await this.renderPrivacyFallbackOrSkip();
 							return;
 						}
@@ -416,7 +421,9 @@
 					}
 				}
 
-				let selectedAds = primaryConfig ? ( await this.selectItem( primaryConfig ) || [] ) : [];
+				// null: the item's own checks failed; an empty list: a group that has no ad to show.
+				const primarySelection = primaryConfig ? await this.selectItem( primaryConfig ) : null;
+				let selectedAds = primarySelection || [];
 				if ( this.status === 'destroyed' ) {
 					return;
 				}
@@ -453,17 +460,22 @@
 						console.log( `AdPresso Controller [P#${this.placementId}]: Primary item failed. Looking for fallbacks...` );
 					}
 
-					// Consent was not rejected here (that case returned above), so this is the general fallback chain.
-					const generalFallback = this.getGeneralFallback();
-					const fallbackConfig = generalFallback?.config;
-					fallbackSource = generalFallback?.source || '';
+					// Consent was not rejected here (that case returned above), so this is the general fallback chain:
+					// a group without an ad to show offers its own fallback first.
+					const candidates = [
+						Array.isArray( primarySelection ) ? this.getGroupFallback( primaryConfig ) : null,
+						this.getGeneralFallback()
+					].filter( Boolean );
 
-					if ( fallbackConfig ) {
-						selectedAds = await this.selectItem( fallbackConfig );
-
+					for ( const candidate of candidates ) {
+						selectedAds = await this.selectItem( candidate.config );
+						if ( this.status === 'destroyed' ) {
+							return;
+						}
 						if ( selectedAds && selectedAds.length > 0 ) {
 							usingFallback = true;
-							renderedItemConfig = fallbackConfig;
+							fallbackSource = candidate.source;
+							renderedItemConfig = candidate.config;
 							AdPresso.events.dispatch( 'adpresso:debugStatusUpdate', {
 								placementId:   this.placementId,
 								status:        'rendered_fallback',
@@ -471,6 +483,7 @@
 								fallbackType:  fallbackSource,
 								placementType: this.config.placement_type
 							} );
+							break;
 						}
 					}
 				}
@@ -481,7 +494,7 @@
 				}
 
 				// A fallback needing consent behind a consent-free primary: wait for an open answer like any such item.
-				if ( !this.consentAllowsItem( renderedItemConfig ) && this.consentInfo?.status === 'unknown'
+				if ( !this.consentAllowsItem( renderedItemConfig ) && this.consentFor( renderedItemConfig )?.status === 'unknown'
 					&& typeof AdPresso.privacy?.getEffectiveConsentDetails === 'function' ) {
 					this.consentInfo = await AdPresso.privacy.getEffectiveConsentDetails( this.config, renderedItemConfig );
 				}
@@ -495,7 +508,7 @@
 				this.adsToRenderConfigs = selectedAds;
 				this.renderedItemConfig = renderedItemConfig;
 				this.renderedIsPrimary = !usingFallback;
-				this.renderedFallbackReason = usingFallback ? ( blockedPrimary ? 'adblocker' : 'general' ) : null;
+				this.renderedFallbackReason = usingFallback ? ( blockedPrimary ? 'adblocker' : ( fallbackSource === 'group' ? 'group' : 'general' ) ) : null;
 				// A general fallback shown without consent stands in like the privacy fallback: placement code withheld.
 				this.showingPrivacyFallback = usingFallback && !this.consentAllowsItem( null );
 
@@ -745,6 +758,19 @@
 			const globalPrivacyFallback = window.adpressoData?.globalFallbacks?.privacy;
 			if ( globalPrivacyFallback && globalPrivacyFallback.config ) {
 				return {config: {...globalPrivacyFallback.config, type_slug: globalPrivacyFallback.type}, source: 'privacy_global'};
+			}
+			return null;
+		}
+
+		/**
+		 * The fallback a group brings for when none of its ads can be shown (Group::get_fallback_entity()).
+		 *
+		 * @param {object|null} itemConfig
+		 * @returns {{config: object, source: string}|null}
+		 */
+		getGroupFallback( itemConfig ) {
+			if ( this.isGroupConfig( itemConfig ) && itemConfig.fallback_item ) {
+				return {config: itemConfig.fallback_item, source: 'group'};
 			}
 			return null;
 		}
@@ -1069,8 +1095,22 @@
 			if ( !AdPresso.privacy || ( item && item.requires_consent === false ) ) {
 				return true;
 			}
-			const status = this.consentInfo?.status;
+			const status = this.consentFor( item )?.status;
 			return status === 'accepted' || status === 'partial' || status === 'not_needed';
+		}
+
+		/**
+		 * Consent as it applies to one item (an ad bound to a banner service follows that service).
+		 *
+		 * @param {object|null} item
+		 * @param {object|null} details Defaults to the current state.
+		 * @returns {object|null}
+		 */
+		consentFor( item, details = this.consentInfo ) {
+			if ( details && typeof AdPresso.privacy?.forItem === 'function' ) {
+				return AdPresso.privacy.forItem( details, item || null );
+			}
+			return details;
 		}
 
 		/**
@@ -1109,7 +1149,8 @@
 			if ( !a || !b ) {
 				return a === b;
 			}
-			return a.status === b.status && !!a.renderNPA === !!b.renderNPA;
+			return a.status === b.status && !!a.renderNPA === !!b.renderNPA
+				&& JSON.stringify( a.services || {} ) === JSON.stringify( b.services || {} );
 		}
 
 		/**
@@ -1136,6 +1177,7 @@
 				: this.itemConfig;
 			const candidates = [
 				primary,
+				this.getGroupFallback( primary )?.config,
 				!primary && this.blockedByAdblocker ? this.getAdblockerFallback()?.config : null,
 				generalFallback?.config
 			].filter( Boolean );
@@ -1161,7 +1203,7 @@
 				if ( result === 'stale' ) {
 					// A newer change was ignored while this ran (not 'rendered'), so handle the current state now.
 					this.status = 'rendered';
-					const status = this.consentInfo?.status;
+					const status = this.consentFor( this.itemConfig )?.status;
 					if ( status === 'accepted' || status === 'partial' || status === 'not_needed' ) {
 						this.handleConsentScopeChange();
 					} else if ( this.renderedItemRequiresConsent() ) {
@@ -1247,7 +1289,7 @@
 			if ( this.getPrivacyFallback() || this.getGeneralFallback() ) {
 				this.selectConsentSubstitute( ( config ) => this.evaluateItem( config ) ).then( ( substitute ) => {
 					// Consent came back or changed again (or a refresh started) while evaluating.
-					const status = this.consentInfo?.status;
+					const status = this.consentFor( this.itemConfig )?.status;
 					const stillApplies = scope ? this.isSameConsent( this.consentInfo, scope ) : !( status === 'accepted' || status === 'partial' || status === 'not_needed' );
 					if ( this.status !== 'rendered' || !stillApplies ) {
 						return;

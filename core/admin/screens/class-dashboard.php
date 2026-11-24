@@ -3,11 +3,16 @@
 namespace AdPresso\Admin\Screens;
 
 use AdPresso\Constants;
+use AdPresso\Core\Assets;
+use AdPresso\Dashboard\DashboardData;
+use AdPresso\Dashboard\DashboardHealth;
 use AdPresso\Infrastructure\Params;
 use AdPresso\Infrastructure\Util;
+use AdPresso\Plugin;
+use WP_Screen;
 
 /**
- * Main menu entry. Its page sends visitors on: to the ads list, or old settings links to the settings page.
+ * Dashboard Screen class.
  */
 class Dashboard extends Screen {
 	public function get_id(): string {
@@ -25,65 +30,45 @@ class Dashboard extends Screen {
 	 */
 	public function hooks(): void {
 		parent::hooks();
-		add_action( 'admin_init', [ $this, 'redirect_main_page' ] );
-		add_action( 'admin_menu', [ $this, 'remove_main_submenu_entry' ], PHP_INT_MAX );
+		add_action( 'admin_init', [ $this, 'redirect_legacy_settings_url' ] );
+		// The status checks look at Advanced Ads, so a plugin switch makes them stale.
+		add_action( 'activated_plugin', [ DashboardHealth::class, 'invalidate' ] );
+		add_action( 'deactivated_plugin', [ DashboardHealth::class, 'invalidate' ] );
 	}
 
 	public function register_screen(): void {
 		$this->hook = (string) add_menu_page(
-			__( 'AdPresso', 'adpresso' ),
+			__( 'AdPresso Dashboard', 'adpresso' ),
 			__( 'AdPresso', 'adpresso' ),
 			adpresso_get_capability( 'edit_ad' ),
 			Constants::ADPRESSO_SLUG,
-			'__return_null',
+			[ $this, 'render' ],
 			'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIyMCIgdmlld0JveD0iLTAuMjA1IDAgMjAgMjAiIG92ZXJmbG93PSJ2aXNpYmxlIj48cGF0aCBmaWxsPSJjdXJyZW50Q29sb3IiIGQ9Ik0xOS41OSAyMEwxMi44MTggMEg2Ljc3MUwwIDIwaDQuODY2di0zLjMwN2EuNDcuNDcgMCAwIDEgLjQ3My0uNDczaDIuNjI1Yy4yNjEgMCAuNDcyLS4yMTIuNDcyLS40NzN2LTIuOTNjMC0uMjYtLjIxMS0uNDcyLS40NzItLjQ3MmgtLjU2M2MtLjI2MSAwLS40NzItLjIxMi0uNDcyLS40NzNWOS4wNGMwLTEuNTgzIDEuMjgzLTIuODY2IDIuODY2LTIuODY2czIuODY3IDEuMjgzIDIuODY3IDIuODY2djIuODM0YzAgLjI2MS0uMjEzLjQ3My0uNDczLjQ3M2gtLjU2MmMtLjI2IDAtLjQ3My4yMTItLjQ3My40NzJ2Mi45M2MwIC4yNjEuMjEzLjQ3My40NzMuNDczaDIuNjI1Yy4yNjEgMCAuNDczLjIxMS40NzMuNDczVjIwaDQuODY1eiIvPjwvc3ZnPgo=',
 			56
 		);
 
-		// Opens the submenu so the other screens can append to it; removed again once they have.
+		// The first submenu entry repeats the top-level slug: name it "Dashboard" instead of "AdPresso".
 		add_submenu_page(
 			Constants::ADPRESSO_SLUG,
-			__( 'AdPresso', 'adpresso' ),
-			__( 'AdPresso', 'adpresso' ),
+			__( 'AdPresso Dashboard', 'adpresso' ),
+			__( 'Dashboard', 'adpresso' ),
 			adpresso_get_capability( 'edit_ad' ),
 			Constants::ADPRESSO_SLUG,
-			'__return_null'
+			[ $this, 'render' ]
 		);
 	}
 
 	/**
-	 * Without its own entry the menu links to the first remaining one, the ads list.
+	 * The settings used to live on the main slug: send old links with a tab to the settings page.
 	 *
 	 * @return void
 	 */
-	public function remove_main_submenu_entry(): void {
-		remove_submenu_page( Constants::ADPRESSO_SLUG, Constants::ADPRESSO_SLUG );
-	}
-
-	/**
-	 * The main slug has no page of its own: old settings links go to the settings, everything else to the ads list.
-	 *
-	 * @return void
-	 */
-	public function redirect_main_page(): void {
-		$url = $this->get_main_page_redirect();
+	public function redirect_legacy_settings_url(): void {
+		$url = $this->get_legacy_settings_redirect();
 		if ( null !== $url ) {
 			wp_safe_redirect( $url );
 			exit;
 		}
-	}
-
-	/**
-	 * Target for a request to the main slug, null for every other request.
-	 *
-	 * @return string|null
-	 */
-	public function get_main_page_redirect(): ?string {
-		if ( wp_doing_ajax() || Params::get()->getKey( 'page' ) !== Constants::ADPRESSO_SLUG ) {
-			return null;
-		}
-
-		return $this->get_legacy_settings_redirect() ?? admin_url( 'admin.php?page=adpresso-list-tables&tab=ads' );
 	}
 
 	/**
@@ -95,6 +80,10 @@ class Dashboard extends Screen {
 		if ( wp_doing_ajax() || Params::get()->getKey( 'page' ) !== Constants::ADPRESSO_SLUG || Params::get()->getKey( 'tab' ) === '' ) {
 			return null;
 		}
+		// Freemius renders its opt-in or license page on the main slug until it gets an answer.
+		if ( adpresso_fs()->is_activation_mode() ) {
+			return null;
+		}
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only redirect, the target page checks its own capability.
 		$args = array_map( 'sanitize_text_field', array_filter( wp_unslash( $_GET ), 'is_scalar' ) );
@@ -103,5 +92,42 @@ class Dashboard extends Screen {
 		$args = array_map( 'rawurlencode', $args );
 
 		return add_query_arg( $args, Util::get_settings_url() );
+	}
+
+	public function render(): void {
+		$logo_url = ADPRESSO_BASE_URL . 'admin/assets/img/adpresso-logo.svg';
+		echo '<div class="adpresso-app-container" data-logo-url="' . esc_url( $logo_url ) . '"></div>';
+		// Same frame as the settings page: WP moves admin notices after the hidden h2, so they stay above the app.
+		echo '<div class="adpresso-container-wrap wrap"><h2 class="hidden">AdPresso</h2>';
+		printf( '<div class="screen-reader-text" role="heading" aria-level="1">%s</div>', esc_html__( 'AdPresso Dashboard', 'adpresso' ) );
+		echo '<div id="adpresso-dashboard-root"></div>';
+		echo '</div>';
+	}
+
+	/**
+	 * Header and dashboard app.
+	 *
+	 * @param WP_Screen|null $current_screen Current screen.
+	 *
+	 * @return void
+	 */
+	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {
+		/* @var Assets $assets_manager */
+		$assets_manager = Plugin::get()->globals[ Assets::class ] ?? null;
+		if ( ! $current_screen || ! $assets_manager || $current_screen->id !== $this->hook ) {
+			return;
+		}
+
+		$assets_manager->enqueue_script( 'header' );
+		$assets_manager->enqueue_style( 'header' );
+		wp_set_script_translations( 'adpresso-header', 'adpresso' );
+
+		$assets_manager->enqueue_script( 'dashboard' );
+		$assets_manager->enqueue_style( 'dashboard' );
+		wp_set_script_translations( 'adpresso-dashboard', 'adpresso' );
+		// Inline JSON instead of wp_localize_script(), which turns top-level booleans into strings.
+		wp_add_inline_script( 'adpresso-dashboard', 'window.adpressoDashboard = ' . wp_json_encode( ( new DashboardData() )->get() ) . ';', 'before' );
+		// The statistics chart renderer reads its date format from here.
+		wp_add_inline_script( 'adpresso-dashboard', 'window.adpressoAnalyticsData = window.adpressoAnalyticsData || ' . wp_json_encode( [ 'dateFormat' => get_option( 'date_format' ) ] ) . ';', 'before' );
 	}
 }

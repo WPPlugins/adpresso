@@ -143,7 +143,39 @@ window.AdPresso = window.AdPresso || {};
 		}
 	}
 
-	AdPresso.tracking = {pushEvent, scanServerRendered};
+	/**
+	 * true for an ad without an HTML5 frame, else a Promise: true once the frame loaded its creative, false when an
+	 * ad blocker stopped it (error page, reading it throws; or about:blank after its load). Same rule as the detector.
+	 *
+	 * @param {Element} adElement
+	 * @returns {true|Promise<boolean>}
+	 */
+	function whenAdLoaded( adElement ) {
+		const path = config.html5_path;
+		if ( !path || !adElement || typeof adElement.querySelectorAll !== 'function' ) {
+			return true;
+		}
+		const isHtml5Frame = ( el ) => el.tagName === 'IFRAME' && ( el.getAttribute( 'src' ) || '' ).includes( path );
+		const frame = [adElement, ...adElement.querySelectorAll( 'iframe[src]' )].find( isHtml5Frame );
+		if ( !frame ) {
+			return true;
+		}
+		const state = () => {
+			try {
+				const href = frame.contentWindow?.location?.href;
+				return !href || href === 'about:blank' ? 'pending' : 'loaded';
+			} catch ( e ) {
+				return 'blocked';
+			}
+		};
+		const now = state();
+		if ( now !== 'pending' ) {
+			return Promise.resolve( now === 'loaded' );
+		}
+		return new Promise( ( resolve ) => frame.addEventListener( 'load', () => resolve( state() === 'loaded' ), {once: true} ) );
+	}
+
+	AdPresso.tracking = {pushEvent, scanServerRendered, whenAdLoaded};
 
 	/**
 	 * Whether a clicked URL is the ad's masked redirect URL (query, hash and trailing slash ignored).

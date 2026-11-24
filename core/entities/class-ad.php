@@ -11,6 +11,7 @@ use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
 use AdPresso\Ads\AdTypeRegistry;
 use AdPresso\Interfaces\AdTypeInterface;
+use AdPresso\Modules\Privacy\ConsentPolicy;
 
 /**
  * Ad entity class.
@@ -163,7 +164,7 @@ class Ad extends Entity {
 		if ( Util::is_pro_active() ) {
 			$this->frontend_config_data['display_only_once']         = (bool) $this->get_meta( 'display_only_once', false );
 			$this->frontend_config_data['privacy_tcf_vendor']        = $this->get_meta( 'privacy_tcf_vendor', '0' );
-			$this->frontend_config_data['privacy_custom_service_id'] = $this->get_meta( 'privacy_custom_service_id', '' );
+			$this->frontend_config_data['privacy_custom_service_id'] = ConsentPolicy::get_service_id( $this );
 		}
 
 		/**

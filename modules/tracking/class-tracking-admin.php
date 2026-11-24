@@ -310,6 +310,8 @@ class TrackingAdmin {
 			// false: events still reach external providers, but are not sent to AdPresso's own statistics.
 			'local'             => $local_tracking,
 			'batch_time'        => 3000,
+			// HTML5 ad frames below this path count only once loaded (whenAdLoaded()).
+			'html5_path'        => '/' . Constants::HTML5_DIR . '/',
 			'external_tracking' => $external_tracking_config,
 			// Read by external-tracking.js: a missing privacy manager then means "no consent", not "module off".
 			'privacy_active'    => $privacy_active,

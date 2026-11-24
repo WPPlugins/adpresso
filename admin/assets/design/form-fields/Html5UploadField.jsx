@@ -1,11 +1,13 @@
 import {useState} from '@wordpress/element';
-import {__} from '@wordpress/i18n';
+import {__, sprintf} from '@wordpress/i18n';
 import Button from '../components/Button';
 import '../scss/_html5_upload.scss';
 
 const Html5UploadField = ( {field, value, onChange} ) => {
 	const [isExtracting, setIsExtracting] = useState( false );
 	const [error, setError] = useState( '' );
+	// Google ad server hosts the uploaded creative loads from; blockers stop them whatever the files are called.
+	const [adServerHosts, setAdServerHosts] = useState( [] );
 
 	const openMediaLibrary = () => {
 		const frame = wp.media( {
@@ -21,6 +23,7 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 			const attachment = frame.state().get( 'selection' ).first().toJSON();
 
 			setError( '' );
+			setAdServerHosts( [] );
 			setIsExtracting( true );
 
 			wp.apiFetch( {
@@ -29,6 +32,7 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 				data:   {attachment_id: attachment.id}
 			} ).then( response => {
 				onChange( field.id, response.directory );
+				setAdServerHosts( response.external_hosts || [] );
 			} ).catch( err => {
 				console.error( err );
 				// WP_Error responses (400/403/404/500) carry a translated message.
@@ -82,6 +86,7 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 						isDestructive
 						onClick={() => {
 							setError( '' );
+							setAdServerHosts( [] );
 							onChange( field.id, '' );
 						}}
 					>
@@ -89,6 +94,16 @@ const Html5UploadField = ( {field, value, onChange} ) => {
 					</Button>
 				)}
 			</div>
+
+			{adServerHosts.length > 0 && (
+				<div className="adpresso-notification-box adpresso-warning adpresso-html5-ad-server-hint" role="status">
+					{sprintf(
+						/* translators: %s: host names such as s0.2mdn.net */
+						__( 'This creative loads files from Google ad servers (%s). Ad blockers block these requests, so visitors with an ad blocker will not see it. In Google Web Designer, publish it for the "Generic" environment instead of Google Ad Manager or Display & Video 360.', 'adpresso' ),
+						adServerHosts.join( ', ' )
+					)}
+				</div>
+			)}
 
 			{error && (
 				<p className="adpresso-field-error" role="alert">

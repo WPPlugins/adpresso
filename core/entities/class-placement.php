@@ -4,6 +4,7 @@ namespace AdPresso\Entities;
 
 use AdPresso\Ads\Types\Html;
 use AdPresso\Frontend\FrontendAttributes;
+use AdPresso\Frontend\SpaceReservation;
 use AdPresso\Infrastructure\Settings;
 use AdPresso\Infrastructure\SvgLoader;
 use AdPresso\Infrastructure\Util;
@@ -155,6 +156,9 @@ class Placement extends Entity {
 		// Read by createPlacementWrapper() (utils.js), so the JS-built wrapper matches the SSR one.
 		$this->frontend_config_data['custom_classes']      = Util::sanitize_html_classes( (string) $this->get_meta( 'custom_classes', '' ) );
 		$this->frontend_config_data['inline_css']          = safecss_filter_attr( $this->get_meta( 'inline_css', '' ) );
+		// Before an ad is chosen (placeholder, refresh, slider) the tallest; createPlacementWrapper() takes the chosen ad's.
+		$this->frontend_config_data['reserve_css']         = SpaceReservation::get_css( $this );
+		$this->frontend_config_data['reserve_css_by_ad']   = SpaceReservation::get_css_by_ad( $this );
 		// Printed after the wrapper by rendering-pipeline.js, like render_with_wrapper() does for SSR.
 		$this->frontend_config_data['custom_placement_code'] = Util::get_custom_code( $this, 'custom_placement_code' );
 
@@ -214,7 +218,9 @@ class Placement extends Entity {
 
 		$inline_css   = safecss_filter_attr( $this->get_meta( 'inline_css', '' ) );
 		$alignment    = safecss_filter_attr( $this->get_layout_styles_string() );
-		$combined_css = FrontendAttributes::combine_css( $inline_css, $alignment, $this->css_override );
+		// The height of what was rendered (a group's chosen ad, a fallback) comes first, so an author's own min-height wins.
+		$reserve_css  = SpaceReservation::get_css( $this, $this->label_item ?? $this->get_item() );
+		$combined_css = FrontendAttributes::combine_css( $reserve_css, $inline_css, $alignment, $this->css_override );
 
 		$wrap_attributes = FrontendAttributes::for_wrap( $this );
 

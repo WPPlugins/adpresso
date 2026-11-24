@@ -1,11 +1,12 @@
 /**
  * Ad blocker detection.
  *
- * Two independent signals, so the result holds when a blocker runs only one kind of filter:
+ * Independent signals, so the result holds when a blocker runs only one kind of filter:
  * - cosmetic: a bait element carrying class names from EasyList's generic element-hiding rules gets hidden;
  * - network: bait scripts whose paths match EasyList's generic blocking rules fail to load. A control script with
  *   a neutral name tells a blocked request from a broken network, and a bait that "loaded" without running was
  *   swapped for a neutral stub (uBlock's redirect rules).
+ * - frames: an HTML5 ad on the page (a same-origin frame) that a blocker stopped by its URL.
  * Everything is same-origin: no request leaves the site, so no consent is needed.
  *
  * API: window.adpresso.detectAdblocker() -> Promise<boolean>, window.adpresso.isAdblockerActive() -> boolean|null,
@@ -115,6 +116,43 @@
 		return results.some( ( ok, i ) => ok === false || ( ok === true && !executed[probeName( probes[i] )] ) );
 	}
 
+	const whenPageLoaded = () => new Promise( ( resolve ) => {
+		if ( document.readyState === 'complete' ) {
+			resolve( true );
+			return;
+		}
+		const timer = window.setTimeout( () => resolve( false ), PROBE_TIMEOUT_MS );
+		window.addEventListener( 'load', () => {
+			window.clearTimeout( timer );
+			resolve( true );
+		}, {once: true} );
+	} );
+
+	/**
+	 * Our HTML5 ads are same-origin frames: one a blocker stopped shows its error page (cross-origin, so reading it
+	 * throws) or stays about:blank once the page has loaded. A 404 still loads a document, so it never counts.
+	 */
+	function isFrameBlocked( frame, pageLoaded ) {
+		try {
+			const href = frame.contentWindow?.location?.href;
+			return pageLoaded && ( !href || href === 'about:blank' );
+		} catch ( e ) {
+			return true;
+		}
+	}
+
+	async function testHtml5Frames() {
+		const {html5Path = ''} = config();
+		if ( !html5Path ) {
+			return false;
+		}
+		await whenBodyReady();
+		const pageLoaded = await whenPageLoaded();
+		return [...document.querySelectorAll( 'iframe[src]' )]
+			.filter( ( frame ) => frame.getAttribute( 'src' ).includes( html5Path ) )
+			.some( ( frame ) => isFrameBlocked( frame, pageLoaded ) );
+	}
+
 	function announce( blocked ) {
 		callbacks.splice( 0 ).forEach( ( cb ) => cb( blocked ) );
 		if ( blocked && window.adpresso.notifications?.add ) {
@@ -134,7 +172,7 @@
 		}
 		// Settles as soon as one signal is positive, else once both are negative.
 		pending = new Promise( ( resolve ) => {
-			let open = 2;
+			let open = 3;
 			const settle = ( blocked ) => {
 				if ( blocked ) {
 					resolve( true );
@@ -144,6 +182,7 @@
 			};
 			testBait().then( settle, () => settle( false ) );
 			testProbes().then( settle, () => settle( false ) );
+			testHtml5Frames().then( settle, () => settle( false ) );
 		} ).then( ( blocked ) => {
 			result = blocked;
 			pending = null;

@@ -3,10 +3,11 @@
 namespace AdPresso\Admin\Metaboxes;
 
 use AdPresso\Entities\Entity;
+use AdPresso\Entities\Group;
 use AdPresso\Entities\Placement;
 
 /**
- * Fallback box for placements to define placement-specific fallbacks.
+ * Fallback box for the fallbacks of a placement or a group.
  */
 class Fallback_Box extends AbstractMetaboxHandler {
 
@@ -32,7 +33,7 @@ class Fallback_Box extends AbstractMetaboxHandler {
 	 * @return array
 	 */
 	public function get_fields( Entity $entity ): array {
-		if ( ! $entity instanceof Placement ) {
+		if ( ! $entity instanceof Placement && ! $entity instanceof Group ) {
 			return [];
 		}
 
