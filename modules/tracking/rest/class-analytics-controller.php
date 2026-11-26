@@ -252,7 +252,7 @@ class AnalyticsController {
 		$start_date = $this->clamp_start_date( $start_date, $end_date );
 		$group_by = sanitize_key( $request->get_param( 'group_by' ) ?: 'day' );
 		$orderby  = sanitize_key( $request->get_param( 'orderby' ) ?: 'impressions' );
-		$order    = ( strtoupper( $request->get_param( 'order' ) ) === 'ASC' ) ? 'ASC' : 'DESC';
+		$order    = ( strtoupper( (string) $request->get_param( 'order' ) ) === 'ASC' ) ? 'ASC' : 'DESC';
 		$filters  = [
 			'ads'        => $request->get_param( 'filter_ads' ),
 			'groups'     => $request->get_param( 'filter_groups' ),

@@ -28,7 +28,7 @@ class Groups extends Screen {
 		if ( isset( $submenu[ $parent_slug ] ) ) {
 			$submenu[ $parent_slug ][] = [
 				__( 'Groups', 'adpresso' ),
-				'manage_options',
+				adpresso_get_capability( 'edit_group' ),
 				'admin.php?page=' . $base_slug . '&tab=groups',
 			];
 		}

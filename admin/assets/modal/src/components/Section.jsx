@@ -1,4 +1,4 @@
-import {memo, useEffect, useCallback, useMemo, forwardRef} from '@wordpress/element';
+import {memo, useEffect, useCallback, useMemo, useRef, forwardRef} from '@wordpress/element';
 import FieldRenderer from '../../../design/FieldRenderer';
 import SummaryRenderer from './SummaryRenderer';
 
@@ -78,6 +78,16 @@ const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, av
 
 	const conditionsField = useMemo( () => ({id: 'conditions_tree', type: 'conditions'}), [] );
 
+	// The assignment field keeps its unsaved changes in its own state: once shown, it stays mounted
+	// (hidden) while the section is collapsed, or a save would send none of them.
+	const keepsOwnState = useMemo( () => (section.fields || []).some( field => field?.type === 'assignment' ), [section.fields] );
+	const entityId = entityData?.id;
+	const openedFor = useRef( null );
+	if ( !isCollapsed ) {
+		openedFor.current = entityId;
+	}
+	const showFields = !isCollapsed || (keepsOwnState && openedFor.current === entityId);
+
 	const renderFieldList = (fields) => {
 		if (!Array.isArray(fields) || fields.length === 0) return null;
 		return fields.map(field => (
@@ -100,12 +110,14 @@ const Section = forwardRef(( {entityData, section, allMetaData, onDataChange, av
 			<h2 className="adpresso-modal-section-title" onClick={handleToggle}>
 				{section.title}
 			</h2>
-			{isCollapsed ? (
+			{isCollapsed && (
 				<div className="adpresso-modal-section-summary" onClick={handleToggle}>
 					<SummaryRenderer section={section} allMetaData={allMetaData} entityData={entityData} i18n={i18n} availableConditions={availableConditions}/>
 				</div>
-			) : (
-				<div className="adpresso-modal-section-fields">
+			)}
+			{showFields && (
+				// Keyed by the entity, so that state never travels to the next one.
+				<div className="adpresso-modal-section-fields" key={keepsOwnState ? entityId : undefined} style={isCollapsed ? {display: 'none'} : undefined}>
 
 					{section.id === 'adpresso_conditions' ? (
 						// Special case: Conditions

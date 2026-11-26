@@ -3,7 +3,7 @@ Contributors: adpresso, stephde123, schmidt25
 Tags: ads, banner, adsense, affiliate, ad manager, amazon, click fraud protection, lazy loading, tracking, google analytics, header code, ad rotation
 Requires at least: 6.5
 Tested up to: 7.1
-Stable tag: 1.9.0
+Stable tag: 1.9.1
 Requires PHP: 8.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
@@ -52,7 +52,7 @@ Managing your ads becomes smooth with a well-conceived UI that helps you maintai
 
 **Auto Ad Injection**
 
-AdPresso lets you automatically inject ads into your website using a wide range of placements, with no coding or manual content editing required. You can manage these time-saving [placements](https://wpadpresso.com/docs/placements/?utm_source=wordpress&utm_medium=manual-link&utm_campaign=placements&utm_content=description) centrally, giving you a clear overview of your entire ad setup. While you always have the option to insert ads manually, our auto-injection is the key to perfectly positioning your ads while saving you valuable time.
+AdPresso lets you automatically inject ads into your website using a wide range of placements, with no coding or manual content editing required. You can manage these time-saving [placements](https://wpadpresso.com/docs/placements/?utm_source=wordpress&utm_medium=description-link&utm_campaign=placements&utm_content=description) centrally, giving you a clear overview of your entire ad setup. While you always have the option to insert ads manually, our auto-injection is the key to perfectly positioning your ads while saving you valuable time.
 
 * Inject ads at the top or bottom of post content, in the sidebar, footer, or header
 * Inject ads within content, e.g. between paragraphs or after any headline, image, or other HTML element
@@ -110,9 +110,9 @@ The free AdPresso plugin is a complete toolkit for monetizing any website. But A
 
 * Advanced placements and layouts (e.g., popups with exit-intent, ad grids, [ad refresh](https://wpadpresso.com/docs/ad-refresh/?utm_source=wordpress&utm_medium=description-link&utm_campaign=ad-refresh&utm_content=description), background ads, floating ads, page peel banners)
 * Precision targeting (e.g., [keyword targeting](https://wpadpresso.com/docs/conditions/keywords/?utm_source=wordpress&utm_medium=description-link&utm_campaign=keyword-targeting&utm_content=description), browser width)
-* Optimization tools (e.g., [fallback ads](https://wpadpresso.com/docs/fallback-ads/?utm_source=wordpress&utm_medium=description-link&utm_campaign=fallback-ads&utm_content=description), [lazy loading](https://wpadpresso.com/docs/lazy-loading/?utm_source=wordpress&utm_medium=description-link&utm_campaign=lazy-loading&utm_content=description), ad blocker features, [link masking](https://wpadpresso.com/docs/link-masking?utm_source=wordpress&utm_medium=description-link&utm_campaign=link-masking&utm_content=description))
+* Optimization tools (e.g., [fallback ads](https://wpadpresso.com/docs/fallback-ads/?utm_source=wordpress&utm_medium=description-link&utm_campaign=fallback-ads&utm_content=description), [lazy loading](https://wpadpresso.com/docs/lazy-loading/?utm_source=wordpress&utm_medium=description-link&utm_campaign=lazy-loading&utm_content=description), ad blocker features, [link masking](https://wpadpresso.com/docs/link-masking/?utm_source=wordpress&utm_medium=description-link&utm_campaign=link-masking&utm_content=description))
 * Advanced tracking (active view tracking, Google Analytics & Matomo)
-* Advanced [scheduling options](https://wpadpresso.com/docs/scheduling-ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=scheduling&utm_content=modal) (e.g., days of the week/hours)
+* Advanced [scheduling options](https://wpadpresso.com/docs/scheduling-ads/?utm_source=wordpress&utm_medium=description-link&utm_campaign=scheduling&utm_content=description) (e.g., days of the week/hours)
 
 == Installation ==
 
@@ -209,6 +209,17 @@ Only if you use AdSense, either through the AdSense module or by adding AdSense 
 Any code you paste into an ad or a header placement (ad networks, tracking pixels) connects the browsers of your visitors to that provider. Which data is sent depends on the code.
 
 == Changelog ==
+
+= 1.9.1 =
+- Fix: show the dashboard on WordPress 6.5
+- Fix: show Ads, Groups and Placements menu items to editors
+- Fix: prevent fatal error for unknown settings tabs
+- Fix: keep assignment changes after a failed ad save
+- Fix: prevent JavaScript errors when session storage is blocked
+- Fix: count fallback and AdSense delivery events correctly with fast tracking
+- Fix: prevent fatal error for deleted Ad Bar placements (Pro)
+- Fix: stop redirecting to the license screen after the license has expired (Pro)
+- Fix: prevent PHP 8.4 deprecation notices
 
 = 1.9.0 =
 - Feature: add dashboard with status checks, statistics, notifications and tips

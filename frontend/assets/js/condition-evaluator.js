@@ -53,9 +53,15 @@ window.AdPresso = window.AdPresso || {};
 	 * Save the initial external referrer in sessionStorage. Gate on privacy consent.
 	 */
 	function storeInitialExternalReferrer() {
-		if ( sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY ) === null ) {
-			writeReferrerWhenConsentAllows( getLiveExternalReferrer() );
+		// Reading sessionStorage throws where the browser denies storage (cookies blocked, sandboxed iframe).
+		try {
+			if ( sessionStorage.getItem( SESSION_STORAGE_REFERRER_KEY ) !== null ) {
+				return;
+			}
+		} catch ( e ) {
+			return;
 		}
+		writeReferrerWhenConsentAllows( getLiveExternalReferrer() );
 	}
 
 	/**

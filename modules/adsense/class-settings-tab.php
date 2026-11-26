@@ -511,7 +511,7 @@ class SettingsTab extends AbstractSettingsTab {
 		} else {
 			$output .= '<span class="adpresso-success-hint">' . esc_html__( 'AdSense Auto Ads are ready.', 'adpresso' ) . ' </span>' . esc_html__( 'The Auto Ads code is on your pages.', 'adpresso' ) . ' ';
 		}
-		$output .= '<a href="https://wpadpresso.com/docs/adsense-settings/" target="_blank">' . esc_html__( 'Learn more', 'adpresso' ) . '</a>';
+		$output .= '<a href="https://wpadpresso.com/docs/adsense-settings/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=adsense&utm_content=settings-page-notice" target="_blank">' . esc_html__( 'Learn more', 'adpresso' ) . '</a>';
 		$output .= '</p>';
 
 		$output .= '<div class="adpresso-auto-ads-entities">';

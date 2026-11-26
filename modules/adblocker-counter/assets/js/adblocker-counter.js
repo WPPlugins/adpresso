@@ -3,8 +3,12 @@ document.addEventListener( 'DOMContentLoaded', () => {
 	(function () {
 		const STORAGE_KEY = 'adpresso_adblock_check_done';
 
-		// Checks if already counted.
-		if ( sessionStorage.getItem( STORAGE_KEY ) ) {
+		// Checks if already counted. Without storage (it throws where the browser denies it) nothing is counted.
+		try {
+			if ( sessionStorage.getItem( STORAGE_KEY ) ) {
+				return;
+			}
+		} catch ( e ) {
 			return;
 		}
 

@@ -239,6 +239,7 @@ const ModalEntityEditor = ( {context = {}, closeModal, setModalTitle, setHasUnsa
 
 		} catch ( error ) {
 			console.error( 'Error saving entity:', error );
+			assignmentFieldRef.current?.restoreChanges?.();
 			alert( 'Error: Could not save changes.' );
 			if ( window.AdPresso?.notifications ) {
 				window.AdPresso.notifications.addError( __( 'Item couldn´t be created.', 'adpresso' ) );

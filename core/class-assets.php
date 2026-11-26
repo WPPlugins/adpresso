@@ -107,6 +107,7 @@ final class Assets {
 	 * Add-ons can hook into 'adpresso_register_assets' to add their own.
 	 */
 	public function register_all_assets(): void {
+		self::register_react_jsx_runtime_fallback();
 		$this->register_core_assets();
 
 		/**
@@ -115,6 +116,31 @@ final class Assets {
 		 * @param Assets $this The instance of the Assets class.
 		 */
 		do_action( 'adpresso_register_assets', $this );
+	}
+
+	/**
+	 * The bundles built with JSX (dashboard, statistics, Traffic Guard) depend on "react-jsx-runtime",
+	 * which WordPress registers from 6.6 on. Below that WordPress drops them together with their inline
+	 * data, so the dashboard stayed empty on 6.5. This registers the copy WordPress 6.6 ships
+	 * (React 18.3.1, MIT) only where WordPress has none.
+	 *
+	 * Remove in 2.0 together with raising "Requires at least" to 6.6.
+	 *
+	 * @return void
+	 */
+	public static function register_react_jsx_runtime_fallback(): void {
+		if ( wp_script_is( 'react-jsx-runtime', 'registered' ) ) {
+			return;
+		}
+
+		// No footer flag: WordPress prints its own copy in the head too.
+		wp_register_script(
+			'react-jsx-runtime',
+			plugin_dir_url( ADPRESSO_FILE ) . 'admin/assets/react-jsx-runtime/react-jsx-runtime.min.js',
+			[ 'react' ],
+			'18.3.1',
+			false
+		);
 	}
 
 	/**

@@ -27,7 +27,7 @@ class Placements extends Screen {
 		if ( isset( $submenu[ $parent_slug ] ) ) {
 			$submenu[ $parent_slug ][] = [
 				__( 'Placements', 'adpresso' ),
-				'manage_options',
+				adpresso_get_capability( 'edit_placement' ),
 				'admin.php?page=' . $base_slug . '&tab=placements',
 			];
 		}

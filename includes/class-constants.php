@@ -97,5 +97,5 @@ class Constants {
 	 *
 	 * TODO: Replace constant directly with the URL.
 	 */
-	public const DOCS_URL_SCRIPT_LIFECYCLE = 'https://wpadpresso.com/docs/';
+	public const DOCS_URL_SCRIPT_LIFECYCLE = 'https://wpadpresso.com/docs/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=script-lifecycle&utm_content=modal';
 }

@@ -2,6 +2,8 @@
 
 namespace AdPresso\Notifications;
 
+use AdPresso\Admin\License_Prompt;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -24,52 +26,14 @@ class Premium_Availability_Debug {
 	private const SLUG_LICENSE_NOT_ENTERED   = 'adpresso-premium-license-not-entered';
 
 	/**
-	 * Query argument on the Plugins screen that opens the license dialog of Freemius.
-	 */
-	public const LICENSE_DIALOG_ARG = 'adpresso-activate-license';
-
-	/**
 	 * @return void
 	 */
 	public function hooks(): void {
 		add_action( 'admin_init', [ $this, 'maybe_register_notice' ] );
-		add_action( 'admin_footer-plugins.php', [ $this, 'open_license_dialog' ], 99 );
 	}
 
 	/**
-	 * The Plugins screen with the license dialog open. Freemius only offers that dialog there, behind
-	 * the "Activate License" link of the plugin row.
-	 *
-	 * @return string
-	 */
-	public static function get_license_dialog_url(): string {
-		return add_query_arg( self::LICENSE_DIALOG_ARG, '1', admin_url( 'plugins.php' ) );
-	}
-
-	/**
-	 * Clicks the "Activate License" link of the plugin row for a visitor coming from the notice.
-	 * Printed after Freemius' own footer script, so its click handler is already bound.
-	 *
-	 * @return void
-	 */
-	public function open_license_dialog(): void {
-		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only opens a dialog, changes nothing.
-		if ( ! isset( $_GET[ self::LICENSE_DIALOG_ARG ] ) || ! current_user_can( 'activate_plugins' ) ) {
-			return;
-		}
-		// pro-gate: license-diagnostics
-		$selector = 'span.activate-license.' . adpresso_fs()->get_unique_affix() . ' a';
-		?>
-		<script>
-			jQuery( function( $ ) {
-				$( <?php echo wp_json_encode( $selector ); ?> ).first().trigger( 'click' );
-			} );
-		</script>
-		<?php
-	}
-
-	/**
-	 * Registers whichever of the three admin notices applies.
+	 * Registers whichever of the admin notices applies.
 	 *
 	 * @return void
 	 */
@@ -119,7 +83,7 @@ class Premium_Availability_Debug {
 			);
 		} elseif ( $this->should_notify_license_not_entered() ) {
 			$applicable_slug = self::SLUG_LICENSE_NOT_ENTERED;
-			$url             = self::get_license_dialog_url();
+			$url             = License_Prompt::get_entry_url();
 			NotificationManager::get()->register(
 				self::SLUG_LICENSE_NOT_ENTERED,
 				sprintf(
@@ -203,12 +167,12 @@ class Premium_Availability_Debug {
 
 	/**
 	 * True if the Pro plugin runs here without any Freemius connection: no opt-in, no license key.
-	 * Since the opt-in screen is skipped, nothing else asks a Pro customer for the key.
+	 * Nothing else on the admin screens asks a Pro customer for the key (see License_Prompt).
 	 *
 	 * @return bool
 	 */
 	public function should_notify_license_not_entered(): bool {
-		// pro-gate: license-diagnostics
-		return adpresso_fs()->is_premium() && ! adpresso_fs()->can_use_premium_code() && ! adpresso_fs()->is_registered();
+		// Freemius' license screen is the field itself: no pointer to it on top.
+		return License_Prompt::needs_license() && ! adpresso_fs()->is_registered() && ! License_Prompt::is_entry_screen();
 	}
 }

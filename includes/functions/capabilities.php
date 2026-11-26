@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 function adpresso_get_capability( string $action = 'manage_settings' ): string {
 
 	switch ( $action ) {
-		// Actions that an editor is typically allowed to perform
+		// Editors and up. Not edit_posts: authors and contributors hold that too, and a published placement shows site-wide.
 		case 'edit_ad':
 		case 'edit_group':
 		case 'edit_placement':
@@ -24,7 +24,7 @@ function adpresso_get_capability( string $action = 'manage_settings' ): string {
 		case 'duplicate_ad':
 		case 'duplicate_group':
 		case 'duplicate_placement':
-			$default_cap = 'edit_posts'; // Default-Fallback for CPTs
+			$default_cap = 'edit_others_posts';
 			break;
 
 		// Touching entities of other users.

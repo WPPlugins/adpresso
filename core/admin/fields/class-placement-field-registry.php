@@ -31,7 +31,7 @@ class PlacementFieldRegistry extends AbstractFieldRegistry {
 				'sanitize_type'         => 'key',
 				'default'               => 'content',
 				'label'                 => __( 'Select where you want to insert ads on your website.', 'adpresso' ),
-				'link'                  => 'https://wpadpresso.com/docs/placements/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=placements&utm_content=settings-page',
+				'link'                  => 'https://wpadpresso.com/docs/placements/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=placements&utm_content=modal',
 				'options_callback'      => [ PlacementTypeRegistry::get(), 'get_all_types_for_select' ],
 				'box'                   => Placement_Type_Box::class,
 				'controls_dependencies' => true,

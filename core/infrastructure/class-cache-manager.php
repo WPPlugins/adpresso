@@ -34,10 +34,6 @@ class CacheManager {
 	 * Should only be called, when settings are saved that could have influence on the frontend displaying.
 	 */
 	public static function clear_all_known_caches(): void {
-		if ( ! is_admin() || ! current_user_can( 'manage_options' ) ) {
-			// return; // Possibly not needed since the hook itself needs a special capability.
-		}
-
 		// WordPress Object Cache (use with care.)
 		// wp_cache_flush(); // Flushs the whole object cache. Probably not needed for simple setting changes.
 

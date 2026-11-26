@@ -2,14 +2,14 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: AdPresso 1.8.1\n"
+"Project-Id-Version: AdPresso 1.9.1\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/adpresso\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-24T07:55:36+00:00\n"
+"POT-Creation-Date: 2026-11-26T09:37:54+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: adpresso\n"
@@ -1786,8 +1786,8 @@ msgstr ""
 #: core/conditions/page-template-condition.php:24
 #: core/conditions/post-type-condition.php:41
 #: core/conditions/taxonomy-archive-condition.php:24
-#: includes/class-plugin.php:252
-#: includes/class-plugin.php:253
+#: includes/class-plugin.php:254
+#: includes/class-plugin.php:255
 msgid "Meta"
 msgstr ""
 
@@ -2430,25 +2430,25 @@ msgstr ""
 msgid "Dismiss"
 msgstr ""
 
-#: core/notifications/class-premium-availability-debug.php:85
+#: core/notifications/class-premium-availability-debug.php:49
 msgid "Your AdPresso license is Premium, but the Premium plugin files are not installed on this site. Ad features may not work correctly until this is resolved - please download the AdPresso Pro plugin from your account, install it, and deactivate this Free version (Pro is a separate plugin that replaces Free, not an in-place update to it)."
 msgstr ""
 
-#: core/notifications/class-premium-availability-debug.php:98
+#: core/notifications/class-premium-availability-debug.php:62
 msgid "You have an active AdPresso Pro license that is not being used on this site yet. Since WordPress.org does not allow plugins to install additional code automatically, please download the AdPresso Pro plugin from your account, install and activate it, then deactivate this Free version - AdPresso Pro replaces it, it does not run next to it."
 msgstr ""
 
-#: core/notifications/class-premium-availability-debug.php:111
+#: core/notifications/class-premium-availability-debug.php:75
 msgid "AdPresso Pro is installed, but no license is activated for this site yet - Pro features stay locked until you do. Go to your account and activate your license to unlock them."
 msgstr ""
 
 #. translators: %s: link that opens the license dialog.
-#: core/notifications/class-premium-availability-debug.php:127
+#: core/notifications/class-premium-availability-debug.php:91
 #, php-format
 msgid "AdPresso Pro is installed, but no license key has been entered for this site yet - Pro features stay locked until you do. %s"
 msgstr ""
 
-#: core/notifications/class-premium-availability-debug.php:128
+#: core/notifications/class-premium-availability-debug.php:92
 msgid "Enter your license key"
 msgstr ""
 
@@ -3363,17 +3363,17 @@ msgstr ""
 msgid "Your installation of AdPresso is incomplete. If you installed AdPresso from GitHub, %1$s please refer to this document%2$s to set up your development environment."
 msgstr ""
 
-#: includes/class-plugin.php:252
+#: includes/class-plugin.php:254
 #: pro/modules/traffic-guard/core/class-evidence-export.php:330
 #: pro/modules/traffic-guard/assets/src/TrafficGuardDashboard.jsx:1074
 msgid "Category"
 msgstr ""
 
-#: includes/class-plugin.php:253
+#: includes/class-plugin.php:255
 msgid "Tag"
 msgstr ""
 
-#: includes/class-plugin.php:298
+#: includes/class-plugin.php:301
 msgid "Taxonomies"
 msgstr ""
 
@@ -5836,7 +5836,7 @@ msgid "%1$d image(s) will no longer be used by anything once this trash is empti
 msgstr ""
 
 #: admin/assets/app/src/App.js:621
-#: admin/assets/modal/src/components/ModalEntityEditor.jsx:269
+#: admin/assets/modal/src/components/ModalEntityEditor.jsx:270
 msgid "Are you sure you want to move this item to the trash?"
 msgstr ""
 
@@ -6979,11 +6979,11 @@ msgstr ""
 msgid "Unknown field type: %s"
 msgstr ""
 
-#: admin/assets/design/form-fields/AssignmentField.jsx:216
+#: admin/assets/design/form-fields/AssignmentField.jsx:224
 msgid "Assign without grouping"
 msgstr ""
 
-#: admin/assets/design/form-fields/AssignmentField.jsx:217
+#: admin/assets/design/form-fields/AssignmentField.jsx:225
 msgid "Assign the selected item to a placement"
 msgstr ""
 
@@ -7240,15 +7240,15 @@ msgstr ""
 msgid "Some assignments were not saved: you are not allowed to edit those groups or placements."
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalEntityEditor.jsx:244
+#: admin/assets/modal/src/components/ModalEntityEditor.jsx:245
 msgid "Item couldn´t be created."
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalEntityEditor.jsx:252
+#: admin/assets/modal/src/components/ModalEntityEditor.jsx:253
 msgid "You have unsaved changes that will be lost. Are you sure you want to refresh?"
 msgstr ""
 
-#: admin/assets/modal/src/components/ModalEntityEditor.jsx:294
+#: admin/assets/modal/src/components/ModalEntityEditor.jsx:295
 #: admin/assets/modal/src/ModalApp.js:59
 msgid "You have unsaved changes. Are you sure you want to navigate away?"
 msgstr ""

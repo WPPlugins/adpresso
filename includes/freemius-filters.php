@@ -25,5 +25,5 @@ $fs->add_filter( 'connect_message', fn( string $message ): string => sprintf(
 )
 );
 
-$fs->add_filter( 'support_url', fn(): string => 'https://wpadpresso.com/support/' );
+$fs->add_filter( 'support_url', fn(): string => 'https://wpadpresso.com/support/?utm_source=plugin-backend&utm_medium=support-link&utm_campaign=support&utm_content=freemius-menu' );
 $fs->add_filter( 'upgrade_menu_title', fn(): string => __( 'Go Pro', 'adpresso' ) );

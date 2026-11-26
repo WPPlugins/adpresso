@@ -105,10 +105,10 @@ function App() {
 	const isTrashView = filters.status === 'trash';
 	const itemsCountRef = useRef( 0 );
 	const manualUrls = {
-		ads:        'https://wpadpresso.com/docs/ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=adsense&utm_content=modal',
-		placements: 'https://wpadpresso.com/docs/placements/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=placements&utm_content=settings-page',
-		groups:     'https://wpadpresso.com/docs/ad-groups/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=groups&utm_content=modal',
-		default:    'https://wpadpresso.com/docs/'
+		ads:        'https://wpadpresso.com/docs/ads/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=ads&utm_content=header',
+		placements: 'https://wpadpresso.com/docs/placements/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=placements&utm_content=header',
+		groups:     'https://wpadpresso.com/docs/ad-groups/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=groups&utm_content=header',
+		default:    'https://wpadpresso.com/docs/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=docs&utm_content=header'
 	};
 	const currentManualUrl = manualUrls[currentTab] || manualUrls.default;
 	const dashboardUrl = 'admin.php?page=adpresso';

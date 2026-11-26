@@ -196,9 +196,10 @@ class DashboardController {
 				'title' => html_entity_decode( wp_strip_all_tags( (string) $item->get_title() ), ENT_QUOTES, 'UTF-8' ),
 				'url'   => add_query_arg(
 					[
-						'utm_source'  => 'plugin-backend',
-						'utm_medium'  => 'dashboard',
-						'utm_content' => 'blog-post',
+						'utm_source'   => 'plugin-backend',
+						'utm_medium'   => 'blog-link',
+						'utm_campaign' => 'blog',
+						'utm_content'  => 'dashboard-feed',
 					],
 					$link
 				),

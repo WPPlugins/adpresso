@@ -59,17 +59,20 @@ export const DashboardApp = ( {data} ) => {
 							<OnboardingCard key={importSkipped ? 'no-import' : 'all'} data={onboarding} onHide={() => setShowOnboarding( false )} onSkipImport={skipImport}/>
 						</Tile>
 					)}
-					<KpiTile label={headline( health.report )}>
-						<StatusKpis report={health.report}/>
-					</KpiTile>
-					{showToday && (
-						<KpiTile label={__( 'Today', 'adpresso' )} cells={2}>
-							<TodayKpis today={data.tracking.today}/>
+					{/* Own row: dense packing would otherwise move the next tile in when Today is missing and stretch the number tiles to its height. */}
+					<div className={`adpresso-dash-kpi-row${showToday ? '' : ' has-2'}`}>
+						<KpiTile label={headline( health.report )}>
+							<StatusKpis report={health.report}/>
 						</KpiTile>
-					)}
-					<KpiTile label={__( 'Content', 'adpresso' )} wideAt1100>
-						<EntityKpis counts={data.counts} urls={data.urls} canCreate={data.caps.create}/>
-					</KpiTile>
+						{showToday && (
+							<KpiTile label={__( 'Today', 'adpresso' )} cells={2}>
+								<TodayKpis today={data.tracking.today}/>
+							</KpiTile>
+						)}
+						<KpiTile label={__( 'Content', 'adpresso' )} wideAt1100>
+							<EntityKpis counts={data.counts} urls={data.urls} canCreate={data.caps.create}/>
+						</KpiTile>
+					</div>
 					{/* translators: 1: modules on, 2: modules available */}
 					<Tile title={__( 'Modules', 'adpresso' )} sub={sprintf( __( '%1$d of %2$d on', 'adpresso' ), unlocked.filter( ( module ) => module.active ).length, unlocked.length )}>
 						<ModulesCard modules={data.modules} canManage={data.caps.settings} settingsUrl={data.urls.settings} upgradeUrl={data.urls.upgrade}/>
@@ -78,7 +81,9 @@ export const DashboardApp = ( {data} ) => {
 						<FindingsCard {...health}/>
 					</Tile>
 					{data.caps.analytics && (
-						<Tile title={__( 'Performance', 'adpresso' )} span={2} tall>
+						// Without numbers the card is a single sentence: a normal tile instead of a large empty one. On two
+						// columns it is full width, otherwise it would fill the hole next to Modules and stretch to its height.
+						<Tile title={__( 'Performance', 'adpresso' )} span={showToday ? 2 : 1} tall={showToday} wideAt1100>
 							<PerformanceCard data={data}/>
 						</Tile>
 					)}

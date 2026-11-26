@@ -104,6 +104,19 @@ $dash-premium: #17657e;
 	margin: 0 0 2em;
 }
 
+// The number tiles: a full row with the columns of the grid, so nothing else is packed next to them.
+.adpresso-dash-kpi-row {
+	display: grid;
+	grid-column: 1 / -1;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 2em;
+
+	// Without Today, Content takes its column too. Same weight as the rules of the narrower screens below, so those win there.
+	&.has-2 > :last-child {
+		grid-column: span 2;
+	}
+}
+
 .adpresso-dash-tile {
 	display: flex;
 	flex-direction: column;
@@ -332,8 +345,14 @@ a.adpresso-dash-cell {
 }
 
 @media (max-width: 1100px) {
-	.adpresso-dash-grid {
+	.adpresso-dash-grid,
+	.adpresso-dash-kpi-row {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	// Content has the full row here; without Today the status tile would be alone in half a row.
+	.adpresso-dash-kpi-row.has-2 > .adpresso-dash-tile {
+		grid-column: 1 / -1;
 	}
 
 	.adpresso-dash-tile.is-2,
@@ -1049,14 +1068,16 @@ a.adpresso-dash-cell {
 }
 
 @media (max-width: 782px) {
-	.adpresso-dash-grid {
+	.adpresso-dash-grid,
+	.adpresso-dash-kpi-row {
 		grid-template-columns: minmax(0, 1fr);
 		gap: 1.6em;
 	}
 
 	.adpresso-dash-tile.is-2,
 	.adpresso-dash-tile.is-3,
-	.adpresso-dash-tile.is-2-at-1100 {
+	.adpresso-dash-tile.is-2-at-1100,
+	.adpresso-dash-kpi-row.has-2 > .adpresso-dash-tile {
 		grid-column: auto;
 	}
 

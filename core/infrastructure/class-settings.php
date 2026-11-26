@@ -241,7 +241,7 @@ final class Settings {
 	public static function update_direct_option(
 		string $option_name,
 		mixed $raw_value,
-		callable|string $sanitizer = null
+		callable|string|null $sanitizer = null
 	): bool {
 		$instance    = self::get_instance();
 		$option_name = Constants::OPTION_PREFIX . $option_name;

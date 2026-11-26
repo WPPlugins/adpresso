@@ -10,7 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
 			logoUrl,
 			dashboardUrl = 'admin.php?page=adpresso',
 			settingsUrl = 'admin.php?page=adpresso-settings',
-			manualUrl = 'https://wpadpresso.com/docs/',
+			manualUrl = 'https://wpadpresso.com/docs/?utm_source=plugin-backend&utm_medium=manual-link&utm_campaign=docs&utm_content=header',
 		} = rootElement.dataset;
 
 		const root = createRoot(rootElement);

@@ -97,10 +97,10 @@ class SettingsPage extends Screen {
 		$current_tab_id = Params::get()->getKey( 'tab', 'general' );
 		$current_tab    = $this->get_tab( $current_tab_id );
 
-		// Fallback if no tab is specified in the URL.
+		// Unknown tab in the URL: show the first one. $tabs is a sorted list here, no longer keyed by id.
 		if ( is_null( $current_tab ) ) {
-			$current_tab_id = array_key_first( $tabs );
-			$current_tab    = $this->get_tab( $current_tab_id );
+			$current_tab    = reset( $tabs );
+			$current_tab_id = $current_tab->get_id();
 		}
 		$has_form = $current_tab->has_form();
 

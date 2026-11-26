@@ -185,7 +185,7 @@ class RuntimeDebugger {
 	 *
 	 * @return array
 	 */
-	public static function build_snapshot( object $placement, object $item = null ): array {
+	public static function build_snapshot( object $placement, ?object $item = null ): array {
 		$placement_id = $placement->get_id();
 
 		// Generate the UID: real ID or virtual ID fallback

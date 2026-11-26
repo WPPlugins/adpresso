@@ -76,7 +76,7 @@ class ListTableViewScreen extends Screen {
 	 * @param WP_Screen|null $current_screen
 	 *
 	 */
-	public function enqueue_assets( WP_Screen $current_screen = null ): void {
+	public function enqueue_assets( ?WP_Screen $current_screen = null ): void {
 		// We need the hook from add_submenu_page to check if we are on the correct page.
 		if ( ! $current_screen ) {
 			return;

@@ -4,6 +4,7 @@ namespace AdPresso;
 
 use AdPresso\Admin\Ad_Metaboxes_Orchestrator;
 use AdPresso\Admin\Admin_Menu;
+use AdPresso\Admin\License_Prompt;
 use AdPresso\Admin\AuthorGuard;
 use AdPresso\Admin\ClassicEditorRedirect;
 use AdPresso\Admin\UninstallWarning;
@@ -195,6 +196,7 @@ class Plugin {
 		$this->hook( ImportExportManager::class, true );
 		$this->hook( UninstallWarning::class );
 		$this->hook( NotificationManager::class );
+		$this->hook( License_Prompt::class );
 		$this->hook( Premium_Availability_Debug::class );
 		$this->hook( Pro_Feature_Availability_Debug::class );
 	}
@@ -254,7 +256,8 @@ class Plugin {
 		do_action( 'adpresso_register_conditions', $registry );
 
 		// Custom taxonomies need to be registered late on `init` so third-party taxonomies registered on `init` themselves already exist.
-		if ( did_action( 'init' ) ) {
+		// did_action() is already true while `init` runs, and this method runs on `init` itself.
+		if ( did_action( 'init' ) && ! doing_action( 'init' ) ) {
 			$this->register_custom_taxonomy_conditions( $registry );
 		} else {
 			add_action(

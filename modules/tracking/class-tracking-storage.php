@@ -9,8 +9,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Shared DB-write logic for impression/click tracking, used by both TrackingController (REST, full WP bootstrap) and fast-track.php (SHORTINIT)
  *
- * fast-track.php loads this via a direct require() (not the Composer autoloader, which isn't available under SHORTINIT), so this file must stay
- * self-contained - do not add a `use` for any other AdPresso class here.
+ * Loaded by fast-track.php via a direct require() (not the Composer autoloader, which isn't available under SHORTINIT), so every AdPresso
+ * class used here needs its own require in fast-track.php and must itself run under SHORTINIT (today: DeliveryCounters).
  */
 class TrackingStorage {
 

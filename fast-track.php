@@ -5,7 +5,7 @@
  * Opt-in only via the ADPRESSO_FAST_TRACKING constant, or the `adpresso_enable_fast_tracking` filter.
  * When disabled, this file is never linked to from the frontend and is effectively dead code;
  *
- * Deliberately mostly self-contained: no Composer autoloader, no other AdPresso class except a single direct require() of TrackingStorage
+ * Deliberately mostly self-contained: no Composer autoloader, no AdPresso class except TrackingStorage and what it uses, each with a direct require()
  *
  */
 
@@ -44,6 +44,8 @@ if ( ! $adpresso_wp_load ) {
 require $adpresso_wp_load;
 require_once ABSPATH . WPINC . '/kses.php';
 require __DIR__ . '/modules/tracking/class-tracking-storage.php';
+// TrackingStorage counts fallback events there.
+require __DIR__ . '/core/infrastructure/class-delivery-counters.php';
 
 use AdPresso\Modules\Tracking\TrackingStorage;
 
@@ -78,7 +80,7 @@ header( 'X-Robots-Tag: noindex' );
  */
 function adpresso_fast_track_is_same_host(): bool {
 	// wp_unslash()/sanitize_text_field() are available here (wp-load.php has already run above),
-	// but the AdPresso\Infrastructure\Params class deliberately isn't used in this file - AdPresso avoids any class beyond TrackingStorage.
+	// but the AdPresso\Infrastructure\Params class deliberately isn't used in this file - this file avoids any class beyond the ones required above.
 	$origin = sanitize_text_field( wp_unslash( $_SERVER['HTTP_ORIGIN'] ?? ( $_SERVER['HTTP_REFERER'] ?? '' ) ) );
 	$origin_host = $origin ? parse_url( $origin, PHP_URL_HOST ) : '';
 	$home_host   = parse_url( (string) get_option( 'home' ), PHP_URL_HOST );

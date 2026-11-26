@@ -145,7 +145,15 @@ const AssignmentField = forwardRef( ( {field, value, onChange, entityData, onSet
 			const changes = [...localChanges];
 			sentChanges.current = changes;
 			setLocalChanges( [] );
+			// The next change makes the form dirty again.
+			hasBecomeDirty.current = false;
 			return changes;
+		},
+		// Puts the changes of a failed save back, so the next attempt sends them again.
+		restoreChanges: () => {
+			const unsent = sentChanges.current;
+			sentChanges.current = [];
+			setLocalChanges( prevChanges => [...unsent, ...prevChanges] );
 		},
 		// Undoes the optimistic state of changes the server did not apply (skipped_assignments).
 		revertChanges: ( skipped = [] ) => {

@@ -183,8 +183,8 @@ class DashboardData {
 			'history'    => admin_url( 'admin.php?page=adpresso-tools&tab=history' ),
 			'notices'    => admin_url( 'admin.php?page=adpresso-notifications' ),
 			'site'       => home_url( '/' ),
-			'manual'     => self::utm( self::DOCS_URL, 'manual' ),
-			'blog'       => self::utm( self::BLOG_URL, 'blog' ),
+			'manual'     => self::utm( self::DOCS_URL, 'manual-link', 'docs' ),
+			'blog'       => self::utm( self::BLOG_URL, 'blog-link', 'blog' ),
 			'upgrade'    => adpresso_fs()->get_upgrade_url(),
 			'account'    => adpresso_fs()->get_account_url(),
 			'lists'      => [
@@ -575,7 +575,7 @@ class DashboardData {
 
 		return array_map(
 			static fn( $key ) => [
-				'url'   => self::utm( self::DOCS_URL . $docs[ $key ][0], 'tutorial' ),
+				'url'   => self::utm( self::DOCS_URL . $docs[ $key ][0], 'manual-link', basename( $docs[ $key ][0] ) ),
 				'title' => $docs[ $key ][1],
 				'pro'   => $docs[ $key ][2] && ! $is_pro,
 			],
@@ -747,17 +747,19 @@ class DashboardData {
 	/**
 	 * Tracking parameters for links to the AdPresso site.
 	 *
-	 * @param string $url     Link.
-	 * @param string $content Where on the dashboard.
+	 * @param string $url      Link.
+	 * @param string $medium   Kind of link.
+	 * @param string $campaign Topic, the slug of the target page.
 	 *
 	 * @return string
 	 */
-	private static function utm( string $url, string $content ): string {
+	private static function utm( string $url, string $medium, string $campaign ): string {
 		return add_query_arg(
 			[
-				'utm_source'  => 'plugin-backend',
-				'utm_medium'  => 'dashboard',
-				'utm_content' => $content,
+				'utm_source'   => 'plugin-backend',
+				'utm_medium'   => $medium,
+				'utm_campaign' => $campaign,
+				'utm_content'  => 'dashboard',
 			],
 			$url
 		);
